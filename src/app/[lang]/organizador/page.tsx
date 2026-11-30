@@ -72,8 +72,8 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
           </div>
           {s.verified ? (
             <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-              <Link href={`/${lang}/organizador/eventos/nuevo`} data-testid="new-individual-event" className="rounded-full bg-sand px-4 py-3 text-center text-sm font-medium hover:bg-line">{t.org.newEvent}</Link>
-              <Link href={`/${lang}/organizador/series/nueva`} className="rounded-full bg-brand px-4 py-3 text-center text-sm font-medium text-white hover:bg-brand-hot">{t.org.newSeries}</Link>
+              <Link href={`/${lang}/organizador/eventos/nuevo`} data-testid="new-individual-event" className="rounded-full bg-brand px-4 py-3 text-center text-sm font-medium text-white hover:bg-brand-hot">{t.org.newEvent}</Link>
+              <Link href={`/${lang}/organizador/series/nueva`} className="rounded-full bg-sand px-4 py-3 text-center text-sm font-medium hover:bg-line">{t.org.newSeries}</Link>
             </div>
           ) : <p className="self-start rounded-full bg-sand px-5 py-2.5 text-sm font-medium text-muted">{t.org.newEvent}</p>}
         </div>

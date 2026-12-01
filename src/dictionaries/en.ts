@@ -219,13 +219,14 @@ export const en: Dict = {
   },
     // Event poster (KIN-767): the organizer panel (poster) and the texts printed on the image (image).
     poster: {
-      title: "Event poster", hint: "A ready-to-share image with your event's details. It always uses the current information.",
+      title: "Event poster", hint: "A ready-to-share image with your event's details. It always uses the current information. Generating it also sets it as your event's cover on the web.",
       generate: "Generate poster", draftHint: "Publish the event to generate its poster.",
       dialogTitle: "Event poster", logoQuestion: "Do you want to include your logo?", withLogo: "With my logo", withoutLogo: "No logo",
       logoPick: "Choose logo", logoChange: "Change logo", logoRemove: "Remove logo", logoAlt: "Your logo",
       logoHint: "PNG, JPG or WebP. We don't store it on our servers: it's only used to build the poster, and this browser remembers it for next time.",
       logoErrors: { invalid: "Choose a PNG, JPG or WebP image.", tooBig: "The image is too large. Choose one under 5 MB." },
       make: "Generate", making: "Generating…", download: "Download", close: "Close", previewAlt: "Poster preview",
+      coverSet: "This poster is now the cover of your event on the web.", coverFailed: "Couldn't set it as the event cover. You can still download it and set it from the photos.", coverLimit: "It didn't fit as cover: the event already has the maximum number of photos. You can still download it.",
       errors: { unauthorized: "Only the event's organizer can generate its poster.", notPublished: "Publish the event to generate its poster.", invalid_logo: "The logo isn't valid. Use a PNG or JPG.", failed: "Couldn't generate the poster. Please try again." },
       image: {
         organizer: "Hosted by", signUp: "Sign up on Rope Master", modality: "Discipline", format: "Format", registration: "Entry fee", capacity: "Spots",

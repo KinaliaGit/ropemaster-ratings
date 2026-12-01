@@ -214,3 +214,9 @@ export function checkPosterLogo(bytes: Uint8Array): LogoCheck {
   if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { ok: true, mime: "image/jpeg" };
   return { ok: false, reason: "not_image" }; // SVG, GIF, WebP sin convertir, HTML, ejecutables disfrazados...
 }
+
+// --- Póster como portada del evento ---------------------------------------------------------------------------------------------------------------------
+// Al generarlo, el póster también queda como foto y portada del evento. Se reconoce por su nombre de archivo (sin columna ni migración) para reemplazar el
+// anterior en cada generación y no acumular archivos: el evento tiene como máximo un póster guardado.
+export const posterStoragePath = (eventId: string, stamp: number) => `${eventId}/poster-${stamp}.png`;
+export const isPosterPath = (eventId: string, path: string) => path.startsWith(`${eventId}/poster-`) && /^\d+\.png$/.test(path.slice(eventId.length + 8));

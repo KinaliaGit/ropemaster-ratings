@@ -168,3 +168,14 @@ test("el logo solo acepta PNG o JPG reales, con tope de peso; SVG, GIF, WebP sin
   // Un archivo con nombre .png pero contenido distinto no pasa: solo cuentan los bytes.
   assert.equal(checkPosterLogo(enc("esto no es un png")).ok, false);
 });
+
+test("el póster guardado se reconoce por su nombre y solo en su evento (para reemplazar el anterior sin tocar otras fotos)", async () => {
+  const { isPosterPath, posterStoragePath } = await import("../src/lib/event-poster.ts");
+  const path = posterStoragePath("abc-123", 1700000000000);
+  assert.equal(path, "abc-123/poster-1700000000000.png");
+  assert.equal(isPosterPath("abc-123", path), true);
+  assert.equal(isPosterPath("abc-123", "abc-123/0b1e-4c2f.jpg"), false); // una foto normal
+  assert.equal(isPosterPath("abc-123", "abc-123/poster-x.png"), false);
+  assert.equal(isPosterPath("abc-123", "otro-evento/poster-1700000000000.png"), false);
+  assert.equal(isPosterPath("a.c", "abc/poster-1.png"), false); // el id no se interpreta como patrón
+});

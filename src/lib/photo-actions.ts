@@ -4,6 +4,7 @@ import { getSession } from "@/lib/session";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { checkImage } from "@/lib/image-validate";
 import { MAX_EVENT_PHOTO_BYTES, MAX_EVENT_PHOTOS } from "@/lib/limits";
+import { isPosterPath, posterStoragePath } from "@/lib/event-poster";
 import { EVENT_PHOTOS_BUCKET, publicStorageUrl, type PhotoResult } from "@/lib/storage";
 
 // Fotos de evento (portada y galería). Solo el organizador dueño del evento; la base y Storage además lo imponen.
@@ -74,4 +75,40 @@ export async function deleteEventPhoto(slug: string, photoId: string): Promise<P
   }
   updateTag("events");
   return { ok: true };
+}
+
+// Póster del evento como portada (se llama justo después de generarlo). Sube el PNG como foto del evento, lo marca como portada y quita el póster anterior,
+// así el evento nunca guarda más de uno. Si ya hay 20 fotos y ninguna es un póster, no cabe: el póster se descarga igual, solo no queda de portada.
+export async function setEventPosterCover(formData: FormData): Promise<PhotoResult> {
+  const ctx = await myEvent(formData.get("event"));
+  if (ctx.error) return { ok: false, error: ctx.error };
+  const { supabase, event } = ctx;
+  const old = event.event_photos.filter((p) => isPosterPath(event.id, p.storage_path));
+  if (event.event_photos.length - old.length >= MAX_EVENT_PHOTOS) return { ok: false, error: "limit" };
+
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, error: "invalid" };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const check = checkImage(bytes, MAX_EVENT_PHOTO_BYTES);
+  if (!check.ok || check.mime !== "image/png") return { ok: false, error: check.ok || check.reason !== "too_big" ? "invalid" : "too_big" };
+
+  const path = posterStoragePath(event.id, Date.now());
+  const up = await supabase.storage.from(EVENT_PHOTOS_BUCKET).upload(path, bytes, { contentType: "image/png", cacheControl: "31536000", upsert: false });
+  if (up.error) return { ok: false, error: "failed" };
+  const position = event.event_photos.reduce((m, p) => Math.max(m, p.position), -1) + 1;
+  const { data: row, error } = await supabase.from("event_photos").insert({ event_id: event.id, storage_path: path, position }).select("id").single();
+  if (error || !row) {
+    await supabase.storage.from(EVENT_PHOTOS_BUCKET).remove([path]);
+    return { ok: false, error: "failed" };
+  }
+  const url = publicStorageUrl(EVENT_PHOTOS_BUCKET, path);
+  const { error: coverError } = await supabase.from("events").update({ cover_url: url }).eq("id", event.id);
+  if (coverError) return { ok: false, error: "failed" }; // la foto queda en la galería; la portada anterior sigue igual
+
+  if (old.length) { // el póster anterior ya no se usa: fuera fila y archivo
+    await supabase.from("event_photos").delete().in("id", old.map((p) => p.id));
+    await supabase.storage.from(EVENT_PHOTOS_BUCKET).remove(old.map((p) => p.storage_path));
+  }
+  updateTag("events");
+  return { ok: true, id: row.id, url };
 }

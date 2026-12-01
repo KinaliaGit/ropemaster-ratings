@@ -26,6 +26,7 @@ async function Page({ params, searchParams }: { params: PageProps<"/[lang]/event
   const row = (data as LiveRow[] | null)?.[0];
   return (
     <div className="page">
+     <div className="mx-auto max-w-2xl">
       <BackLink href={`/${lang}`}>{t.nav.events}</BackLink>
       <div className="mt-4">
         <LiveView
@@ -38,6 +39,7 @@ async function Page({ params, searchParams }: { params: PageProps<"/[lang]/event
       <div className="mt-6 text-center">
         <Link href={`/${lang}/eventos/${e.id}`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-6 text-sm font-medium hover:border-ink">{t.live.details}</Link>
       </div>
+     </div>
     </div>
   );
 }

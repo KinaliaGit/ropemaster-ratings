@@ -80,3 +80,20 @@ export function toRounds(raw: unknown): Round[] {
   }
   return out;
 }
+
+/**
+ * Las rondas que cuentan para el resumen (regulares, preliminares y final), en orden, con lo acumulado hasta cada una. El acumulado suma los
+ * tiempos completados igual que el total que manda la app (los castigos van aparte). Extras, ayudas y desempates no entran.
+ */
+export type CountedRound = { round: number; final: boolean; status: Round["status"]; timeMs: number | null; penaltyMs: number; sumMs: number | null };
+
+export function countedRounds(rounds: Round[]): CountedRound[] {
+  let sum: number | null = null;
+  return rounds
+    .filter((r) => r.kind === "regular" && r.stage !== "tiebreak")
+    .sort((a, b) => Number(a.stage === "final") - Number(b.stage === "final") || a.round - b.round)
+    .map((r) => {
+      if (r.status === "completed" && r.timeMs !== null) sum = (sum ?? 0) + r.timeMs;
+      return { round: r.round, final: r.stage === "final", status: r.status, timeMs: r.timeMs, penaltyMs: r.penaltyMs, sumMs: sum };
+    });
+}

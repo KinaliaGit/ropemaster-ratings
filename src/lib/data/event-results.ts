@@ -36,6 +36,22 @@ export async function searchEventResults(eventUuid: string, discipline: string, 
   return { rows, next: null, total: rows.length };
 }
 
+// Las rondas de los resultados que se van a pintar, en una sola consulta: la lista las muestra junto a cada total.
+export async function getRoundsOfResults(eventUuid: string, resultIds: string[]): Promise<Record<string, Round[]>> {
+  "use cache";
+  cacheTag("events", "ropers");
+  cacheLife("minutes");
+  const ids = resultIds.filter(isUuid);
+  if (!isUuid(eventUuid) || ids.length === 0) return {};
+  const out: Record<string, Round[]> = {};
+  for (let i = 0; i < ids.length; i += 100) { // por tandas, para que la dirección de la consulta no crezca sin límite
+    const { data, error } = await createPublicClient().from("event_results").select("id,rounds").eq("event_id", eventUuid).in("id", ids.slice(i, i + 100));
+    if (error) throw new Error(`No se pudieron leer las rondas: ${error.message}`);
+    for (const row of data ?? []) out[row.id as string] = toRounds(row.rounds);
+  }
+  return out;
+}
+
 // Rondas de UN resultado de ese evento (null si no existe, es de otro evento o el evento no es público).
 export async function getEventResultRounds(eventUuid: string, resultId: string): Promise<Round[] | null> {
   "use cache";

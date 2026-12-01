@@ -34,7 +34,7 @@ export const en: Dict = {
   event: {
     from: "From", 
     organizedBy: "Hosted by", photos: "Photos", noPhotos: "The organizer hasn't uploaded photos yet.", enrolled: "Registered", noEnrolled: "No one has registered yet.",
-    findRoper: "Find a roper", showAll: "Show all results", noRoper: "Nobody by that name has results here. Check the spelling.", results: "Results", resultsClosed: "Final results", resultsInReview: "Results being corrected", noResults: "No results yet.",
+    viewShots: "See every run", hideShots: "Hide runs", findRoper: "Find a roper", showAll: "Show all results", noRoper: "Nobody by that name has results here. Check the spelling.", results: "Results", resultsClosed: "Final results", resultsInReview: "Results being corrected", noResults: "No results yet.",
     joinWaitlist: "Join the waitlist", youAreEnrolled: "You are registered", youAreWaiting: "You are on the waitlist", seeMyAccount: "View in My account", waitlistCount: (n: number) => (n === 1 ? "1 person on the waitlist" : `${n} people on the waitlist`), enrollment: "Registration", enroll: "Register", needAccount: "You need a participant account.", eventFinished: "Event finished", full: "Full", closesOn: "Closes on", drawType: "Draw type", roundRobin: "Round Robin", lazadaSorteada: "Lazada Sorteada", shotsPerPackage: "Shots per package", roundsWord: "rounds", maxTeamRating: "Maximum team rating", packageFee: "per package", maxRating: "Maximum rating to register", registrationClosed: "Registration closed", opensOn: "Registration opens on", notYetOpen: "Registration opens soon",
   },
   series: {
@@ -307,6 +307,6 @@ export const en: Dict = {
     mine: "You", askRoper: "Are you roping?", askRoperHint: "Find your name to see when you're up.", typeName: "Type your name", noName: "We could not find that name in this event.", moreNames: "Keep typing to see more.", myTurns: "My turns", change: "Change",
     myNone: "You have no turns this round", myNow: "You're up", myNext: "You're next", myIn: "You're up in {a} turns", myNotPlaced: "Not in the final average", myDone: "You're done for this round", myCount: "Turns this round: {a}", myResults: "Your results", statRound: "This round", statTotal: "Aggregate", statTotalOn: "Aggregate on {n}", statPlace: "Place", statLead: "To lead, beat", statWinRound: "To win round, beat", myPlace: "#{a}", seconds: "{a} s",
     goalAny: "Any time puts you in the lead", goalOut: "You can no longer lead", goalNone: "You're out of the average", goalFirst: "Set the time to beat",
-    demo: "Demo: turns and times are made up.", noData: "The event hasn't started yet. Once it does, you'll see the turns and standings here; this screen updates by itself.", offline: "Offline. Still trying…", watch: "See live results", details: "Event details and sign-up",
+    demo: "Demo: turns and times are made up.", noData: "The event hasn't started yet. Once it does, you'll see the turns and standings here; this screen updates by itself.", allResults: "See all results", topOnly: "Show top 10 only", outsideFinal: "Not in the final average", watchFinal: "See results", offline: "Offline. Still trying…", watch: "See live results", details: "Event details and sign-up",
   },
 };

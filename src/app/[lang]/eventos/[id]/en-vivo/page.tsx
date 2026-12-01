@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink } from "@/components/BackLink";
 import { LiveView } from "@/components/LiveView";
+import { EventResultsSection } from "@/components/EventResultsSection";
+import { ACTIVE_DISCIPLINES, DEFAULT_DISCIPLINE, type DisciplineId } from "@/lib/disciplines";
+import { statusByDate } from "@/lib/event-time";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { toLiveSnapshot, type LiveRow } from "@/lib/app-live";
 import { getPublicEvent } from "@/lib/data/events";
@@ -24,17 +27,27 @@ async function Page({ params, searchParams }: { params: PageProps<"/[lang]/event
   const t = getDictionary(lang);
   const { data } = (await adminClient()?.rpc("get_live_snapshot", { p_event: e.uuid })) ?? { data: null };
   const row = (data as LiveRow[] | null)?.[0];
+  // Un evento terminado del que no se publicó la foto en vivo: se ven sus resultados finales, no «aún no empieza».
+  const finished = statusByDate(e) === "finalizado" && !row;
+  const disciplines: DisciplineId[] = ACTIVE_DISCIPLINES.filter((d) => e.disciplines.includes(d.id)).map((d) => d.id);
+  if (disciplines.length === 0) disciplines.push(DEFAULT_DISCIPLINE);
   return (
     <div className="page">
      <div className="mx-auto max-w-2xl">
       <BackLink href={`/${lang}`}>{t.nav.events}</BackLink>
       <div className="mt-4">
-        <LiveView
+        {finished ? (
+          <>
+            <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-medium text-white">{t.live.final}</span>
+            <h1 className="mt-1.5 break-words text-xl font-semibold sm:text-3xl">{e.name}</h1>
+            <EventResultsSection slug={e.id} uuid={e.uuid} disciplines={disciplines} lang={lang} t={t} />
+          </>
+        ) : <LiveView
           eventId={e.uuid}
           initial={row ? toLiveSnapshot(row) : null}
           demo={LIVE_DEMO && demo === "1" ? { name: e.name, venue: [e.venue, e.city].filter(Boolean).join(", ") } : null}
           labels={t.live}
-        />
+        />}
       </div>
       <div className="mt-6 text-center">
         <Link href={`/${lang}/eventos/${e.id}`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-6 text-sm font-medium hover:border-ink">{t.live.details}</Link>

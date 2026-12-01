@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { HISTORY_PAGE_SIZE, decodeHistoryCursor, encodeHistoryCursor, isUuid, toHistoryPage, toRounds, toSummary } from "../src/lib/results-history.ts";
+import { HISTORY_PAGE_SIZE, decodeHistoryCursor, encodeHistoryCursor, isUuid, toHistoryPage, toRounds, toSummary, countedRounds } from "../src/lib/results-history.ts";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const row = (n, date = "2026-10-04") => ({
@@ -72,4 +72,10 @@ test("lo que no tiene la forma de una ronda se ignora en vez de romper la pantal
   assert.deepEqual(toRounds({ round: 1 }), []);
   assert.deepEqual(toRounds([null, 3, "x", { round: "1" }, { round: 1, stage: "otra", kind: "regular", status: "completed" }]), []);
   assert.equal(toRounds([{ round: 1, stage: "final", kind: "regular", status: "completed", time_ms: 5000, substitution: { role: "x", substitute_name: "A" } }])[0].substitution, null);
+});
+
+test("las rondas de la tarjeta: solo las que cuentan, en orden y con su acumulado", () => {
+  const r = (round, time, over = {}) => ({ round, stage: "preliminary", kind: "regular", status: time === null ? "no_time" : "completed", timeMs: time, penaltyMs: 0, substitution: null, ...over });
+  const out = countedRounds([r(2, 9800), r(1, null), r(1, 8000, { kind: "help" }), r(1, 7000, { stage: "tiebreak" }), r(3, 8200), r(1, 7500, { stage: "final" })]);
+  assert.deepEqual(out.map((x) => [x.round, x.final, x.timeMs, x.sumMs]), [[1, false, null, null], [2, false, 9800, 9800], [3, false, 8200, 18000], [1, true, 7500, 25500]]);
 });

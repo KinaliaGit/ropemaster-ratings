@@ -362,7 +362,7 @@ console.log("- Participantes de UN evento para la app (0020)");
       ('${EX}','${P1}','2026-11-01 11:00+00'), ('${EX}','${P2}','2026-11-01 12:00+00'), ('${EX}','${P3}','2026-11-03 09:00+00'), ('${EX}','${P4}','2026-11-01 09:00+00'),
       ('${EY}','${P5}','2026-11-01 09:00+00'), ('${EY}','${P1}','2026-11-01 09:00+00');
   `);
-  const people = async (event, since = "null", snapshot = "'2100-01-01+00'", after = "null, null", limit = 200) => {
+  const people = async (event, since = "null", snapshot = "'2099-01-01+00'", after = "null, null", limit = 200) => {
     await db.exec("reset role; set role service_role");
     const r = await db.query(`select global_id, name, email, claimed, changed_at, ratings from public.app_event_participants('${event}', ${since}, ${snapshot}, ${after}, ${limit})`);
     await db.exec("reset role");
@@ -381,10 +381,10 @@ console.log("- Participantes de UN evento para la app (0020)");
   await check("la respuesta no trae celular ni ids internos de cuenta", !Object.keys(ana).some((k) => /phone|user_id/.test(k)));
   await check("since filtra por el último cambio (perfil, contacto, rating o inscripción)", JSON.stringify(names(await people(EX, "'2026-11-02 00:00+00'"))) === JSON.stringify(["Ana Uno", "Cata Tres"]));
   await check("el corte (snapshot) deja fuera lo posterior", JSON.stringify(names(await people(EX, "null", "'2026-11-02 12:00+00'"))) === JSON.stringify(["Beto Dos", "Ana Uno"]));
-  const page1 = await people(EX, "null", "'2100-01-01+00'", "null, null", 2);
+  const page1 = await people(EX, "null", "'2099-01-01+00'", "null, null", 2);
   await check("la primera página respeta el límite", page1.length === 2);
   const last = page1[1];
-  const page2 = await people(EX, "null", "'2100-01-01+00'", `'${new Date(last.changed_at).toISOString()}', '${last.global_id}'`, 2);
+  const page2 = await people(EX, "null", "'2099-01-01+00'", `'${new Date(last.changed_at).toISOString()}', '${last.global_id}'`, 2);
   await check("el cursor continúa sin repetir ni saltarse a nadie", JSON.stringify(names(page1.concat(page2))) === JSON.stringify(["Beto Dos", "Ana Uno", "Cata Tres"]));
 
   // Cambiar el estado de un contacto (por ejemplo al reclamar el perfil) mueve su fecha de cambio y vuelve a entrar en la sincronización.

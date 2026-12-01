@@ -7,7 +7,7 @@ import { LiveView } from "@/components/LiveView";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { toLiveSnapshot, type LiveRow } from "@/lib/app-live";
 import { getPublicEvent } from "@/lib/data/events";
-import { LIVE_DEMO, LIVE_VIEW } from "@/lib/flags";
+import { LIVE_DEMO } from "@/lib/flags";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -19,7 +19,7 @@ async function Page({ params, searchParams }: { params: PageProps<"/[lang]/event
   const lang = await resolveLang(params);
   const { id } = await params;
   const { demo } = await searchParams;
-  const e = LIVE_VIEW ? await getPublicEvent(id) : null;
+  const e = await getPublicEvent(id);
   if (!e?.uuid) notFound();
   const t = getDictionary(lang);
   const { data } = (await adminClient()?.rpc("get_live_snapshot", { p_event: e.uuid })) ?? { data: null };

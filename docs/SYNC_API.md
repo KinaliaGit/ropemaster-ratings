@@ -558,8 +558,8 @@ del evento) y `updatedAt` (cuándo cambió por última vez). Responde con `ETag`
 borrador, es privado o no existe (no se distinguen). `src/components/LiveView.tsx` es el consumo de referencia: sondea cada 5 s mientras la pestaña está
 a la vista, conserva la última foto y avisa si se cae la conexión.
 
-La página `/{lang}/eventos/{evento}/en-vivo` se enciende en producción con `LIVE_ENABLED=true`; en desarrollo siempre está encendida y, sin datos reales, muestra
-la demostración.
+La página `/{lang}/eventos/{evento}/en-vivo` está siempre encendida (ya no hay bandera `LIVE_ENABLED`): el botón de la ficha del evento sale en cuanto la app publica
+una foto en vivo. Solo en desarrollo, sin datos reales, muestra la demostración.
 
 ## Subida de pagos (KIN-706)
 

@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { getEventForViewer, getPublicEvent } from "@/lib/data/events";
 import { getEventRegistrants, getEventRegistrantsForViewer, getEventsRoleRoom, getEventWaitlistCount, getEventWaitlistCountForViewer, listMyRegistrations, listMyWaitlist } from "@/lib/data/registrations";
 import { getSession } from "@/lib/session";
@@ -25,7 +26,7 @@ import { EnrolledList } from "@/components/EnrolledList";
 import { EventResultsSection } from "@/components/EventResultsSection";
 import { EnrolledSkeleton, EventSkeleton } from "@/components/EventSkeleton";
 import { EventCover } from "@/components/EventCover";
-import { getDictionary, resolveLang } from "@/lib/i18n";
+import { getDictionary, hasLocale, resolveLang } from "@/lib/i18n";
 import type { Dict } from "@/dictionaries/es";
 
 // Lista de inscritos: va aparte para que el cartel, las categorías y el botón de inscribirse salgan sin esperarla (KIN-612 y KIN-611).
@@ -213,6 +214,22 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
       </div>
     </div>
   );
+}
+
+// Vista previa del enlace (WhatsApp, redes): nombre, fecha y lugar del evento, y como imagen su portada, que es el póster generado o el flyer propio del organizador.
+// Solo con eventos públicos: uno privado o borrador no se lee aquí y su enlace queda con la vista previa general del sitio.
+export async function generateMetadata({ params }: PageProps<"/[lang]/eventos/[id]">): Promise<Metadata> {
+  const { lang, id } = await params;
+  if (!hasLocale(lang)) return {};
+  const e = await getPublicEvent(id);
+  if (!e) return {};
+  const description = [fmtDate(e.date, lang), [e.venue, e.city].filter(Boolean).join(", "), e.organizer].filter(Boolean).join(" · ");
+  const images = e.cover ? [{ url: e.cover, alt: e.name }] : undefined;
+  return {
+    title: e.name, description,
+    openGraph: { title: e.name, description, type: "website", siteName: "Rope Master", images },
+    twitter: { card: images ? "summary_large_image" : "summary", title: e.name, description, images: e.cover ? [e.cover] : undefined },
+  };
 }
 
 export default function Evento(props: PageProps<"/[lang]/eventos/[id]">) {

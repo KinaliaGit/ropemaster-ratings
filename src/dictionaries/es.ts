@@ -219,13 +219,14 @@ export const es = {
   },
     // Póster del evento (KIN-767): el panel del organizador (poster) y los textos que lleva la imagen (image).
     poster: {
-      title: "Póster del evento", hint: "Una imagen lista para compartir con los datos de tu evento. Siempre sale con la información actual.",
+      title: "Póster del evento", hint: "Una imagen lista para compartir con los datos de tu evento. Siempre sale con la información actual. Al generarlo también queda como la portada de tu evento en la web.",
       generate: "Generar póster", draftHint: "Publica el evento para poder generar su póster.",
       dialogTitle: "Póster del evento", logoQuestion: "¿Quieres incluir tu logo?", withLogo: "Con mi logo", withoutLogo: "Sin logo",
       logoPick: "Elegir logo", logoChange: "Cambiar logo", logoRemove: "Quitar logo", logoAlt: "Tu logo",
       logoHint: "PNG, JPG o WebP. No lo guardamos en nuestros servidores: se usa solo para armar el póster y este navegador lo recuerda para la próxima vez.",
       logoErrors: { invalid: "Elige una imagen PNG, JPG o WebP.", tooBig: "La imagen pesa demasiado. Elige una de menos de 5 MB." },
       make: "Generar", making: "Generando…", download: "Descargar", close: "Cerrar", previewAlt: "Vista previa del póster",
+      coverSet: "Este póster ya quedó como portada de tu evento en la web.", coverFailed: "No se pudo ponerlo como portada del evento. Puedes descargarlo y ponerlo desde las fotos.", coverLimit: "No cupo como portada: el evento ya tiene el máximo de fotos. Puedes descargarlo.",
       errors: { unauthorized: "Solo el organizador del evento puede generar su póster.", notPublished: "Publica el evento para generar su póster.", invalid_logo: "El logo no es válido. Usa un PNG o JPG.", failed: "No se pudo generar el póster. Intenta de nuevo." },
       image: {
         organizer: "Organiza", signUp: "Inscríbete en Rope Master", modality: "Modalidad", format: "Formato", registration: "Inscripción", capacity: "Cupo",

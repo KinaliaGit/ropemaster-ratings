@@ -34,7 +34,7 @@ export const es = {
   event: {
     from: "Desde", 
     organizedBy: "Organiza", photos: "Fotos", noPhotos: "El organizador aún no ha subido fotos.", enrolled: "Inscritos", noEnrolled: "Aún no hay inscritos.",
-    findRoper: "Buscar un lazador", showAll: "Ver todos los resultados", noRoper: "Nadie con ese nombre tiene resultados aquí. Revisa cómo se escribe.", results: "Resultados", resultsClosed: "Resultados cerrados", resultsInReview: "Resultados en corrección", noResults: "Aún no hay resultados.",
+    viewShots: "Ver todos los tiros", hideShots: "Ocultar tiros", findRoper: "Buscar un lazador", showAll: "Ver todos los resultados", noRoper: "Nadie con ese nombre tiene resultados aquí. Revisa cómo se escribe.", results: "Resultados", resultsClosed: "Resultados cerrados", resultsInReview: "Resultados en corrección", noResults: "Aún no hay resultados.",
     joinWaitlist: "Entrar a lista de espera", youAreEnrolled: "Ya estás inscrito", youAreWaiting: "Estás en la lista de espera", seeMyAccount: "Ver en Mi cuenta", waitlistCount: (n: number) => (n === 1 ? "1 persona en lista de espera" : `${n} personas en lista de espera`), enrollment: "Inscripción", enroll: "Inscribirme", needAccount: "Necesitas una cuenta de participante.", eventFinished: "Evento finalizado", full: "Cupo lleno", closesOn: "Cierra el", drawType: "Tipo de sorteo", roundRobin: "Round Robin", lazadaSorteada: "Lazada Sorteada", shotsPerPackage: "Tiros por paquete", roundsWord: "rondas", maxTeamRating: "Rating máximo por equipo", packageFee: "por paquete", maxRating: "Rating máximo para inscribirse", registrationClosed: "Inscripciones cerradas", opensOn: "Las inscripciones abren el", notYetOpen: "Inscripciones próximamente",
   },
   series: {
@@ -307,7 +307,7 @@ export const es = {
     mine: "Tú", askRoper: "¿Vas a lazar?", askRoperHint: "Busca tu nombre y ve cuándo te toca.", typeName: "Escribe tu nombre", noName: "No encontramos ese nombre en este evento.", moreNames: "Sigue escribiendo para ver más.", myTurns: "Mis turnos", change: "Cambiar",
     myNone: "No tienes turnos en esta ronda", myNow: "Es tu turno", myNext: "Eres el siguiente", myIn: "Te toca en {a} turnos", myNotPlaced: "Fuera del promedio final", myDone: "Ya lazaste en esta ronda", myCount: "Turnos en esta ronda: {a}", myResults: "Tus resultados", statRound: "Esta ronda", statTotal: "Acumulado", statTotalOn: "Acumulado en {n}", statPlace: "Lugar", statLead: "1º con menos de", statWinRound: "Gana la ronda con menos de", myPlace: "{a}º", seconds: "{a} s",
     goalAny: "Cualquier tiempo te pone 1º", goalOut: "Ya no alcanzas el 1º", goalNone: "Ya no entras al promedio", goalFirst: "Marca el tiempo a vencer",
-    demo: "Demostración: los turnos y tiempos son inventados.", noData: "El evento aún no empieza. Cuando arranque verás aquí los turnos y las posiciones; esta pantalla se actualiza sola.", offline: "Sin conexión. Seguimos intentando…", watch: "Ver resultados en vivo", details: "Detalles del evento e inscripción",
+    demo: "Demostración: los turnos y tiempos son inventados.", noData: "El evento aún no empieza. Cuando arranque verás aquí los turnos y las posiciones; esta pantalla se actualiza sola.", allResults: "Ver todos los resultados", topOnly: "Ver solo el top 10", outsideFinal: "Fuera del promedio final", watchFinal: "Ver resultados", offline: "Sin conexión. Seguimos intentando…", watch: "Ver resultados en vivo", details: "Detalles del evento e inscripción",
   },
 };
 export type Dict = typeof es;

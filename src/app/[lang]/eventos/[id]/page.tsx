@@ -18,11 +18,13 @@ import { fmtDate, mxn, type Lang } from "@/lib/format";
 import { formatRounds } from "@/lib/event-rounds";
 import { fmtEnrolled, isFull } from "@/lib/event-capacity";
 import { fmtDeadline, isNotOpenYet, isRegistrationOpen, statusByDate } from "@/lib/event-time";
-import { isPublishingLive } from "@/lib/app-live";
+import { isPublishingLive, toLiveSnapshot, type LiveRow } from "@/lib/app-live";
 import { adminClient } from "@/lib/supabase/admin";
 import Image from "next/image";
 import { EnrolledList } from "@/components/EnrolledList";
 import { EventResultsSection } from "@/components/EventResultsSection";
+import { LiveBoard } from "@/components/LiveBoard";
+import { phaseOf } from "@/lib/live-board";
 import { EnrolledSkeleton, EventSkeleton } from "@/components/EventSkeleton";
 import { EventCover } from "@/components/EventCover";
 import { getDictionary, hasLocale, resolveLang } from "@/lib/i18n";
@@ -70,7 +72,12 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
   const waiting = canWait && e.uuid ? await (viewer ? getEventWaitlistCountForViewer(e.uuid) : getEventWaitlistCount(e.uuid)) : 0;
   const closesLine = e.status === "publicado" && regOpen && e.registrationClosesAt ? `${t.event.closesOn} ${fmtDeadline(e.registrationClosesAt, e.timezone, lang)}` : null;
   // KIN-787: el botón de «ver resultados en vivo» sale cuando la app del organizador ya publica la ronda (hay foto en vivo del evento).
-  const publishingLive = e.uuid ? isPublishingLive((await adminClient()?.rpc("get_live_snapshot", { p_event: e.uuid }))?.data) : false;
+  const liveData = e.uuid ? (await adminClient()?.rpc("get_live_snapshot", { p_event: e.uuid }))?.data : null;
+  const publishingLive = isPublishingLive(liveData);
+  // Terminado y con la foto final publicada: se ve por equipos (la lista por lazador no sabe quién fue la pareja).
+  const liveRow = (liveData as LiveRow[] | null)?.[0];
+  const snapshot = e.status === "finalizado" && liveRow ? toLiveSnapshot(liveRow) : null;
+  const finalBoard = snapshot && phaseOf(snapshot) === "final" ? snapshot : null;
   const resultDisciplines: DisciplineId[] = ACTIVE_DISCIPLINES.filter((d) => e.disciplines.includes(d.id)).map((d) => d.id);
   if (resultDisciplines.length === 0) resultDisciplines.push(DEFAULT_DISCIPLINE);
   const gallery = e.photos.filter((p) => p.url !== e.cover); // el flyer de portada ya se ve arriba
@@ -102,9 +109,10 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
 
         <div>
           <h1 className="text-3xl font-semibold sm:text-4xl">{e.name}</h1>
-          {publishingLive && (
-            <Link href={`/${lang}/eventos/${e.id}/en-vivo`} data-testid="live-results-link" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-red-600 px-5 text-sm font-medium text-white hover:bg-red-700">
-              <span aria-hidden className="size-2 animate-pulse rounded-full bg-white motion-reduce:animate-none" />{t.live.watch}
+          {/* El mismo botón sirve durante y después: en vivo lleva a la ronda; terminado, a los resultados. */}
+          {(publishingLive || e.status === "finalizado") && (
+            <Link href={`/${lang}/eventos/${e.id}/en-vivo`} data-testid="live-results-link" className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium text-white ${e.status === "finalizado" ? "bg-ink hover:bg-brand-hot" : "bg-red-600 hover:bg-red-700"}`}>
+              {e.status !== "finalizado" && <span aria-hidden className="size-2 animate-pulse rounded-full bg-white motion-reduce:animate-none" />}{e.status === "finalizado" ? t.live.watchFinal : t.live.watch}
             </Link>
           )}
           <p className="mt-2 text-muted">{meta.join(" · ")}</p>
@@ -116,63 +124,66 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
           <p className="mt-1 text-sm text-muted">{t.event.organizedBy} {e.organizer}</p>
           {e.series && <p className="mt-1 text-sm"><Link href={`/${lang}/series/${e.series.slug}`} className="font-medium text-brand-hot hover:underline">{t.series.partOf}: {e.series.name} →</Link></p>}
 
-          <aside className="card mt-6 p-6">
-            <h2 className="text-lg font-semibold">{t.event.enrollment}</h2>
-            <ul className="mt-3">
-              {e.categories.map((c) => <li key={c.id} className="flex justify-between border-b border-line py-3 text-sm last:border-0"><span>{c.name}</span><span className="tabular-nums">{mxn(c.fee, lang)}</span></li>)}
-            </ul>
-            {e.maxRoperRating !== null && <p className="mt-3 text-xs text-muted">{t.event.maxRating}: <span className="tabular-nums">{e.maxRoperRating.toFixed(1)}</span></p>}
-            {e.drawType === "lazada_sorteada" && e.maxTeamRating !== null && <p className="mt-1 text-xs text-muted">{t.event.maxTeamRating}: <span className="tabular-nums">{e.maxTeamRating.toFixed(1)}</span></p>}
-            {e.drawType === "lazada_sorteada" && <p className="mt-1 text-xs text-muted">{t.event.packageFee}</p>}
-            {notice && <p role="status" data-testid="enrollment-notice" className="mt-4 rounded-xl bg-sand p-3 text-sm font-medium">{notice}</p>}
-            {here.length > 0
-              ? (
-                <div className="mt-4 rounded-2xl bg-brand-soft p-4" data-testid="my-enrollment">
-                  <p className="font-semibold">✓ {t.event.youAreEnrolled}</p>
-                  <ul className="mt-3 space-y-4">
-                    {here.map((r) => {
-                      const paid = r.paymentStatus === "pagado";
-                      const pending = r.paymentStatus === "pendiente";
-                      const to = roleSwitchTarget(r, here, found.uuid ? roleRoom[found.uuid] : undefined, e.status === "publicado" && regOpen);
-                      const roleName = r.role === "header" || r.role === "heeler" ? t.roles[r.role] : t.account.noRole;
-                      return (
-                        <li key={r.id} data-testid="my-enrollment-row">
-                          <p className="text-sm font-medium">{roleName} · {r.category}</p>
-                          <p className={`mt-0.5 text-xs ${paid ? "text-emerald-800" : pending ? "text-amber-900" : "text-muted"}`}>{paid ? `✓ ${t.account.paid}` : pending ? `${t.account.pending} · ${mxn(r.amountCents / 100, lang)}` : t.account.refunded}</p>
-                          <RegActions payLabel={pending ? t.pay.howTitle : null}
-                            panel={pending ? <PayInstructions registrationId={r.id} amountCents={r.amountCents} paymentInfo={r.event?.paymentInfo ?? null} stripeOn={stripeOn} lang={lang} t={t} /> : null}
-                            roleSlot={to && (r.role === "header" || r.role === "heeler") ? (
-                              <ChangeRoleDialog action={changeRegistrationRole} lang={lang} id={r.id} to={to} back={e.id}
-                                className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium hover:border-ink"
-                                l={{ button: t.account.changeRoleTo(t.roles[to]), title: t.account.changeRoleTitle, body: t.account.changeRoleBody(e.name, t.roles[r.role], t.roles[to]), confirm: t.account.changeRoleConfirm, cancel: t.account.changeRoleCancel }} />
-                            ) : null} />
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <Link href={`/${lang}/mi-cuenta`} className="mt-3 inline-block text-sm font-medium text-brand-hot hover:underline">{t.event.seeMyAccount} →</Link>
-                </div>
-              )
-              : waitHere.length > 0
-              ? (
-                <div className="mt-4 rounded-2xl bg-sand p-4" data-testid="my-waitlist-state">
-                  <p className="font-semibold">{t.event.youAreWaiting} · {t.account.waitlistPlace(waitHere[0].place)}</p>
-                  <Link href={`/${lang}/mi-cuenta`} className="mt-2 inline-block text-sm font-medium text-brand-hot hover:underline">{t.event.seeMyAccount} →</Link>
-                </div>
-              )
-              : open
-              ? <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="mt-4 block rounded-full bg-ink py-3 text-center text-sm font-medium text-white transition hover:bg-brand-hot">{t.event.enroll}</Link>
-              : canWait
-              ? <>
-                  <p className="mt-4 rounded-full bg-sand py-3 text-center text-sm text-muted">{t.event.full}</p>
-                  <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="mt-2 block rounded-full bg-ink py-3 text-center text-sm font-medium text-white transition hover:bg-brand-hot">{t.event.joinWaitlist}</Link>
-                  {waiting > 0 && <p className="mt-2 text-center text-xs font-medium text-muted" data-testid="waitlist-count">{t.event.waitlistCount(waiting)}</p>}
-                </>
-              : <p className="mt-4 rounded-full bg-sand py-3 text-center text-sm text-muted">{e.status === "finalizado" ? t.event.eventFinished : notYet ? t.event.notYetOpen : !regOpen ? t.event.registrationClosed : t.event.full}</p>}
-            {notYet && e.registrationOpensAt && <p className="mt-2 text-center text-xs font-medium text-muted">{t.event.opensOn} {fmtDeadline(e.registrationOpensAt, e.timezone, lang)}</p>}
-            {closesLine && <p className="mt-2 text-center text-xs font-medium text-muted">{closesLine}</p>}
-            {!mineHere && <p className="mt-3 text-center text-xs text-muted">{t.event.needAccount}</p>}
-          </aside>
+          {/* Terminado el evento, la inscripción ya no aplica. Solo se queda si quien visita aún debe su pago, para que vea cómo hacerlo. */}
+          {(e.status !== "finalizado" || here.some((r) => r.paymentStatus === "pendiente")) && (
+            <aside className="card mt-6 p-6">
+              <h2 className="text-lg font-semibold">{t.event.enrollment}</h2>
+              <ul className="mt-3">
+                {e.categories.map((c) => <li key={c.id} className="flex justify-between border-b border-line py-3 text-sm last:border-0"><span>{c.name}</span><span className="tabular-nums">{mxn(c.fee, lang)}</span></li>)}
+              </ul>
+              {e.maxRoperRating !== null && <p className="mt-3 text-xs text-muted">{t.event.maxRating}: <span className="tabular-nums">{e.maxRoperRating.toFixed(1)}</span></p>}
+              {e.drawType === "lazada_sorteada" && e.maxTeamRating !== null && <p className="mt-1 text-xs text-muted">{t.event.maxTeamRating}: <span className="tabular-nums">{e.maxTeamRating.toFixed(1)}</span></p>}
+              {e.drawType === "lazada_sorteada" && <p className="mt-1 text-xs text-muted">{t.event.packageFee}</p>}
+              {notice && <p role="status" data-testid="enrollment-notice" className="mt-4 rounded-xl bg-sand p-3 text-sm font-medium">{notice}</p>}
+              {here.length > 0
+                ? (
+                  <div className="mt-4 rounded-2xl bg-brand-soft p-4" data-testid="my-enrollment">
+                    <p className="font-semibold">✓ {t.event.youAreEnrolled}</p>
+                    <ul className="mt-3 space-y-4">
+                      {here.map((r) => {
+                        const paid = r.paymentStatus === "pagado";
+                        const pending = r.paymentStatus === "pendiente";
+                        const to = roleSwitchTarget(r, here, found.uuid ? roleRoom[found.uuid] : undefined, e.status === "publicado" && regOpen);
+                        const roleName = r.role === "header" || r.role === "heeler" ? t.roles[r.role] : t.account.noRole;
+                        return (
+                          <li key={r.id} data-testid="my-enrollment-row">
+                            <p className="text-sm font-medium">{roleName} · {r.category}</p>
+                            <p className={`mt-0.5 text-xs ${paid ? "text-emerald-800" : pending ? "text-amber-900" : "text-muted"}`}>{paid ? `✓ ${t.account.paid}` : pending ? `${t.account.pending} · ${mxn(r.amountCents / 100, lang)}` : t.account.refunded}</p>
+                            <RegActions payLabel={pending ? t.pay.howTitle : null}
+                              panel={pending ? <PayInstructions registrationId={r.id} amountCents={r.amountCents} paymentInfo={r.event?.paymentInfo ?? null} stripeOn={stripeOn} lang={lang} t={t} /> : null}
+                              roleSlot={to && (r.role === "header" || r.role === "heeler") ? (
+                                <ChangeRoleDialog action={changeRegistrationRole} lang={lang} id={r.id} to={to} back={e.id}
+                                  className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium hover:border-ink"
+                                  l={{ button: t.account.changeRoleTo(t.roles[to]), title: t.account.changeRoleTitle, body: t.account.changeRoleBody(e.name, t.roles[r.role], t.roles[to]), confirm: t.account.changeRoleConfirm, cancel: t.account.changeRoleCancel }} />
+                              ) : null} />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <Link href={`/${lang}/mi-cuenta`} className="mt-3 inline-block text-sm font-medium text-brand-hot hover:underline">{t.event.seeMyAccount} →</Link>
+                  </div>
+                )
+                : waitHere.length > 0
+                ? (
+                  <div className="mt-4 rounded-2xl bg-sand p-4" data-testid="my-waitlist-state">
+                    <p className="font-semibold">{t.event.youAreWaiting} · {t.account.waitlistPlace(waitHere[0].place)}</p>
+                    <Link href={`/${lang}/mi-cuenta`} className="mt-2 inline-block text-sm font-medium text-brand-hot hover:underline">{t.event.seeMyAccount} →</Link>
+                  </div>
+                )
+                : open
+                ? <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="mt-4 block rounded-full bg-ink py-3 text-center text-sm font-medium text-white transition hover:bg-brand-hot">{t.event.enroll}</Link>
+                : canWait
+                ? <>
+                    <p className="mt-4 rounded-full bg-sand py-3 text-center text-sm text-muted">{t.event.full}</p>
+                    <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="mt-2 block rounded-full bg-ink py-3 text-center text-sm font-medium text-white transition hover:bg-brand-hot">{t.event.joinWaitlist}</Link>
+                    {waiting > 0 && <p className="mt-2 text-center text-xs font-medium text-muted" data-testid="waitlist-count">{t.event.waitlistCount(waiting)}</p>}
+                  </>
+                : <p className="mt-4 rounded-full bg-sand py-3 text-center text-sm text-muted">{e.status === "finalizado" ? t.event.eventFinished : notYet ? t.event.notYetOpen : !regOpen ? t.event.registrationClosed : t.event.full}</p>}
+              {notYet && e.registrationOpensAt && <p className="mt-2 text-center text-xs font-medium text-muted">{t.event.opensOn} {fmtDeadline(e.registrationOpensAt, e.timezone, lang)}</p>}
+              {closesLine && <p className="mt-2 text-center text-xs font-medium text-muted">{closesLine}</p>}
+              {!mineHere && <p className="mt-3 text-center text-xs text-muted">{t.event.needAccount}</p>}
+            </aside>
+          )}
 
           {e.description && <p className="mt-8 max-w-2xl whitespace-pre-line text-lg">{e.description}</p>}
 
@@ -183,9 +194,11 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${e.resultsClosed ? "bg-ink text-white" : "bg-brand-soft text-brand-hot"}`}>{e.resultsClosed ? t.event.resultsClosed : t.event.resultsInReview}</span>
               </div>
               <div className="mt-2">
-                <Suspense fallback={<EnrolledSkeleton />}>
-                  <EventResultsSection slug={e.id} uuid={e.uuid} disciplines={resultDisciplines} lang={lang} t={t} />
-                </Suspense>
+                {finalBoard ? <LiveBoard data={finalBoard} labels={t.live} embedded /> : (
+                  <Suspense fallback={<EnrolledSkeleton />}>
+                    <EventResultsSection slug={e.id} uuid={e.uuid} disciplines={resultDisciplines} lang={lang} t={t} />
+                  </Suspense>
+                )}
               </div>
             </>
           )}

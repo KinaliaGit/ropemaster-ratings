@@ -7,6 +7,8 @@ import { matchesName } from "@/lib/search";
 import type { Dict } from "@/dictionaries/es";
 
 type Labels = Dict["live"];
+// Al terminar se abre con los diez primeros; el resto, a un toque.
+const TOP = 10;
 type Tab = "now" | "average" | "round" | "draw";
 type Pair = { header: string; heeler: string };
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k) => String(values[k]));
@@ -25,7 +27,8 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 
 // KIN-558: vista pública de un evento en vivo. Solo presenta lo que recibe; de dónde salen los datos lo decide quien la usa.
 // Se muestra solo lo que ya existe: con el sorteo listo, los equipos; en vivo, Ahora primero; al terminar, el promedio.
-export function LiveBoard({ data, labels: l }: { data: LiveSnapshot; labels: Labels }) {
+// `embedded`: dentro de la ficha del evento, que ya trae su nombre y su estado.
+export function LiveBoard({ data, labels: l, embedded = false }: { data: LiveSnapshot; labels: Labels; embedded?: boolean }) {
   const phase = phaseOf(data);
   const stored = useSyncExternalStore(subscribe, readRoper, () => "");
   const ropers = ropersOf(data);
@@ -38,6 +41,7 @@ export function LiveBoard({ data, labels: l }: { data: LiveSnapshot; labels: Lab
 
   return (
     <>
+      {!embedded && <>
       <div className="flex items-center justify-between gap-3 text-xs">
         {phase === "live" ? <span className="inline-flex items-center gap-1.5 font-medium text-red-700"><span aria-hidden className="size-2 animate-pulse rounded-full bg-red-600 motion-reduce:animate-none" />{l.live}</span>
           : <span className={`rounded-full px-2.5 py-0.5 font-medium ${phase === "final" ? "bg-ink text-white" : "bg-brand-soft text-brand-hot"}`}>{phase === "final" ? l.final : l.drawReady}</span>}
@@ -48,6 +52,7 @@ export function LiveBoard({ data, labels: l }: { data: LiveSnapshot; labels: Lab
         {phase === "live" ? `${fill(shortGo ? l.shortGoRound : l.round, { a: data.round, b: data.rounds })} · ${fill(l.teams, { a: data.done, b: data.total })}`
           : [data.venue, phase === "draw" ? l.notStarted : ""].filter(Boolean).join(" · ")}
       </p>
+      </>}
 
       <MyTurns data={data} phase={phase} me={me} ropers={ropers} labels={l} />
 
@@ -59,7 +64,7 @@ export function LiveBoard({ data, labels: l }: { data: LiveSnapshot; labels: Lab
       <div className="mt-4">
         {tab === "now" && <Now data={data} me={me} labels={l} />}
         {tab === "average" && <Average data={data} phase={phase} me={me} labels={l} />}
-        {tab === "round" && <RoundLeaders data={data} me={me} labels={l} />}
+        {tab === "round" && <RoundLeaders data={data} phase={phase} me={me} labels={l} />}
         {tab === "draw" && <Draw data={data} phase={phase} me={me} labels={l} />}
       </div>
     </>
@@ -135,6 +140,13 @@ function Target({ data, team, labels: l }: { data: LiveSnapshot; team: LiveTeam;
 // El promedio, en el orden que calculó la app. Mientras corre una ronda, solo trae a quienes ya pasaron en ella.
 function Average({ data, phase, me, labels: l }: { data: LiveSnapshot; phase: LivePhase; me: string; labels: Labels }) {
   const [first, second, third] = data.standings;
+  const [all, setAll] = useState(false);
+  const final = phase === "final";
+  const limit = final && !all ? TOP : undefined;
+  // Con short-go no todos llegan a la última ronda: al ver todos los resultados también salen esos equipos.
+  const ranked = new Set(data.standings.map(teamKey));
+  const outside = final ? [...new Map((data.results ?? []).flatMap((r) => r.runs).filter((run) => !ranked.has(teamKey(run))).map((run) => [teamKey(run), run])).values()] : [];
+  const more = final && (data.standings.length > TOP || outside.length > 0);
   return (
     <section>
       <div className="flex items-baseline justify-between gap-3">
@@ -151,7 +163,7 @@ function Average({ data, phase, me, labels: l }: { data: LiveSnapshot; phase: Li
           </ol>
           {data.standings.length > 3 && (
             <ol start={4} className="card mt-3 overflow-hidden">
-              {data.standings.slice(3).map((t, i) => (
+              {data.standings.slice(3, limit).map((t, i) => (
                 <Row key={`${t.n}-${teamKey(t)}`} team={t} me={me} labels={l} place={t.totalMs === null ? "–" : i + 4} end={
                   <><span className="block font-semibold tabular-nums">{t.totalMs === null ? l.noAverage : fmtTime(t.totalMs)}</span>
                     {headCount(data, t) > 0 && <span className="text-xs text-muted">{fill(l.onCount, { n: headCount(data, t) })}</span>}</>
@@ -159,13 +171,29 @@ function Average({ data, phase, me, labels: l }: { data: LiveSnapshot; phase: Li
               ))}
             </ol>
           )}
+          {all && outside.length > 0 && (
+            <>
+              <h3 className="mt-4 text-sm font-semibold">{l.outsideFinal}</h3>
+              <ul className="card mt-2 overflow-hidden">{outside.map((run) => <Row key={`${run.n}-${teamKey(run)}`} team={run} me={me} labels={l} />)}</ul>
+            </>
+          )}
+          {more && <MoreButton all={all} onClick={() => setAll((v) => !v)} labels={l} />}
         </>
       )}
     </section>
   );
 }
 
-function RoundLeaders({ data, me, labels: l }: { data: LiveSnapshot; me: string; labels: Labels }) {
+function MoreButton({ all, onClick, labels: l }: { all: boolean; onClick: () => void; labels: Labels }) {
+  return (
+    <div className="mt-4 text-center">
+      <button type="button" onClick={onClick} aria-expanded={all} className="min-h-11 rounded-full border border-line bg-white px-6 text-sm font-medium hover:border-ink">{all ? l.topOnly : l.allResults}</button>
+    </div>
+  );
+}
+
+function RoundLeaders({ data, phase, me, labels: l }: { data: LiveSnapshot; phase: LivePhase; me: string; labels: Labels }) {
+  const [all, setAll] = useState(false);
   const rounds = (data.results ?? []).filter((r) => r.runs.length > 0).map((r) => r.round).sort((a, b) => a - b);
   const [picked, setPicked] = useState<number | null>(null);
   const round = picked !== null && rounds.includes(picked) ? picked : rounds.at(-1);
@@ -179,9 +207,10 @@ function RoundLeaders({ data, me, labels: l }: { data: LiveSnapshot; me: string;
       </div>
       {runs.length === 0 ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{l.noTimes}</p> : (
         <ol className="card mt-3 overflow-hidden" data-testid={`live-round-${round}`}>
-          {runs.map((run, i) => <Row key={`${run.n}-${teamKey(run)}`} team={run} me={me} labels={l} place={run.status === "ok" ? i + 1 : "–"} end={<><Time ms={run.timeMs} status={run.status} labels={l} /><Aggregate data={data} team={run} round={round!} labels={l} /></>} />)}
+          {runs.slice(0, phase === "final" && !all ? TOP : undefined).map((run, i) => <Row key={`${run.n}-${teamKey(run)}`} team={run} me={me} labels={l} place={run.status === "ok" ? i + 1 : "–"} end={<><Time ms={run.timeMs} status={run.status} labels={l} /><Aggregate data={data} team={run} round={round!} labels={l} /></>} />)}
         </ol>
       )}
+      {phase === "final" && runs.length > TOP && <MoreButton all={all} onClick={() => setAll((v) => !v)} labels={l} />}
     </section>
   );
 }
@@ -272,7 +301,8 @@ function Status({ turn, opens, labels: l }: { turn: Turn; opens: boolean; labels
 function MyTurns({ data, phase, me, ropers, labels: l }: { data: LiveSnapshot; phase: LivePhase; me: string; ropers: string[]; labels: Labels }) {
   const [open, setOpen] = useState(true); // abre en grande; quien quiera ver el evento la cierra y queda solo el titular
   if (ropers.length === 0) return null;
-  if (!me) return <RoperPicker ropers={ropers} labels={l} />;
+  // Terminado ya no se pregunta «¿Vas a lazar?»; quien ya había elegido su nombre ve sus resultados.
+  if (!me) return phase === "final" ? null : <RoperPicker ropers={ropers} labels={l} />;
   const turns = turnsOf(data, data.round).filter((t) => isInTeam(t, me));
   const results = data.standings.map((t, i) => ({ t, place: i + 1 })).filter(({ t }) => isInTeam(t, me));
   const next = turns.find((t) => t.state !== "done");

@@ -1,7 +1,7 @@
 import { ACTIVE_DISCIPLINES } from "@/lib/disciplines";
 import { getDictionary, hasLocale } from "@/lib/i18n";
 import { getPublicEvent } from "@/lib/data/events";
-import { getEventResults, searchEventResults } from "@/lib/data/event-results";
+import { getEventResults, getRoundsOfResults, searchEventResults } from "@/lib/data/event-results";
 import { parseEventResultsQuery } from "@/lib/event-results";
 import { toResultItem } from "@/lib/event-results-view";
 
@@ -23,7 +23,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/eventos/[id]
     const { discipline, after, q } = parsed.value;
     const page = q ? await searchEventResults(event.uuid, discipline, q) : await getEventResults(event.uuid, discipline, after);
     const t = getDictionary(lang);
-    return Response.json({ rows: page.rows.map((r) => toResultItem(r, lang, t)), next: page.next, total: page.total }, { headers: { "Cache-Control": "public, max-age=30" } });
+    const rounds = await getRoundsOfResults(event.uuid, page.rows.map((r) => r.id));
+    return Response.json({ rows: page.rows.map((r) => toResultItem(r, lang, t, rounds[r.id])), next: page.next, total: page.total }, { headers: { "Cache-Control": "public, max-age=30" } });
   } catch {
     return Response.json({ error: "No se pudieron leer los resultados" }, { status: 503 });
   }

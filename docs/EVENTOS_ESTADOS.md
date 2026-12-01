@@ -20,7 +20,7 @@ Un **borrador** solo lo ve su organizador (público o privado). La visibilidad s
 | Quién | Borrador | Público (publicado o finalizado) | Privado (publicado o finalizado) |
 |---|---|---|---|
 | Su organizador | Sí | Sí | Sí |
-| Persona inscrita o en la lista de espera de ese evento | No | Sí | **Sí** |
+| Persona con **invitación vigente a su correo confirmado** (KIN-753; quien se inscribe o espera en un privado la recibe sola) | No | Sí | **Sí** |
 | Cualquier otra persona con sesión (otro participante u organizador) | No | Sí | **No** |
 | Sin sesión | No | Sí | **No** |
 
@@ -56,7 +56,7 @@ sesión no puede entrar al esquema `private`. Solo contesta sí o no para quien 
 vuelven a leer **con la sesión de quien visita**, sin caché (`getEventForViewer`, `getEventRegistrantsForViewer`, `getEventWaitlistCountForViewer`): así su organizador y quienes están inscritos o en espera lo abren, y los demás siguen
 viendo «no encontrado». Un borrador sigue sin abrirse por esa dirección. Los resultados de un privado finalizado todavía se leen solo con la llave anónima.
 
-Efecto hoy: **nadie puede inscribirse a un evento privado** salvo su organizador (que inscribe a mano). Primero hace falta la invitación (KIN-753).
+Efecto: en un evento privado solo se inscribe su organizador (que inscribe a mano) y quien tiene una invitación vigente (KIN-753, ver «Invitaciones» abajo).
 
 ## Quién puede cambiar la visibilidad
 
@@ -85,6 +85,27 @@ sobre `visibility`, pero **no de UPDATE**. Por eso:
 - **Archivos de las fotos:** las políticas de las filas de `event_photos` ya siguen al evento, pero los archivos del bucket público se sirven por su dirección. Si hace falta que
   un privado no tenga fotos accesibles por dirección, hay que cambiar el bucket a privado (decisión aparte).
 - **Sitemap y SEO** (KIN-617, PR cerrado sin mergear): si se retoma, no debe listar eventos privados.
+
+## Invitaciones a eventos privados (KIN-753, migración 0067)
+
+Decidido con Edgar el 2026-12-01. **Entrega A (base de datos y regla de acceso).** La interfaz del organizador, el correo, el aviso emergente y la campana son las
+siguientes entregas.
+
+- **Mecanismo:** iniciar sesión y que el **correo confirmado de la cuenta** esté en la lista de invitados del evento. El enlace es la dirección normal del evento, sin token:
+  si se reenvía, no le sirve a quien no esté invitado. Sin paso de «aceptar»: estar invitado ya da acceso para ver el evento e inscribirse.
+- **Quién ve un privado:** su organizador y quien tiene una invitación vigente a su correo confirmado. Antes también lo veía quien estuviera inscrito o en espera; ahora esas
+  personas reciben su invitación solas al inscribirse (disparadores en `registrations` y `event_waitlist`, sin correo) y se rellenó para los privados que ya existían. La regla
+  sigue en un solo lugar: `public.can_view_event`.
+- **Estados de una invitación** (`event_invitations`): `pendiente` (vigente) o `rechazada`. «Inscrita» y «en espera» se calculan al leer (`list_event_invitations`), no se guardan.
+  Rechazar quita el acceso; reenviar la vuelve a `pendiente`. «Quitar» borra la fila y quita el acceso.
+- **Correo:** cada invitación anota `mail_status` (`pendiente`, `enviado`, `fallido`, `omitido`). Reenviar: una vez cada 24 horas, salvo que el correo haya fallado.
+- **Límites:** 200 invitados por evento y 50 correos por envío. Sin expiración.
+- **Escritura:** nadie escribe la tabla directo. El organizador lee las invitaciones de sus eventos (RLS) y todo lo demás pasa por funciones que comprueban que quien llama
+  es el organizador (un evento ajeno o inexistente contesta siempre `not_found`): `invite_to_event`, `list_event_invitations`, `resend_event_invitation`,
+  `set_event_invitation_mail_status`, `remove_event_invitation`, `set_event_visibility`. Las del invitado: `my_event_invitations`, `mark_event_invitation_seen`, `decline_event_invitation`.
+- **Cambiar la visibilidad después de crear el evento:** solo con `set_event_visibility(evento, visibilidad, invitar_inscritos)`; la columna sigue sin permiso de UPDATE. No se cambia
+  en un evento finalizado.
+- **Quitar a alguien que ya está inscrito** quita su acceso; retirar su inscripción lo hace la web con su flujo de salida, en la misma acción.
 
 ## Pruebas
 

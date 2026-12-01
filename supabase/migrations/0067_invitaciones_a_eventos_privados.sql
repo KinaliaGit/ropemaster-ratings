@@ -175,6 +175,22 @@ begin
     where event_id = p_event and email = lower(btrim(coalesce(p_email, ''))) and mail_status in ('pendiente', 'fallido', 'enviado');
 end $$;
 
+-- Las inscripciones y esperas de esa persona en el evento: la web las usa para retirarlas ANTES de quitar la invitación (si el retiro falla, por ejemplo porque ya
+-- tiene resultados, no se queda la persona inscrita y sin acceso). Devuelve ('registration' | 'waitlist', id).
+create or replace function public.invitation_enrollments(p_event uuid, p_email text) returns table(kind text, id uuid)
+  language plpgsql stable security definer set search_path = ''
+  as $$
+declare v_uid uuid := (select auth.uid()); v_email text := lower(btrim(coalesce(p_email, '')));
+begin
+  if v_uid is null or not exists (select 1 from public.events e where e.id = p_event and e.organizer_id = v_uid) then raise exception 'not_found' using errcode = 'P0002'; end if;
+  return query
+    select 'registration'::text, r.id from public.registrations r join public.ropers p on p.id = r.roper_id join auth.users u on u.id = p.user_id
+      where r.event_id = p_event and lower(u.email) = v_email
+    union all
+    select 'waitlist'::text, w.id from public.event_waitlist w join public.ropers p on p.id = w.roper_id join auth.users u on u.id = p.user_id
+      where w.event_id = p_event and lower(u.email) = v_email;
+end $$;
+
 -- Quitar: borra la invitación y, con ella, el acceso. Retirar la inscripción de quien ya estaba inscrito lo hace la web con su flujo de salida.
 create or replace function public.remove_event_invitation(p_event uuid, p_email text) returns void
   language plpgsql security definer set search_path = ''
@@ -247,9 +263,9 @@ begin
 end $$;
 
 -- Permisos: solo con sesión.
-revoke all on function public.invite_to_event(uuid, text[]), public.list_event_invitations(uuid), public.resend_event_invitation(uuid, text),
+revoke all on function public.invite_to_event(uuid, text[]), public.list_event_invitations(uuid), public.resend_event_invitation(uuid, text), public.invitation_enrollments(uuid, text),
   public.set_event_invitation_mail_status(uuid, text, boolean), public.remove_event_invitation(uuid, text), public.set_event_visibility(uuid, text, boolean),
   public.my_event_invitations(), public.mark_event_invitation_seen(uuid), public.decline_event_invitation(uuid) from public, anon;
-grant execute on function public.invite_to_event(uuid, text[]), public.list_event_invitations(uuid), public.resend_event_invitation(uuid, text),
+grant execute on function public.invite_to_event(uuid, text[]), public.list_event_invitations(uuid), public.resend_event_invitation(uuid, text), public.invitation_enrollments(uuid, text),
   public.set_event_invitation_mail_status(uuid, text, boolean), public.remove_event_invitation(uuid, text), public.set_event_visibility(uuid, text, boolean),
   public.my_event_invitations(), public.mark_event_invitation_seen(uuid), public.decline_event_invitation(uuid) to authenticated;

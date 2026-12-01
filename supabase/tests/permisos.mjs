@@ -3009,6 +3009,14 @@ console.log("- Cupo por lado en la plantilla de las series (0064, KIN-798)");
   verify("al salir el correo se anota 'enviado'", (await tryAs("authenticated", A, `select * from public.list_event_invitations('${IV(1)}')`)).rows.find((x) => x.email === "d@x.com")?.mail_status === "enviado");
   verify("otro organizador NO cambia el estado del correo de una invitación ajena", /not_found/.test((await tryAs("authenticated", B, `select public.set_event_invitation_mail_status('${IV(1)}', 'd@x.com', false)`)).err ?? ""));
 
+  // Qué inscripciones tiene alguien (para retirarlas antes de quitar su invitación)
+  const enr = await tryAs("authenticated", A, `select * from public.invitation_enrollments('${IV(1)}', ' C@x.com ')`);
+  verify("el organizador ve las inscripciones de ese correo (1 inscripción)", enr.err === null && enr.rows.length === 1 && enr.rows[0].kind === "registration");
+  verify("de quien no está inscrito no hay nada", (await tryAs("authenticated", A, `select * from public.invitation_enrollments('${IV(1)}', 'd@x.com')`)).rows.length === 0);
+  verify("otro organizador NO consulta las inscripciones de un evento ajeno", /not_found/.test((await tryAs("authenticated", B, `select * from public.invitation_enrollments('${IV(1)}', 'c@x.com')`)).err ?? ""));
+  verify("un participante tampoco", /not_found/.test((await tryAs("authenticated", C, `select * from public.invitation_enrollments('${IV(1)}', 'c@x.com')`)).err ?? ""));
+  verify("sin sesión no puede ni llamar la función", (await tryAs("anon", null, `select * from public.invitation_enrollments('${IV(1)}', 'c@x.com')`)).err !== null);
+
   // Quitar
   verify("otro organizador NO quita invitaciones ajenas", /not_found/.test((await tryAs("authenticated", B, `select public.remove_event_invitation('${IV(1)}', 'd@x.com')`)).err ?? "") && (await sees("authenticated", D, "i753-priv")));
   verify("un participante NO quita invitaciones", /not_found/.test((await tryAs("authenticated", C, `select public.remove_event_invitation('${IV(1)}', 'd@x.com')`)).err ?? ""));

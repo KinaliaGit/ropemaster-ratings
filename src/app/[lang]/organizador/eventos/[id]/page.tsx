@@ -8,6 +8,9 @@ import { CopyLink } from "@/components/CopyLink";
 import { EventLinkCreate } from "@/components/EventLinkCreate";
 import { EventLinkRevoke } from "@/components/EventLinkRevoke";
 import { listEventConnections } from "@/lib/event-connections";
+import { EventInvitations } from "@/components/EventInvitations";
+import { EventVisibilityControl } from "@/components/EventVisibilityControl";
+import { getEventVisibility, listEventInvitations } from "@/lib/data/invitations";
 import { EventPoster } from "@/components/EventPoster";
 import { parseMissing, type MissingField } from "@/lib/event-publish";
 import { deleteEvent, setEventStatus, setRegistrationOpen } from "@/lib/event-actions";
@@ -83,6 +86,10 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
       l={{ button: rm.button, title: rm.title, person: rm.person, payment: rm.payment, reasonLabel: rm.reasonLabel, reasonPlaceholder: rm.reasonPlaceholder, presets: rm.presets, other: rm.other, presetList: rm.presetList, refundWarning: rm.refundWarning, cancel: rm.cancel, confirm: rm.confirm, minChars: rm.minChars }} />
   ));
   const sync = e.uuid ? await getResultsSyncInfo(e.uuid) : { count: 0, lastSyncAt: null, closedAt: null };
+  // KIN-753: visibilidad e invitaciones. Un borrador siempre nace público y no se invita; solo un evento privado tiene lista de invitados.
+  const visibility = e.uuid && e.status !== "borrador" ? await getEventVisibility(e.uuid) : "publico";
+  const invitations = e.uuid && visibility === "privado" ? await listEventInvitations(e.uuid) : [];
+  const enrolledPeople = new Set([...rows.map((r) => r.roperId), ...waitlist.map((w) => w.roperId)]).size;
   const resultDisciplines: DisciplineId[] = ACTIVE_DISCIPLINES.filter((d) => e.disciplines.includes(d.id)).map((d) => d.id);
   if (resultDisciplines.length === 0) resultDisciplines.push(DEFAULT_DISCIPLINE);
   const regOpen = isRegistrationOpen({ opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed });
@@ -220,6 +227,14 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                         <button className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-brand-hot">{t.org.ev.manualSubmit}</button>
                       </div>
                     </form>
+                  )}
+                </section>
+              )}
+              {e.status !== "borrador" && e.uuid && (
+                <section aria-labelledby="visibility" className="card mt-6 p-6" data-testid="org-visibility">
+                  <EventVisibilityControl eventId={e.uuid} visibility={visibility} enrolled={enrolledPeople} canChange={e.status !== "finalizado"} l={t.org.invites.visibility} />
+                  {visibility === "privado" && (
+                    <EventInvitations eventId={e.uuid} lang={lang} l={t.org.invites} rows={invitations.map((i) => ({ ...i, sentLabel: fmtDate(i.lastSentAt.slice(0, 10), lang) }))} />
                   )}
                 </section>
               )}

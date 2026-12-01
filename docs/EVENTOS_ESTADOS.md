@@ -88,8 +88,8 @@ sobre `visibility`, pero **no de UPDATE**. Por eso:
 
 ## Invitaciones a eventos privados (KIN-753, migración 0067)
 
-Decidido con Edgar el 2026-12-01. **Entrega A (base de datos y regla de acceso).** La interfaz del organizador, el correo, el aviso emergente y la campana son las
-siguientes entregas.
+Decidido con Edgar el 2026-12-01. **Entregas A y B**: base de datos y regla de acceso, y el panel del organizador con el correo de invitación. El aviso emergente, la campana
+y el campo `visibility` para la App son la entrega C.
 
 - **Mecanismo:** iniciar sesión y que el **correo confirmado de la cuenta** esté en la lista de invitados del evento. El enlace es la dirección normal del evento, sin token:
   si se reenvía, no le sirve a quien no esté invitado. Sin paso de «aceptar»: estar invitado ya da acceso para ver el evento e inscribirse.
@@ -106,6 +106,18 @@ siguientes entregas.
 - **Cambiar la visibilidad después de crear el evento:** solo con `set_event_visibility(evento, visibilidad, invitar_inscritos)`; la columna sigue sin permiso de UPDATE. No se cambia
   en un evento finalizado.
 - **Quitar a alguien que ya está inscrito** quita su acceso; retirar su inscripción lo hace la web con su flujo de salida, en la misma acción.
+
+### Panel del organizador (entrega B)
+
+- En la página del evento (`/organizador/eventos/<evento>`), debajo de «Inscripciones», la tarjeta **«Quién puede ver el evento»** muestra si es público o privado y lo cambia con una confirmación
+  (`EventVisibilityControl`). Al pasarlo a privado ofrece invitar a quienes ya están inscritos o en espera (sin correo). No aparece en borradores ni deja cambiar un evento finalizado.
+- Si el evento es privado, la misma tarjeta trae **«Invitaciones»** (`EventInvitations`): cuadro para pegar correos, contadores (invitados, inscritos, sin responder, rechazaron) y la lista con el
+  estado de cada uno, **Reenviar** y **Quitar**.
+- Las acciones están en `src/lib/invitation-actions.ts`; la lectura, en `src/lib/data/invitations.ts`. La base decide lo importante; la web valida el formulario (`parseInviteEmails`), manda el correo y anota si salió.
+- **Correo** (`src/lib/invitation-emails.ts`, Brevo): va al correo que escribió el organizador, en SU idioma, con el nombre, fecha y lugar del evento y el enlace normal del evento (sin ningún secreto). Si el
+  correo falla, la invitación se queda y la fila dice «Correo no enviado»: «Reenviar» reintenta al instante.
+- **Quitar a alguien inscrito** pide confirmación y retira primero su inscripción (con el flujo de «sacar del evento», que le avisa); solo si sale bien se borra la invitación. Si ya tiene resultados o el evento
+  está cerrado, no se quita y se explica por qué.
 
 ## Pruebas
 

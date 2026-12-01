@@ -166,3 +166,30 @@ export async function setEventVisibilityAction(eventId: string, visibility: stri
   updateTag("registrations");
   return { ok: true, invited: typeof data === "number" ? data : 0 };
 }
+
+// ---- Lo que hace la persona invitada (cualquier cuenta con sesión; la base comprueba que la invitación sea de SU correo confirmado) ----
+async function memberClient() {
+  const s = await getSession();
+  return s ? createServerSupabase() : null;
+}
+
+export type DeclineResult = { ok: true } | { ok: false; error: "unauthorized" | "not_found" | "already_enrolled" | "failed" };
+
+// Rechazar: la invitación pasa a «rechazada» y la persona pierde el acceso al evento. El organizador puede reenviar.
+export async function declineInvitationAction(eventId: string): Promise<DeclineResult> {
+  const supabase = await memberClient();
+  if (!supabase) return { ok: false, error: "unauthorized" };
+  if (!UUID.test(eventId)) return { ok: false, error: "not_found" };
+  const { error } = await supabase.rpc("decline_event_invitation", { p_event: eventId });
+  if (!error) { updateTag("registrations"); return { ok: true }; }
+  const code = invitationErrorCode(error.message);
+  return { ok: false, error: code === "not_found" || code === "already_enrolled" ? code : "failed" };
+}
+
+// Al cerrar el aviso emergente (o abrir el evento) la invitación se marca como vista: deja de salir emergente y sigue en la campana hasta que responda.
+export async function markInvitationSeenAction(eventId: string): Promise<{ ok: boolean }> {
+  const supabase = await memberClient();
+  if (!supabase || !UUID.test(eventId)) return { ok: false };
+  const { error } = await supabase.rpc("mark_event_invitation_seen", { p_event: eventId });
+  return { ok: !error };
+}

@@ -10,6 +10,7 @@
       "city": "Monterrey",
       "venue": "Lienzo Charro del Norte",
       "status": "publicado",
+      "visibility": "publico",
       "disciplines": ["lazo"],
       "capacity": 100,
       "capacity_headers": 60,

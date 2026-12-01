@@ -39,3 +39,14 @@ export function invitationErrorCode(message: string | undefined | null): string 
   const codes = ["not_found", "not_private", "invalid_input", "too_soon", "already_enrolled", "finalized", "has_results", "closed", "invalid_reason", "no_payment"];
   return codes.find((c) => (message ?? "").includes(c)) ?? "failed";
 }
+
+/** Una invitación pendiente tal como la ven la persona invitada en el aviso emergente y en la campana. `subtitle` ya viene armado (organizador, fecha y ciudad). */
+export type InviteNotice = { eventId: string; slug: string; name: string; subtitle: string; seen: boolean };
+
+/** «Arena Los Pinos · 14 de diciembre de 2099 · Monterrey»: lo que haya, sin huecos ni separadores sueltos. */
+export const inviteSubtitle = (parts: (string | null | undefined)[]): string => parts.map((p) => (p ?? "").trim()).filter(Boolean).join(" · ");
+
+/** Qué invitación sale en el aviso emergente: la primera que todavía no se le mostró y que no cerró en esta visita. Las que ya cerró siguen en la campana. */
+export function nextPopup(items: InviteNotice[], dismissed: ReadonlySet<string>): InviteNotice | null {
+  return items.find((i) => !i.seen && !dismissed.has(i.eventId)) ?? null;
+}

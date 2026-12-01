@@ -71,6 +71,12 @@ export async function getEventForViewer(slug: string): Promise<EventItem | null>
   return toItem(data as unknown as Row, typeof enrolled === "number" ? enrolled : 0);
 }
 
+// Para inscribirse: el evento público, y si no existe para la llave anónima, el que ve esta persona con SU sesión (un evento privado al que la invitaron; KIN-753).
+// La base vuelve a comprobar el acceso al inscribir (la guarda de `registrations`), así que esto solo evita decirle «no encontrado» a un invitado.
+export async function getEventForEnrollment(slug: string): Promise<EventItem | null> {
+  return (await getPublicEvent(slug)) ?? (await getEventForViewer(slug));
+}
+
 // ---- Del organizador (con su sesión; sin caché: ve también sus borradores) ----
 
 export async function listOrganizerEvents(organizerId: string): Promise<EventItem[]> {

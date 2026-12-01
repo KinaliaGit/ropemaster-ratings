@@ -74,22 +74,24 @@ sobre `visibility`, pero **no de UPDATE**. Por eso:
 - **Valores:** `status` y `visibility` como arriba. Leer `visibility` de la base y pasarlo por `parseVisibility`: lo desconocido es `publico`.
 - **Fase para mostrar:** usar `statusByDate` (web) o `public.event_phase` (SQL); no repetir la condición de la fecha. (El resumen del organizador, `organizer_overview`, todavía
   la repite en SQL; una prueba comprueba que da lo mismo.)
-- **La App** recibe los eventos publicados y finalizados de su organizador, incluidos los privados (son suyos). El campo `visibility` en `GET /api/app/eventos` y su
-  documentación en `SYNC_API.md` se agregan con KIN-753 («la privacidad llega a la app»); esta entrega no cambia el contrato con la App.
+- **La App** recibe los eventos publicados y finalizados de su organizador, incluidos los privados (son suyos). Desde KIN-753 cada evento de `GET /api/app/eventos` trae `visibility` (`publico` o `privado`),
+  informativo y de solo lectura; los invitados y sus correos no viajan. Está documentado en `SYNC_API.md` y en el ejemplo de `docs/sync-examples/eventos.response.json`; no sube `contract_version`.
 - **No leer `visibility` en consultas de la web antes de aplicar la 0057** en la base: la columna no existiría y la consulta fallaría.
 
 ## Pendiente (no es de esta entrega)
 
-- **KIN-753** (Neaves): interfaz para marcar un evento como privado, lista de correos invitados, correo de invitación, estado de cada invitación y el campo en el contrato con la
-  App. **La decisión del enlace** (iniciar sesión y que el correo esté invitado, o un enlace de un solo uso: KIN-735) la toma Neaves; la regla de acceso de aquí no depende de eso.
+- **Resultados y vista en vivo de un privado:** `en-vivo` y las rutas públicas de resultados todavía leen el evento solo con la llave anónima, así que una persona invitada no los abre. Hoy el invitado ve
+  el evento y se inscribe; ver sus resultados es una decisión aparte.
+- **Volver al evento después de iniciar sesión:** quien llega con el enlace del correo sin sesión ve «no encontrado» con una pista para iniciar sesión; al entrar encuentra la invitación en el aviso emergente
+  o en la campana. El enlace no lo regresa solo a la página del evento.
 - **Archivos de las fotos:** las políticas de las filas de `event_photos` ya siguen al evento, pero los archivos del bucket público se sirven por su dirección. Si hace falta que
   un privado no tenga fotos accesibles por dirección, hay que cambiar el bucket a privado (decisión aparte).
 - **Sitemap y SEO** (KIN-617, PR cerrado sin mergear): si se retoma, no debe listar eventos privados.
 
 ## Invitaciones a eventos privados (KIN-753, migración 0067)
 
-Decidido con Edgar el 2026-12-01. **Entregas A y B**: base de datos y regla de acceso, y el panel del organizador con el correo de invitación. El aviso emergente, la campana
-y el campo `visibility` para la App son la entrega C.
+Decidido con Edgar el 2026-12-01. **Entregas A, B y C**: base de datos y regla de acceso; el panel del organizador con el correo de invitación; y lo que ve la persona invitada (aviso emergente y campana) más el campo
+`visibility` para la App.
 
 - **Mecanismo:** iniciar sesión y que el **correo confirmado de la cuenta** esté en la lista de invitados del evento. El enlace es la dirección normal del evento, sin token:
   si se reenvía, no le sirve a quien no esté invitado. Sin paso de «aceptar»: estar invitado ya da acceso para ver el evento e inscribirse.
@@ -118,6 +120,18 @@ y el campo `visibility` para la App son la entrega C.
   correo falla, la invitación se queda y la fila dice «Correo no enviado»: «Reenviar» reintenta al instante.
 - **Quitar a alguien inscrito** pide confirmación y retira primero su inscripción (con el flujo de «sacar del evento», que le avisa); solo si sale bien se borra la invitación. Si ya tiene resultados o el evento
   está cerrado, no se quita y se explica por qué.
+
+### Lo que ve la persona invitada (entrega C)
+
+- **Aviso emergente** al entrar con sesión (`InvitationPopup`, montado en el encabezado): «Te invitaron a un evento privado», con el nombre del evento, quién organiza, la fecha y la ciudad, y tres acciones:
+  **Inscribirme al evento** (lleva directo a `/eventos/<evento>/inscribirse`), **Ver evento** y **Rechazar**. Sale una invitación a la vez y solo las que todavía no se le mostraron.
+- **Cerrarlo** (X, Escape o tocar afuera) o abrir el evento la marca como vista (`mark_event_invitation_seen`): no vuelve a salir emergente, pero **queda en la campana** con las mismas tres acciones
+  y cuenta en su circulito hasta que responda. Reenviar la invitación la vuelve a mostrar.
+- **Rechazar** (`decline_event_invitation`) quita el acceso al evento y la invitación desaparece; el organizador la ve como «Rechazó» y puede reenviar. Quien ya está inscrito no tiene invitación pendiente que mostrar.
+- Se leen con `my_event_invitations` (solo las de su correo confirmado, de eventos privados publicados donde todavía no está inscrito); no hay filas en `notifications`, así que no caducan ni se pueden quedar sin entregar
+  a quien crea su cuenta después de que lo invitaron.
+- **Inscribirse a un privado**: `inscribirse` y la acción de inscribir leen el evento con `getEventForEnrollment` (el público o, si no, el que ve esa persona con su sesión); la guarda de la base vuelve a comprobar el acceso.
+- El «no encontrado» (404) lleva una pista para iniciar sesión con el correo invitado. No revela si el evento existe.
 
 ## Pruebas
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { INVITE_MAX_BATCH, invitationErrorCode, parseInviteEmails, parseInviteState, parseMailStatus } from "../src/lib/invitations.ts";
+import { INVITE_MAX_BATCH, invitationErrorCode, inviteSubtitle, nextPopup, parseInviteEmails, parseInviteState, parseMailStatus } from "../src/lib/invitations.ts";
 import { buildInvitationEmail } from "../src/lib/invitation-emails.ts";
 
 test("parseInviteEmails: separa por coma, punto y coma, espacio y salto de línea", () => {
@@ -83,4 +83,26 @@ test("buildInvitationEmail: lo que escribió el organizador va escapado en el HT
 test("buildInvitationEmail: una dirección con comillas no rompe el atributo href", () => {
   const m = buildInvitationEmail({ ...base, lang: "es", url: 'https://ropemaster.test/eventos/x"onmouseover="alert(1)' });
   assert.ok(!m.html.includes('x"onmouseover'), "la comilla queda escapada");
+});
+
+const notice = (id, seen = false) => ({ eventId: id, slug: `ev-${id}`, name: `Evento ${id}`, subtitle: "", seen });
+
+test("inviteSubtitle: junta lo que haya con · y sin huecos ni separadores sueltos", () => {
+  assert.equal(inviteSubtitle(["Arena Los Pinos", "14 de diciembre de 2099", "Monterrey"]), "Arena Los Pinos · 14 de diciembre de 2099 · Monterrey");
+  assert.equal(inviteSubtitle([null, "14 de diciembre", undefined, "  "]), "14 de diciembre");
+  assert.equal(inviteSubtitle([null, undefined, ""]), "");
+});
+
+test("nextPopup: sale la primera invitación que todavía no se mostró", () => {
+  assert.equal(nextPopup([notice("a", true), notice("b"), notice("c")], new Set())?.eventId, "b");
+});
+
+test("nextPopup: lo que se cerró en esta visita no vuelve a salir, y pasa a la siguiente", () => {
+  assert.equal(nextPopup([notice("b"), notice("c")], new Set(["b"]))?.eventId, "c");
+});
+
+test("nextPopup: sin pendientes sin mostrar (todas vistas o cerradas, o ninguna) no sale nada", () => {
+  assert.equal(nextPopup([notice("a", true), notice("b", true)], new Set()), null);
+  assert.equal(nextPopup([notice("b")], new Set(["b"])), null);
+  assert.equal(nextPopup([], new Set()), null);
 });

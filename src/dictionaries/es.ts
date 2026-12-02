@@ -179,7 +179,7 @@ export const es = {
     },
       res: {
         title: "Resultados", fromApp: "Se envían desde la app al terminar el evento.", count: (n: number) => `${n} resultado(s) recibidos`, lastSync: "Último envío desde la app", never: "Todavía no se ha recibido nada.",
-        closed: "Resultados cerrados el", open: "Resultados abiertos: la app todavía puede enviar correcciones.", rating: "Recálculo de ratings: pendiente (la fórmula aún no está activa); los ratings que se ven son los que ya existían.",
+        closed: "Resultados cerrados el", open: "Resultados abiertos: la app todavía puede enviar correcciones.",
         empty: "Aún no hay resultados. Se envían desde la app de escritorio cuando el evento termina.", notPublic: "Los resultados se ven aquí cuando el evento está publicado.",
       },
       del: {

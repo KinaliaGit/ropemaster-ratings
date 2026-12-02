@@ -8,8 +8,10 @@ export type DeleteLabels = {
 
 // KIN-660: confirmación de un borrado destructivo. Resume qué se va a borrar, pide el MOTIVO cuando hay inscritos (mínimo 10 caracteres) y deja el
 // botón final apagado hasta que se escriba la palabra (borrar / delete, sin importar mayúsculas). El servidor y la base lo vuelven a validar.
-export function DeleteConfirmDialog({ action, lang, fields, id, summary, needReason, l }: {
+export function DeleteConfirmDialog({ action, lang, fields, id, summary, needReason, l, triggerClassName }: {
   action: (formData: FormData) => void | Promise<void>; lang: string; fields: Record<string, string>; id: string; summary: [string, string][]; needReason: boolean; l: DeleteLabels;
+  // Estilo del botón que abre la confirmación; por omisión es el botón rojo. En un menú se pasa un renglón de solo texto.
+  triggerClassName?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [typed, setTyped] = useState("");
@@ -19,7 +21,7 @@ export function DeleteConfirmDialog({ action, lang, fields, id, summary, needRea
   const close = () => { ref.current?.close(); setTyped(""); };
   return (
     <>
-      <button type="button" onClick={() => ref.current?.showModal()} className="rounded-full bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800">{l.button}</button>
+      <button type="button" onClick={() => ref.current?.showModal()} className={triggerClassName ?? "rounded-full bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800"}>{l.button}</button>
       <dialog ref={ref} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }} aria-labelledby={`del-${id}`} className="m-auto w-[min(92vw,30rem)] rounded-2xl p-0 backdrop:bg-black/40" onClose={() => setTyped("")}>
         <form action={action} className="p-6">
           <h3 id={`del-${id}`} className="text-lg font-semibold text-red-800">{l.title}</h3>

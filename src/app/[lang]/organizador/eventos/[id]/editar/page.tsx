@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { Gate } from "@/components/Gate";
 import { EventForm } from "@/components/EventForm";
+import { EventPhotos } from "@/components/EventPhotos";
 import { ACTIVE_DISCIPLINES } from "@/lib/disciplines";
 import { getOrganizerEvent } from "@/lib/data/events";
 import { listArenas } from "@/lib/data/arenas";
@@ -35,6 +36,10 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/eventos/[
                 disciplines={ACTIVE_DISCIPLINES.map((d) => ({ id: d.id, label: t.disc[d.id].label }))}
                 initial={{ arenaId: e.arenaId, slug: e.id, name: e.name, date: e.date, capacity: e.capacity, capacityHeaders: e.capacityHeaders, capacityHeelers: e.capacityHeelers, venue: e.venue, city: e.city, description: e.description, paymentInfo, eventTime: e.time ?? "", opensMode: e.registrationOpensAt ? "day" : "publish", opensOn: e.registrationOpensAt ? zonedDateOf(e.registrationOpensAt, e.timezone) : "", closeMode: closeModeOf(e.registrationClosesAt, e.date, e.timezone), closesOn: e.registrationClosesAt ? zonedDateOf(e.registrationClosesAt, e.timezone) : "", maxRoperRating: e.maxRoperRating, drawType: e.drawType, shotsPerPackage: e.lazadaShotsPerPackage, maxTeamRating: e.maxTeamRating, rounds: e.rounds, shortGo: e.shortGo, drawLocked: e.enrolled > 0, disciplines: e.disciplines, cats: e.categories.map((c) => ({ id: c.id, name: c.name, fee: c.fee })) }}
               />
+              <div className="card mt-6 p-6" data-testid="edit-photos">
+                <EventPhotos eventSlug={e.id} photos={e.photos} coverUrl={e.cover ?? null}
+                    l={{ title: t.uploader.eventPhotos, add: t.uploader.add, hint: t.uploader.hint, cover: t.uploader.cover, makeCover: t.uploader.makeCover, remove: t.uploader.remove, confirmRemove: t.uploader.confirmRemove, uploading: t.uploader.uploading, empty: t.uploader.empty, tooBig: t.uploader.tooBig, invalid: t.uploader.invalid, limit: t.uploader.limit, failed: t.uploader.failed }} />
+              </div>
             </div>
           </>
         );

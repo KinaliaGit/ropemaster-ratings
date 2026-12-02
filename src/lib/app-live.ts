@@ -65,7 +65,11 @@ function parseRun(raw: unknown, where: string): LiveRun | LiveFailure {
   if (time !== null && time !== undefined && !isInt(time, 0, 3_600_000)) return fail(400, "invalid_field", `${where}: time_ms debe ser un entero en milisegundos o null.`);
   const status = raw.status ?? (time === null || time === undefined ? "no_time" : "ok");
   if (!(RUN_STATUS as readonly unknown[]).includes(status)) return fail(400, "invalid_field", `${where}: status debe ser ok, no_time o dq.`);
-  return { n: raw.n, header, heeler, timeMs: time ?? null, status: status as LiveRun["status"] };
+  // KIN-815: el castigo que el tiempo ya lleva dentro. Opcional (una app anterior no lo manda); solo se guarda si hay, y solo en una corrida con tiempo.
+  const penalty = raw.penalty_ms;
+  if (penalty !== null && penalty !== undefined && !isInt(penalty, 0, 3_600_000)) return fail(400, "invalid_field", `${where}: penalty_ms debe ser un entero en milisegundos o null.`);
+  const withPenalty = status === "ok" && typeof penalty === "number" && penalty > 0 ? { penaltyMs: penalty } : {};
+  return { n: raw.n, header, heeler, timeMs: time ?? null, status: status as LiveRun["status"], ...withPenalty };
 }
 
 function parseLast(raw: unknown): LiveLast | null | LiveFailure {

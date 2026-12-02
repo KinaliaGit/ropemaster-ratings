@@ -198,13 +198,9 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                         )}
                       </div>
                     </div>
-                    {e.status === "publicado" && (
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-                        <h4 className="text-sm font-semibold">{t.org.poster.title}</h4>
-                        <EventPoster eventSlug={e.id} lang={lang} organizerId={s.id} l={posterLabels} />
-                      </div>
-                    )}
                   </ButtonDialog>
+                  {/* KIN-807: el póster se arma desde aquí, a la vista (no dentro de «Compartir»). */}
+                  {e.status === "publicado" && <EventPoster eventSlug={e.id} lang={lang} organizerId={s.id} l={posterLabels} buttonClassName="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line" />}
                   {e.status !== "finalizado" && <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line">{t.org.form.edit}</Link>}
                   <MoreMenu label={t.org.ev.more}>
                     {e.status !== "borrador" && <Link href={`/${lang}/eventos/${e.id}`} className={MENU_ITEM}>{t.org.ev.publicPage}</Link>}

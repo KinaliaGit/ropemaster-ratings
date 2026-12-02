@@ -1,12 +1,13 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import type { PosterPhoto } from "@/lib/event-poster";
 
-// Fuentes del póster (KIN-767). Anton (títulos) e Inter (texto), ambas con licencia OFL (ver src/assets/fonts/LICENSE-*.txt). ImageResponse solo acepta ttf, otf y woff;
+// Fuentes del póster (KIN-767, KIN-807). Oswald (texto) y Alfa Slab One (título del estilo gigante), con licencia OFL (ver src/assets/fonts/LICENSE-*.txt). ImageResponse solo acepta ttf, otf y woff;
 // se leen una vez por instancia del servidor. La ruta literal con process.cwd() hace que Next incluya los archivos en el despliegue.
 const dir = path.join(process.cwd(), "src", "assets", "fonts");
 
-type PosterFont = { name: string; data: ArrayBuffer; weight: 400 | 500 | 700 | 800; style: "normal" };
+type PosterFont = { name: string; data: ArrayBuffer; weight: 400 | 500 | 700; style: "normal" };
 let cached: Promise<PosterFont[]> | null = null;
 
 async function load(file: string): Promise<ArrayBuffer> {
@@ -25,12 +26,18 @@ export function posterBrandLogo(): Promise<string> {
 
 export function posterFonts(): Promise<PosterFont[]> {
   cached ??= Promise.all([
-    load("anton-latin-400-normal.woff"), load("inter-latin-500-normal.woff"), load("inter-latin-700-normal.woff"), load("inter-latin-800-normal.woff"),
-  ]).then(([anton, i500, i700, i800]) => [
-    { name: "Anton", data: anton, weight: 400, style: "normal" },
-    { name: "Inter", data: i500, weight: 500, style: "normal" },
-    { name: "Inter", data: i700, weight: 700, style: "normal" },
-    { name: "Inter", data: i800, weight: 800, style: "normal" },
+    load("oswald-latin-500-normal.woff"), load("oswald-latin-700-normal.woff"), load("alfa-slab-one-latin-400-normal.woff"),
+  ]).then(([o500, o700, alfa]) => [
+    { name: "Oswald", data: o500, weight: 500, style: "normal" },
+    { name: "Oswald", data: o700, weight: 700, style: "normal" },
+    { name: "Alfa Slab One", data: alfa, weight: 400, style: "normal" },
   ] as PosterFont[]).catch((err) => { cached = null; throw err; });
   return cached;
+}
+
+// Fotos incluidas del póster (KIN-807). La ruta literal hace que Next incluya la carpeta en el despliegue.
+const photos = path.join(process.cwd(), "src", "assets", "poster");
+export async function posterPhoto(id: PosterPhoto): Promise<string> {
+  const buf = await readFile(path.join(photos, `${id}.jpg`));
+  return `data:image/jpeg;base64,${buf.toString("base64")}`;
 }

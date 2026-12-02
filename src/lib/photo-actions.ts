@@ -90,10 +90,10 @@ export async function setEventPosterCover(formData: FormData): Promise<PhotoResu
   if (!(file instanceof File)) return { ok: false, error: "invalid" };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const check = checkImage(bytes, MAX_EVENT_PHOTO_BYTES);
-  if (!check.ok || check.mime !== "image/png") return { ok: false, error: check.ok || check.reason !== "too_big" ? "invalid" : "too_big" };
+  if (!check.ok || (check.mime !== "image/png" && check.mime !== "image/jpeg")) return { ok: false, error: check.ok || check.reason !== "too_big" ? "invalid" : "too_big" };
 
-  const path = posterStoragePath(event.id, Date.now());
-  const up = await supabase.storage.from(EVENT_PHOTOS_BUCKET).upload(path, bytes, { contentType: "image/png", cacheControl: "31536000", upsert: false });
+  const path = posterStoragePath(event.id, Date.now(), check.mime === "image/jpeg" ? "jpg" : "png");
+  const up = await supabase.storage.from(EVENT_PHOTOS_BUCKET).upload(path, bytes, { contentType: check.mime, cacheControl: "31536000", upsert: false });
   if (up.error) return { ok: false, error: "failed" };
   const position = event.event_photos.reduce((m, p) => Math.max(m, p.position), -1) + 1;
   const { data: row, error } = await supabase.from("event_photos").insert({ event_id: event.id, storage_path: path, position }).select("id").single();

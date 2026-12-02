@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPoster, checkPosterLogo, clockLabel, cutText, fitName, MAX_LOGO_BYTES, nameLines, POSTER } from "../src/lib/event-poster.ts";
+import { buildPoster, checkImage, checkPosterLogo, clockLabel, cutText, descriptionNotes, fitName, initials, MAX_LOGO_BYTES, MAX_PHOTO_BYTES, nameLines, parsePosterFocus, parsePosterPhoto, parsePosterStyle, parseTextScale, parseTitleScale, POSTER } from "../src/lib/event-poster.ts";
 
 const es = {
-  organizer: "Organiza", signUp: "Inscríbete en Rope Master", modality: "Modalidad", format: "Formato", registration: "Inscripción", capacity: "Cupo",
+  organizer: "Organiza", signUp: "Inscríbete en Rope Master", registration: "Inscripción", registrationFrom: "Inscripción desde", byCategory: "según categoría", place: "Lugar", format: "Formato",
   seats: "lugares", headers: "cabeceros", heelers: "pialadores", ratingMax: "Rating máx.", teamMax: "Equipo máx.", perPackage: "por paquete", free: "Gratis",
   shotsPerPackage: "tiros por paquete", closesOn: "Inscripciones hasta el", more: (n) => `+${n} más`,
   roundRobin: "Round Robin", lazadaSorteada: "Lazada Sorteada", roundsWord: "rondas", shortGoWord: "short-go",
@@ -26,76 +26,71 @@ const minimal = {
   registrationClosesAt: null, series: null, description: "",
 };
 
-test("el evento completo se formatea como en el boceto: día, mes, hora, arena, rondas con short-go, costo, cupo y cierre", () => {
+test("el evento completo: nombre, fecha, precio desde, lugar, formato, categorías, reglas y cierre", () => {
   const m = buildPoster(full, "es", es);
-  assert.equal(m.day, "21");
-  assert.equal(m.monthYear, "NOVIEMBRE 2026");
-  assert.equal(m.whenLine, "Sábado · 12:00 PM");
-  assert.equal(m.place, "Arena Las Tunas, Chihuahua, Chih.");
-  assert.equal(m.series, "Serie Invierno 2026");
+  assert.deepEqual(m.date, { label: "sábado", value: "21 NOV", detail: "12:00 PM" });
+  assert.deepEqual(m.price, { label: "Inscripción desde", value: "$3,500", detail: "según categoría, por paquete" });
+  assert.deepEqual(m.place, { label: "Lugar", value: "Arena Las Tunas", detail: "Chihuahua, Chih." });
+  assert.equal(m.format.value, "Lazada Sorteada");
+  assert.equal(m.format.detail, "Lazo · 2 rondas + short-go · 8 tiros por paquete · 20 cabeceros + 20 pialadores · Rating máx. 6 · Equipo máx. 10", "3 rondas con short-go son 2 normales + 1 short-go");
+  assert.deepEqual(m.categories, [{ name: "Libre", fee: "$6,000" }, { name: "Amateur", fee: "$3,500" }]);
+  assert.deepEqual(m.notes, ["Primer novillo a las 12:00, puntualidad…"]);
+  assert.equal(m.kicker, "Serie Invierno 2026");
   assert.equal(m.organizer, "Rancho Las Tunas");
   assert.equal(m.closing, "Inscripciones hasta el 19 de noviembre", "las 23:59 del 19 en México son las 05:59 UTC del 20: el día se cuenta en la zona del evento");
-  const byKey = Object.fromEntries(m.cellRows.flat().map((c) => [c.key, c]));
-  assert.deepEqual(Object.keys(byKey), ["modality", "format", "registration", "capacity"]);
-  assert.equal(byKey.modality.rows[1].muted, "Lazada Sorteada · 8 tiros por paquete");
-  assert.equal(byKey.format.rows[0].strong, "2 rondas + short-go", "3 rondas con short-go son 2 normales + 1 short-go");
-  assert.equal(byKey.format.rows[1].muted, "Rating máx. 6 · Equipo máx. 10");
-  assert.equal(byKey.registration.rows[0].strong, "$6,000");
-  assert.equal(byKey.registration.rows[0].muted, "Libre, por paquete");
-  assert.equal(byKey.registration.rows[1].strong, "$3,500");
-  assert.deepEqual(byKey.capacity.rows.map((r) => r.muted), ["lugares", "20 cabeceros · 20 pialadores"]);
-  assert.equal(byKey.capacity.rows[0].strong, "40");
 });
 
-test("sin lo opcional no quedan huecos: sin hora, serie, rondas, límites, cierre ni descripción esos bloques simplemente no aparecen", () => {
+test("sin lo opcional no quedan huecos: sin hora, serie, rondas, límites, cierre ni descripción esos datos no aparecen", () => {
   const m = buildPoster(minimal, "es", es);
-  assert.equal(m.whenLine, "Sábado", "sin hora solo el día de la semana");
-  assert.equal(m.series, null);
+  assert.equal(m.date.detail, "2026", "sin hora va el año");
+  assert.equal(m.kicker, null);
   assert.equal(m.closing, null);
-  assert.equal(m.description, null);
-  const keys = m.cellRows.flat().map((c) => c.key);
-  assert.deepEqual(keys, ["modality", "registration", "capacity"], "sin rondas ni ratings no hay celda de formato");
-  assert.equal(m.cellRows.length, 2, "tres celdas: una fila de dos y otra de una");
-  const reg = m.cellRows.flat().find((c) => c.key === "registration");
-  assert.equal(reg.rows[0].muted, "Libre", "en Round Robin el costo no es por paquete");
-  const cap = m.cellRows.flat().find((c) => c.key === "capacity");
-  assert.equal(cap.rows.length, 1, "sin tope por lado solo el total");
+  assert.deepEqual(m.notes, []);
+  assert.deepEqual(m.categories, [], "con una sola categoría no se repite la lista");
+  assert.deepEqual(m.price, { label: "Inscripción", value: "$1,500", detail: "Libre" }, "en Round Robin el costo no es por paquete");
+  assert.equal(m.format.detail, "Lazo · 40 lugares");
 });
 
-test("sin cupo (0 = sin límite) ni categorías esas celdas se omiten; un costo de 0 dice Gratis", () => {
-  const m = buildPoster({ ...minimal, capacity: 0, categories: [{ name: "Libre", fee: 0 }] }, "es", es);
-  assert.deepEqual(m.cellRows.flat().map((c) => c.key), ["modality", "registration"]);
-  assert.equal(m.cellRows.flat()[1].rows[0].strong, "Gratis");
-  const none = buildPoster({ ...minimal, capacity: 0, categories: [] }, "es", es);
-  assert.deepEqual(none.cellRows.flat().map((c) => c.key), ["modality"]);
+test("sin cupo ni categorías esos datos se omiten; un costo de 0 dice Gratis", () => {
+  const free = buildPoster({ ...minimal, capacity: 0, categories: [{ name: "Libre", fee: 0 }] }, "es", es);
+  assert.equal(free.price.value, "Gratis");
+  assert.equal(free.format.detail, "Lazo");
+  assert.equal(buildPoster({ ...minimal, categories: [] }, "es", es).price, null);
 });
 
-test("sin arena ni ciudad no se dibuja el lugar; con una sola de las dos, solo esa", () => {
+test("sin arena ni ciudad no hay lugar; con una sola de las dos, solo esa", () => {
   assert.equal(buildPoster({ ...full, venue: "", city: "" }, "es", es).place, null);
-  assert.equal(buildPoster({ ...full, venue: "Arena Las Tunas", city: "" }, "es", es).place, "Arena Las Tunas");
-  assert.equal(buildPoster({ ...full, venue: "  ", city: "Chihuahua" }, "es", es).place, "Chihuahua");
+  assert.deepEqual(buildPoster({ ...full, venue: "Arena Las Tunas", city: "" }, "es", es).place, { label: "Lugar", value: "Arena Las Tunas", detail: "" });
+  assert.equal(buildPoster({ ...full, venue: "  ", city: "Chihuahua" }, "es", es).place.value, "Chihuahua");
 });
 
-test("el idioma manda: fecha, hora y textos salen en inglés si el usuario lo tiene así", () => {
+test("el idioma manda: fecha y textos salen en inglés si el usuario lo tiene así", () => {
   const m = buildPoster(full, "en", en);
-  assert.equal(m.monthYear, "NOVEMBER 2026");
-  assert.equal(m.whenLine, "Saturday · 12:00 PM");
+  assert.equal(m.date.label, "Saturday");
+  assert.equal(m.date.value, "21 NOV");
   assert.equal(m.closing, "Registration open until November 19");
-  assert.equal(m.cellRows.flat().find((c) => c.key === "capacity").rows[0].muted, "spots");
 });
 
 test("con muchas categorías se muestran 4 y el resto se resume", () => {
   const cats = ["A", "B", "C", "D", "E", "F"].map((name, i) => ({ name, fee: 1000 * (i + 1) }));
-  const reg = buildPoster({ ...full, categories: cats }, "es", es).cellRows.flat().find((c) => c.key === "registration");
-  assert.equal(reg.rows.length, 5);
-  assert.equal(reg.rows[4].muted, "+2 más");
+  const m = buildPoster({ ...full, categories: cats }, "es", es);
+  assert.equal(m.categories.length, 4);
+  assert.equal(m.moreCategories, "+2 más");
+  assert.equal(m.price.value, "$1,000");
+});
+
+test("la descripción se parte en renglones cortos y se limita a 6", () => {
+  assert.deepEqual(descriptionNotes("- Se banderean las patas.\n• Inválido crossfire\n\nBarrera corta. Fishing es 0."), ["Se banderean las patas", "Inválido crossfire", "Barrera corta", "Fishing es 0"]);
+  const many = descriptionNotes(Array.from({ length: 12 }, (_, i) => `Regla número ${i} ${"muy larga ".repeat(10)}`).join("\n"));
+  assert.equal(many.length, 6);
+  assert.ok(many.every((x) => x.length <= 46));
 });
 
 test("el cierre de otro año lleva el año; una fecha inválida no rompe el póster", () => {
   assert.equal(buildPoster({ ...full, registrationClosesAt: "2027-01-10T12:00:00.000Z" }, "es", es).closing, "Inscripciones hasta el 10 de enero de 2027");
   const bad = buildPoster({ ...full, date: "no-es-fecha", registrationClosesAt: "tampoco" }, "es", es);
-  assert.equal(bad.day, "–");
-  assert.equal(bad.whenLine, "12:00 PM");
+  assert.equal(bad.date.value, "–");
+  assert.equal(bad.date.detail, "12:00 PM");
   assert.equal(bad.closing, null);
 });
 
@@ -113,40 +108,64 @@ test("cutText no parte palabras y deja el texto corto igual", () => {
   assert.ok(cutText("x".repeat(100), 20).length <= 20);
 });
 
-test("el nombre se ajusta solo: corto va grande, largo baja de tamaño, y nunca se desborda ni se corta a media palabra", () => {
-  const short = fitName("Lazada de Primavera", 800);
-  const long = fitName("Gran Copa Internacional de Lazo por Parejas Memorial Don Ramón Villalobos 2026", 800);
+test("el nombre se ajusta solo en los dos estilos y SIEMPRE sale completo: corto va grande, largo baja y usa más renglones", () => {
+  const short = fitName("Las Tunas", 420);
+  const long = fitName("Gran Copa Internacional de Lazo por Parejas Memorial Don Ramón Villalobos 2026", 420);
   assert.ok(short.size > long.size, `${short.size} debe ser mayor que ${long.size}`);
-  assert.equal(short.text, "LAZADA DE PRIMAVERA", "va en mayúsculas");
-  for (const name of ["Las Tunas Thanksgiving Invitacional", "Copa Internacional de Lazo por Parejas Memorial Don Ramón Villalobos de la Sierra Tarahumara 2026", "A", "X ".repeat(40)]) {
-    for (const maxHeight of [230, 400, 800]) {
-      const { text, size } = fitName(name, maxHeight);
-      const lines = nameLines(text, size);
-      assert.ok(Number.isFinite(lines), `${name}: ninguna palabra puede ser más ancha que el póster`);
-      assert.ok(lines * size * 1.02 <= maxHeight + 0.001, `${name} en ${maxHeight}px: ${lines} líneas de ${size}px no caben`);
+  assert.equal(short.lines.join(" "), "LAS TUNAS", "va en mayúsculas");
+  for (const style of ["limpio", "gigante", "fierro"]) {
+    for (const name of ["Gran Lazada Anual de la Feria de San Francisco", "Copa Internacional de Lazo Memorial Don Ramón Villalobos de la Sierra Tarahumara 2026", "A"]) {
+      for (const [maxHeight, width] of [[190, 520], [250, 660], [420, 944]]) {
+        const { lines, size } = fitName(name, maxHeight, style, "es", width);
+        assert.equal(lines.join(" "), name.toLocaleUpperCase("es-MX"), `${style}: no se recorta nada`);
+        assert.ok(lines.every((line) => nameLines(line, size, style, width)), `${name}: ningún renglón se sale`);
+        assert.ok(lines.length * size * 1.12 <= maxHeight + 0.001, `${style} ${name} en ${maxHeight}px: ${lines.length} líneas de ${size}px`);
+      }
     }
   }
 });
 
-test("un nombre imposible de ajustar se acorta con puntos suspensivos en lugar de desbordar", () => {
-  const huge = "palabra ".repeat(60).trim();
-  const fit = fitName(huge, 230);
-  assert.ok(fit.text.endsWith("…"));
-  assert.ok(nameLines(fit.text, fit.size) * fit.size * 1.02 <= 230);
-  const oneWord = fitName("A".repeat(200), 230);
-  assert.ok(oneWord.text.endsWith("…"));
-  assert.ok(Number.isFinite(nameLines(oneWord.text, oneWord.size)));
+test("una palabra imposible de acomodar se parte, sin perder letras", () => {
+  const fit = fitName("A".repeat(200), 250);
+  assert.equal(fit.lines.join("").replaceAll(" ", ""), "A".repeat(200));
+  assert.ok(!fit.lines.join("").includes("…"));
 });
 
-test("con poco alto libre la descripción se sacrifica antes que achicar el nombre a lo mínimo", () => {
-  const crowded = {
-    ...full, name: "Gran Copa Internacional de Lazo por Parejas Memorial Don Ramón Villalobos 2026",
-    categories: ["A", "B", "C", "D", "E"].map((name, i) => ({ name, fee: 1000 * (i + 1) })),
-    description: "Reglas del evento. ".repeat(10),
-  };
-  const m = buildPoster(crowded, "es", es);
-  assert.equal(m.description, null);
-  assert.ok(m.name.size >= 44);
+test("estilo, foto y encuadre solo aceptan sus valores; lo demás cae en el de siempre", () => {
+  assert.equal(parsePosterStyle("gigante"), "gigante");
+  assert.equal(parsePosterStyle("otro"), "limpio");
+  assert.equal(parsePosterPhoto("corral"), "corral");
+  assert.equal(parsePosterPhoto("../../.env.local"), "lazo", "nunca se lee un archivo fuera de la lista");
+  assert.equal(parsePosterFocus("abajo"), "abajo");
+  assert.equal(parsePosterFocus(null), "centro");
+});
+
+test("el control de tamaño agranda de verdad el título, en los dos estilos y con mucho texto, sin recortarlo", () => {
+  assert.equal(parseTitleScale("1.2"), 1.2);
+  assert.equal(parseTitleScale("9"), 1.2);
+  assert.equal(parseTitleScale(null), 1);
+  assert.equal(parseTextScale("0.1"), 0.92);
+  assert.equal(parseTextScale("hola"), 1);
+  const name = "Gran Lazada Anual de la Feria de San Francisco";
+  for (const style of ["limpio", "gigante", "fierro"]) {
+    const [small, normal, big] = [0.85, 1, 1.2].map((k) => buildPoster({ ...full, name }, "es", es, style, false, k).name);
+    assert.ok(small.size < normal.size && normal.size < big.size, `${style}: ${small.size} < ${normal.size} < ${big.size}`);
+    for (const n of [small, normal, big]) assert.equal(n.lines.join(" "), name.toLocaleUpperCase("es-MX"));
+  }
+});
+
+test("las iniciales del sello saltan artículos y sirven con una sola palabra", () => {
+  assert.equal(initials("Gran Lazada de San Francisco"), "GLS");
+  assert.equal(initials("Las Tunas"), "LT");
+  assert.equal(initials("Lazada"), "LA");
+  assert.equal(initials("Copa de la Sierra"), "CS");
+});
+
+test("la foto propia debe ser PNG o JPG real y no pasar del tope", () => {
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
+  assert.deepEqual(checkImage(jpg, MAX_PHOTO_BYTES), { ok: true, mime: "image/jpeg" });
+  assert.deepEqual(checkImage(new Uint8Array(MAX_PHOTO_BYTES + 1), MAX_PHOTO_BYTES), { ok: false, reason: "too_big" });
+  assert.equal(checkImage(new TextEncoder().encode("<svg></svg>"), MAX_PHOTO_BYTES).ok, false);
 });
 
 test("el póster es 4:5 (1080 x 1350)", () => {
@@ -174,6 +193,8 @@ test("el póster guardado se reconoce por su nombre y solo en su evento (para re
   const path = posterStoragePath("abc-123", 1700000000000);
   assert.equal(path, "abc-123/poster-1700000000000.png");
   assert.equal(isPosterPath("abc-123", path), true);
+  assert.equal(posterStoragePath("abc-123", 5, "jpg"), "abc-123/poster-5.jpg");
+  assert.equal(isPosterPath("abc-123", "abc-123/poster-5.jpg"), true); // la portada ligera (KIN-807) también se reemplaza
   assert.equal(isPosterPath("abc-123", "abc-123/0b1e-4c2f.jpg"), false); // una foto normal
   assert.equal(isPosterPath("abc-123", "abc-123/poster-x.png"), false);
   assert.equal(isPosterPath("abc-123", "otro-evento/poster-1700000000000.png"), false);

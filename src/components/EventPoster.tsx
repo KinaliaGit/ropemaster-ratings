@@ -27,7 +27,7 @@ const PICK_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const THUMBS = { lazo, caballo, espuela, corral };
 const OWN_PICK_MAX_BYTES = 15 * 1024 * 1024;
 const OWN_SIDE = 1800;
-const POSTER_SIDE = 1350; // lado largo: el póster no se achica
+const POSTER_SIDE = 1620; // lado largo: el póster no se achica
 const POSTER_MAX_BYTES = 600 * 1024;
 
 // Póster del evento (KIN-767): botón + ventana del panel del organizador. Pregunta si lleva su logo, pide el PNG al servidor (que lo arma al momento y no guarda nada) y
@@ -193,7 +193,7 @@ export function EventPoster({ eventSlug, lang, organizerId, l, buttonClassName }
         {result ? (
           <div className="mt-4">
             {/* eslint-disable-next-line @next/next/no-img-element -- vista previa de un blob local, no una imagen del sitio */}
-            <img src={result.url} alt={l.previewAlt} data-testid="poster-preview" className="mx-auto aspect-[4/5] w-full max-w-sm rounded-xl border border-line object-contain" />
+            <img src={result.url} alt={l.previewAlt} data-testid="poster-preview" className="mx-auto aspect-[2/3] w-full max-w-sm rounded-xl border border-line object-contain" />
             {cover && (
               <p role={cover === "set" ? "status" : "alert"} data-testid="poster-cover-note" className={`mt-3 rounded-xl p-3 text-sm ${cover === "set" ? "bg-sand text-ink" : "bg-red-50 text-red-800"}`}>
                 {cover === "set" ? l.coverSet : cover === "limit" ? l.coverLimit : l.coverFailed}
@@ -208,7 +208,7 @@ export function EventPoster({ eventSlug, lang, organizerId, l, buttonClassName }
         ) : (
           <div className="md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-6" data-testid="poster-choices">
             <div className="mt-4 md:sticky md:top-0 md:self-start" aria-busy={!upToDate}>
-              <div className="relative mx-auto aspect-[4/5] w-full max-w-64 overflow-hidden rounded-xl border border-line bg-sand md:max-w-none">
+              <div className="relative mx-auto aspect-[2/3] w-full max-w-64 overflow-hidden rounded-xl border border-line bg-sand md:max-w-none">
                 {/* eslint-disable-next-line @next/next/no-img-element -- vista previa de un blob local */}
                 {preview && <img src={preview.url} alt={l.previewAlt} data-testid="poster-live-preview" className="size-full object-contain" />}
                 {!upToDate && !error && (preview

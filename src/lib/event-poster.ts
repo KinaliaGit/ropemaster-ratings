@@ -4,8 +4,8 @@
 
 export type PosterLang = "es" | "en";
 
-/** Medidas del lienzo (px): 4:5, 1080 x 1350. */
-export const POSTER = { width: 1080, height: 1350, padX: 68 } as const;
+/** Medidas del lienzo (px): 2:3, 1080 x 1620 (la misma forma que las tarjetas de eventos: así la portada se ve completa). */
+export const POSTER = { width: 1080, height: 1620, padX: 68 } as const;
 const CONTENT_WIDTH = POSTER.width - POSTER.padX * 2;
 
 export type PosterLabels = {
@@ -18,10 +18,10 @@ export type PosterLabels = {
 // --- Estilo y foto que elige el organizador (KIN-807) -------------------------------------------------------------------------------------------------------
 export const POSTER_STYLES = ["limpio", "gigante", "fierro"] as const;
 export type PosterStyle = (typeof POSTER_STYLES)[number];
-/** Fotos incluidas (src/assets/poster/<id>.jpg, ya recortadas a 4:5 y sin caras). */
+/** Fotos incluidas (src/assets/poster/<id>.jpg, recortadas a 4:5 y sin caras). */
 export const POSTER_PHOTOS = ["lazo", "caballo", "espuela", "corral"] as const;
 export type PosterPhoto = (typeof POSTER_PHOTOS)[number];
-/** Encuadre de una foto propia: qué parte se conserva cuando no es 4:5. */
+/** Encuadre de una foto propia: qué parte se conserva cuando no es 2:3. */
 export const POSTER_FOCUS = ["arriba", "centro", "abajo"] as const;
 export type PosterFocus = (typeof POSTER_FOCUS)[number];
 export const MAX_PHOTO_BYTES = 1500 * 1024;

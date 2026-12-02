@@ -351,7 +351,7 @@ export const en: Dict = {
   live: {
     live: "Live", updated: "{a}s ago", final: "Finished", drawReady: "Draw is ready", round: "Round {a} of {b}", shortGoRound: "Short Go (round {a} of {b})", teams: "{a} of {b} teams done", notStarted: "Not started yet",
     tabNow: "Now", tabAverage: "Average", tabRound: "Round", tabDraw: "Draw", roundShort: "R{a}", shortGo: "Short Go",
-    justRoped: "Just roped", onDeck: "Up now", next: "Coming up", waiting: "The round has not started yet.", roundOver: "The round is over.", totalOn: "{total} on {n}", onCount: "on {n}", withAggregate: "Total {a}", noAverage: "No average", placeInAverage: "#{a} in the average",
+    justRoped: "Just roped", onDeck: "Up now", next: "Coming up", waiting: "The round has not started yet.", roundOver: "The round is over.", totalOn: "{total} on {n}", onCount: "on {n}", withAggregate: "Total {a}", withPenalty: "incl. {a} penalty", noAverage: "No average", placeInAverage: "#{a} in the average",
     toLead: "To take the lead, beat", leadAny: "Any time takes the lead", leadOut: "Can no longer take the average lead", leadNone: "Out of the average", leadFirst: "Opens the round", leadFirstHint: "Their time will be the one to beat",
     winRound: "To win the round, beat {a}", toTop3: "To make the top 3, beat {a}", top3Any: "Any time makes the top 3", top3Out: "Can no longer make the top 3",
     average: "Average leaders", finalAverage: "Final average", totalTime: "Total time", averagePartial: "Teams that have already roped this round.", roundLeaders: "Round leaders", noTimes: "No times yet.",

@@ -117,3 +117,23 @@ test("KIN-787: se rechazan tiempos mal formados", () => {
   assert.equal(parseLiveBody(body({ results: [{ round: 1, runs: [run(1, { time_ms: -5 })] }] })).ok, false, "tiempo negativo");
   assert.equal(parseLiveBody(body({ results: [{ round: 1, runs: [run(1, { header: "" })] }] })).ok, false, "sin nombre");
 });
+
+test("KIN-815: penalty_ms viaja en la corrida y en la última, solo si hay castigo y la corrida tiene tiempo", () => {
+  const run = (over = {}) => ({ n: 1, header: "Ana Lazo", heeler: "Beto Pial", time_ms: 13300, status: "ok", ...over });
+  const parsed = parseLiveBody(body({
+    last: { ...run({ penalty_ms: 5000 }), round: 2, total_ms: 21720 },
+    results: [{ round: 2, runs: [run({ penalty_ms: 5000 }), run({ n: 2, penalty_ms: 0 }), run({ n: 3, time_ms: null, status: "no_time", penalty_ms: 5000 }), run({ n: 4 })] }],
+  }));
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.snapshot.last.penaltyMs, 5000);
+  const runs = parsed.snapshot.results[0].runs;
+  assert.equal(runs[0].penaltyMs, 5000);
+  for (const i of [1, 2, 3]) assert.equal("penaltyMs" in runs[i], false, `la corrida ${i} no lleva castigo`);
+});
+
+test("KIN-815: penalty_ms inválido se rechaza y una app anterior sin el campo sigue funcionando", () => {
+  const bad = (penalty_ms) => body({ results: [{ round: 1, runs: [{ n: 1, header: "A", heeler: "B", time_ms: 9000, status: "ok", penalty_ms }] }] });
+  for (const v of [-1, 1.5, "5", 3_600_001]) assert.equal(parseLiveBody(bad(v)).code, "invalid_field", String(v));
+  assert.equal(parseLiveBody(bad(null)).ok, true);
+  assert.equal(parseLiveBody(body()).ok, true);
+});

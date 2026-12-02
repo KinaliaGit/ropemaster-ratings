@@ -89,6 +89,7 @@ function Now({ data, me, labels: l }: { data: LiveSnapshot; me: string; labels: 
             <p className={`mt-2 font-semibold tabular-nums tracking-tight ${last.status === "ok" ? "text-3xl sm:text-4xl" : "py-1 text-lg text-muted sm:text-2xl"}`}>
               {last.status === "ok" ? fmtTime(last.timeMs) : last.status === "dq" ? l.dqShort : l.noTimeShort}
             </p>
+            {last.status === "ok" && last.penaltyMs ? <p className="text-sm text-muted">{fill(l.withPenalty, { a: `+${fmtTime(last.penaltyMs)}` })}</p> : null}
             <p className="mt-1 text-sm font-medium text-brand-hot sm:text-base">{last.totalMs === null ? l.noAverage : [last.round > 1 ? fill(l.withAggregate, { a: total(data, last, last.totalMs, l) }) : total(data, last, last.totalMs, l), place ? fill(l.placeInAverage, { a: place }) : ""].filter(Boolean).join(" · ")}</p>
           </div>
         </section>
@@ -207,7 +208,7 @@ function RoundLeaders({ data, phase, me, labels: l }: { data: LiveSnapshot; phas
       </div>
       {runs.length === 0 ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{l.noTimes}</p> : (
         <ol className="card mt-3 overflow-hidden" data-testid={`live-round-${round}`}>
-          {runs.slice(0, phase === "final" && !all ? TOP : undefined).map((run, i) => <Row key={`${run.n}-${teamKey(run)}`} team={run} me={me} labels={l} place={run.status === "ok" ? i + 1 : "–"} end={<><Time ms={run.timeMs} status={run.status} labels={l} /><Aggregate data={data} team={run} round={round!} labels={l} /></>} />)}
+          {runs.slice(0, phase === "final" && !all ? TOP : undefined).map((run, i) => <Row key={`${run.n}-${teamKey(run)}`} team={run} me={me} labels={l} place={run.status === "ok" ? i + 1 : "–"} end={<><Time ms={run.timeMs} status={run.status} penaltyMs={run.penaltyMs} labels={l} /><Aggregate data={data} team={run} round={round!} labels={l} /></>} />)}
         </ol>
       )}
       {phase === "final" && runs.length > TOP && <MoreButton all={all} onClick={() => setAll((v) => !v)} labels={l} />}
@@ -292,7 +293,7 @@ function Carried({ data, turn, round, labels: l }: { data: LiveSnapshot; turn: T
 
 function Status({ turn, opens, labels: l }: { turn: Turn; opens: boolean; labels: Labels }) {
   if (opens) return <span className="font-medium text-brand-hot">{l.opens}</span>;
-  if (turn.state === "done") return <Time ms={turn.run.timeMs} status={turn.run.status} labels={l} />;
+  if (turn.state === "done") return <Time ms={turn.run.timeMs} status={turn.run.status} penaltyMs={turn.run.penaltyMs} labels={l} />;
   if (turn.state === "current") return <span className="font-medium text-brand-hot">{l.nowShort}</span>;
   return <span className="font-medium text-brand-hot">{turn.ahead === 1 ? l.isNext : fill(l.ahead, { a: turn.ahead })}</span>;
 }
@@ -450,9 +451,10 @@ function Row({ team, me, labels: l, place, sub, end }: { team: Pair & { n: numbe
   );
 }
 
-function Time({ ms, status, labels: l }: { ms: number | null; status: "ok" | "no_time" | "dq"; labels: Labels }) {
+// El tiempo ya incluye el castigo; si lo hubo, se dice cuánto fue para que no parezca un tiempo más lento de lo que se capturó.
+function Time({ ms, status, penaltyMs, labels: l }: { ms: number | null; status: "ok" | "no_time" | "dq"; penaltyMs?: number; labels: Labels }) {
   if (status !== "ok") return <span className="font-medium text-muted">{status === "dq" ? l.dqShort : l.noTimeShort}</span>;
-  return <span className="font-semibold tabular-nums">{fmtTime(ms)}</span>;
+  return <span className="font-semibold tabular-nums">{fmtTime(ms)}{penaltyMs ? <span className="block text-xs font-normal text-muted">{fill(l.withPenalty, { a: `+${fmtTime(penaltyMs)}` })}</span> : null}</span>;
 }
 
 // El número de turno, que es como los lazadores se ubican.

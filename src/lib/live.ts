@@ -3,7 +3,8 @@
 export type LiveTeam = { n: number; header: string; heeler: string; totalMs: number | null };
 
 /** Un tiempo ya capturado. `timeMs` es el de ESA corrida (no el acumulado); sin tiempo (null) si fue No Time o descalificación (`status`). */
-export type LiveRun = { n: number; header: string; heeler: string; timeMs: number | null; status: "ok" | "no_time" | "dq" };
+/** `penaltyMs` (KIN-815): el castigo que `timeMs` ya lleva dentro; ausente = sin castigo (o una app anterior que no lo manda). */
+export type LiveRun = { n: number; header: string; heeler: string; timeMs: number | null; status: "ok" | "no_time" | "dq"; penaltyMs?: number };
 /** La corrida capturada más recientemente: la ronda en que fue y lo que lleva acumulado el equipo. */
 export type LiveLast = LiveRun & { round: number; totalMs: number | null };
 /** Lo capturado en una ronda, en orden de turno. */

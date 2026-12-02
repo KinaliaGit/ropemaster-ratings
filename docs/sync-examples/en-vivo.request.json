@@ -16,7 +16,7 @@
   "results": [
     { "round": 1, "short_go": false, "runs": [
       { "n": 1, "header": "Andrés Vega", "heeler": "Saúl Gil", "time_ms": 8200, "status": "ok" },
-      { "n": 2, "header": "Marco Ríos", "heeler": "Víctor Paz", "time_ms": 9300, "status": "ok" },
+      { "n": 2, "header": "Marco Ríos", "heeler": "Víctor Paz", "time_ms": 9300, "status": "ok", "penalty_ms": 5000 },
       { "n": 3, "header": "Diego Mora", "heeler": "Pablo Cano", "time_ms": null, "status": "no_time" }
     ] },
     { "round": 2, "short_go": false, "runs": [

@@ -523,9 +523,19 @@ El evento debe estar publicado o finalizado y ser del organizador. Ejemplo: `doc
 | `pending` | arreglo de equipos | **Todos** los que faltan, en orden de turno (cada quien necesita ver sus turnos aunque estén lejos) |
 | `standings` | arreglo de equipos | Los que ya pasaron, de la mejor posición a la peor (sin tiempo, al final), ya ordenados por la app: la web no los reordena |
 | `last` | corrida o `null`, opcional | La corrida capturada **más recientemente** (también una corrección): `{ n, header, heeler, round, time_ms, status, total_ms }`. La pantalla la muestra junto al equipo en turno. Ausente = una app anterior |
-| `results` | arreglo de rondas, opcional | Lo capturado en cada ronda, de la primera a la última: `{ round, short_go, runs: [{ n, header, heeler, time_ms, status }] }`, `runs` en orden de turno y solo con lo ya capturado. La pantalla lo usa en las pestañas «Ronda» y «Sorteo» (las rondas aparecen conforme llegan) y para contar las reses de cada equipo («24.80 en 3»). Si la foto pasara de ~200 KB la app lo omite antes que dejar de publicar |
+| `results` | arreglo de rondas, opcional | Lo capturado en cada ronda, de la primera a la última: `{ round, short_go, runs: [{ n, header, heeler, time_ms, status, penalty_ms? }] }`, `runs` en orden de turno y solo con lo ya capturado. La pantalla lo usa en las pestañas «Ronda» y «Sorteo» (las rondas aparecen conforme llegan) y para contar las reses de cada equipo («24.80 en 3»). Si la foto pasara de ~200 KB la app lo omite antes que dejar de publicar |
 
 `time_ms` es el tiempo de ESA corrida (no el acumulado; incluye penalizaciones). `status`: `ok`, `no_time` o `dq` (con `time_ms: null`).
+
+**`penalty_ms` (KIN-815, opcional).** El castigo que `time_ms` ya lleva dentro, en milisegundos, en `runs[]` y en `last`. Solo viaja cuando hay castigo y la corrida tiene
+tiempo (`status: ok`); ausente = sin castigo o una app anterior. Es solo informativo: `time_ms`, los acumulados y las posiciones no cambian. La pantalla lo muestra debajo del
+tiempo («con +5.00 de castigo») para que el tiempo de la pantalla en vivo y el de la lista por lazador (que va sin castigo y con `+castigo` aparte) se puedan comparar. Campo nuevo
+y opcional: no sube `contract_version`.
+
+**Foto final (KIN-815).** Al terminar el evento la app manda **una última foto aunque «En vivo web» esté apagado**, y la web la conserva (apagar «En vivo web» en un evento
+terminado ya no pide `/en-vivo/retirar`). Con ella la ficha del evento terminado se ve **por equipos** (con quién fue la pareja); un evento terminado sin foto se ve por lazador,
+que no sabe quién fue la pareja. La foto no agrega nada que los resultados finales no hagan público ya (nombres y tiempos). Las corridas extra y las ayudas **no** viajan en la foto:
+no cuentan para el promedio ni para las posiciones (igual que en `POST /api/app/resultados`) y, pendientes, aparecerían como turnos.
 
 Un equipo es `{ "n": 3, "header": "…", "heeler": "…", "total_ms": 8200 | null }`: `n` es el turno (≥ 1), `total_ms` el tiempo acumulado en milisegundos
 (`null` si aún no tiene). Los nombres se limpian (espacios y caracteres de control) y se recortan a 80 caracteres. **No viaja nada privado**: ni correos, ni

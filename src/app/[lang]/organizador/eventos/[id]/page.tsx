@@ -16,12 +16,11 @@ import { MoreMenu } from "@/components/MoreMenu";
 import { RegistrationFilter } from "@/components/RegistrationFilter";
 import { ButtonDialog } from "@/components/ButtonDialog";
 import { MENU_ITEM } from "@/components/menu-styles";
-import { Select } from "@/components/Select";
 import { PaidStatus } from "@/components/PaidStatus";
 import { parseMissing, type MissingField } from "@/lib/event-publish";
 import { deleteEvent, setEventStatus, setRegistrationOpen } from "@/lib/event-actions";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
-import { enrollByOrganizer, promoteWaitlistEntry, removeRegistration, removeWaitlistEntry, setRemovalReenroll, setRemovalRefunded } from "@/lib/registration-actions";
+import { promoteWaitlistEntry, removeRegistration, removeWaitlistEntry, setRemovalReenroll, setRemovalRefunded } from "@/lib/registration-actions";
 import { RemoveRegistrationDialog } from "@/components/RemoveRegistrationDialog";
 import { fmtDeadline, isNotOpenYet, isRegistrationOpen } from "@/lib/event-time";
 import { Gate } from "@/components/Gate";
@@ -41,7 +40,7 @@ import { formatRounds } from "@/lib/event-rounds";
 import { fmtEnrolled } from "@/lib/event-capacity";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 
-type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; manual: string | null; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string>; tab: "inscritos" | "ajustes" | "resultados" };
+type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string>; tab: "inscritos" | "ajustes" | "resultados" };
 
 type Reg = Awaited<ReturnType<typeof listEventRegistrations>>[number];
 
@@ -88,7 +87,7 @@ function RegistrationList({ show, children, ...props }: React.ComponentProps<typ
   return show ? <RegistrationFilter {...props}>{children}</RegistrationFilter> : <>{children}</>;
 }
 
-async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdited, pagoError, manual, sacado, espera, missing, borrarError, shareUrl, stateLabel, tab }: ManageProps) {
+async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdited, pagoError, sacado, espera, missing, borrarError, shareUrl, stateLabel, tab }: ManageProps) {
   // Un organizador solo gestiona sus propios eventos (la base además lo impone).
   const e = await getOrganizerEvent(s.id, id);
   if (!e) notFound();
@@ -125,8 +124,6 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   if (resultDisciplines.length === 0) resultDisciplines.push(DEFAULT_DISCIPLINE);
   const regOpen = isRegistrationOpen({ opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed });
   const notYet = !e.registrationClosed && isNotOpenYet({ opensAt: e.registrationOpensAt }); // apertura programada: se abre sola, no hay nada que cerrar ni reabrir
-  const manualMsg = manual ? (t.org.ev.manual as Record<string, string>)[manual] ?? t.org.ev.manual.failed : null;
-  const field = "min-h-11 rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-ink";
   // `image` (los textos que lleva el póster) tiene funciones y solo lo usa el servidor: al componente de cliente no se le puede pasar.
   const posterLabels = Object.fromEntries(Object.entries(t.org.poster).filter(([k]) => k !== "image")) as Omit<typeof t.org.poster, "image">;
   return (
@@ -239,7 +236,6 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
               </nav>
               {tab === "inscritos" && (
                 <>
-                  {manualMsg && <p role="status" className={`mt-4 rounded-xl p-3 text-sm ${manual === "ok" ? "bg-brand-soft font-medium" : "bg-red-50 text-red-800"}`}>{manualMsg}</p>}
                   {e.status !== "borrador" && (
                     <div className="mt-4 grid grid-cols-[1fr_auto] items-center gap-x-3" data-testid="org-registration">
                       <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
@@ -251,26 +247,6 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                         </form>
                       )}
                       </div>
-                      {e.status === "publicado" && (
-                        <ButtonDialog testId="enroll" label={`+ ${t.org.ev.manualSubmit}`} title={t.org.ev.manualTitle} closeLabel={t.org.poster.close} buttonClassName="whitespace-nowrap rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line">
-                    <form action={enrollByOrganizer} >
-                                            <p className="text-sm text-muted">{t.org.ev.manualHint}</p>
-                      <input type="hidden" name="lang" value={lang} /><input type="hidden" name="event" value={e.id} />
-                      <div className="mt-4 flex flex-col gap-2">
-                        <input required type="email" name="email" maxLength={200} aria-label={t.org.ev.manualEmail} placeholder={t.org.ev.manualEmail} className={`${field} w-full`} />
-                        <Select required name="category" aria-label={t.org.ev.manualCategory} size="compact">
-                          {e.categories.map((c) => <option key={c.id} value={c.id}>{c.name} · {mxn(c.fee, lang)}</option>)}
-                        </Select>
-                        {e.drawType === "lazada_sorteada" && <label className="text-sm font-medium">{t.org.ev.manualPackages}<input type="number" name="packages" min={1} max={99} step={1} defaultValue={1} className={`${field} mt-1 w-full font-normal tabular-nums`} /></label>}
-                        <Select name="role" aria-label={t.org.ev.manualRole} size="compact">
-                          <option value="">{t.org.ev.manualRole}: {t.org.ev.manualRoleAuto}</option>
-                          <option value="header">{t.roles.header}</option><option value="heeler">{t.roles.heeler}</option><option value="both">{t.org.ev.manualBoth}</option>
-                        </Select>
-                        <button className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-brand-hot">{t.org.ev.manualSubmit}</button>
-                      </div>
-                    </form>
-                        </ButtonDialog>
-                      )}
                     </div>
                   )}
               <RegistrationList show={rows.length > 1} rows={rows.map((r) => ({ id: r.id, search: `${r.name} ${r.email ?? ""}`, paid: r.paymentStatus === "pagado", role: r.role ?? "" }))}
@@ -437,7 +413,6 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/organizador/event
   const sp = await props.searchParams;
   const justEdited = sp.editado === "1";
   const pagoError = sp.pagoError === "1";
-  const manual = typeof sp.manual === "string" ? sp.manual : null;
   const sacado = typeof sp.sacado === "string" ? sp.sacado : null;
   const espera = typeof sp.espera === "string" ? sp.espera : null;
   const missing = parseMissing(sp.faltan);
@@ -454,7 +429,7 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/organizador/event
   const stateLabel: Record<string, string> = { publicado: t.status.published, borrador: t.status.draft, finalizado: t.status.finished };
   return (
     <Gate lang={lang} role="organizador" next={`/${lang}/organizador/eventos/${id}`}>
-      {(s) => <Manage s={s} id={id} lang={lang} t={t} justCreated={justCreated} justCreatedPrivate={justCreatedPrivate} justEdited={justEdited} pagoError={pagoError} manual={manual} sacado={sacado} espera={espera} missing={missing} borrarError={borrarError} shareUrl={shareUrl} stateLabel={stateLabel} tab={tab} />}
+      {(s) => <Manage s={s} id={id} lang={lang} t={t} justCreated={justCreated} justCreatedPrivate={justCreatedPrivate} justEdited={justEdited} pagoError={pagoError} sacado={sacado} espera={espera} missing={missing} borrarError={borrarError} shareUrl={shareUrl} stateLabel={stateLabel} tab={tab} />}
     </Gate>
   );
 }

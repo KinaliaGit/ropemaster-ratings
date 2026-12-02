@@ -148,6 +148,8 @@ export async function changeRegistrationRole(formData: FormData) {
 
 // El organizador inscribe a un participante por su correo en un evento propio, también después del cierre de inscripciones (KIN-626).
 // La base valida que el evento sea suyo y respeta cupo y categoría; la inscripción nace pendiente de pago.
+// KIN-764: la pantalla del evento ya NO ofrece esta alta manual, así que esta acción quedó sin uso. Se conserva (no se borra sin aprobación) por si
+// se decide devolverla o usarla desde otro lugar. Si se borra, quitar también la función `organizer_enroll` de la base en una migración aparte.
 export async function enrollByOrganizer(formData: FormData) {
   const l = lang(formData.get("lang"));
   const slug = String(formData.get("event") ?? "");

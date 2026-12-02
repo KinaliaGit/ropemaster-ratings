@@ -12,6 +12,10 @@ import { EventInvitations } from "@/components/EventInvitations";
 import { EventVisibilityControl } from "@/components/EventVisibilityControl";
 import { getEventVisibility, listEventInvitations } from "@/lib/data/invitations";
 import { EventPoster } from "@/components/EventPoster";
+import { MoreMenu } from "@/components/MoreMenu";
+import { RegistrationFilter } from "@/components/RegistrationFilter";
+import { ButtonDialog } from "@/components/ButtonDialog";
+import { MENU_ITEM } from "@/components/menu-styles";
 import { Select } from "@/components/Select";
 import { PaidStatus } from "@/components/PaidStatus";
 import { parseMissing, type MissingField } from "@/lib/event-publish";
@@ -37,7 +41,7 @@ import { formatRounds } from "@/lib/event-rounds";
 import { fmtEnrolled } from "@/lib/event-capacity";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 
-type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; manual: string | null; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string> };
+type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; manual: string | null; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string>; tab: "inscritos" | "ajustes" | "resultados" };
 
 type Reg = Awaited<ReturnType<typeof listEventRegistrations>>[number];
 
@@ -56,8 +60,8 @@ function PaymentCell({ r, lang, slug, t }: { r: Reg; lang: Lang; slug: string; t
     );
   }
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="inline-flex min-h-9 items-center rounded-full bg-amber-50 px-3 text-xs font-medium text-amber-900">{t.org.ev.pending}</span>
+    <div className="flex items-center">
+      <span className="sr-only">{t.org.ev.pending}</span>
       {/* Control dividido: cada mitad registra el pago; se anuncia como «Marcar pagado: Efectivo». */}
       <div className="inline-flex divide-x divide-line overflow-hidden rounded-full border border-line bg-white">
         {(["efectivo", "transferencia"] as const).map((m) => (
@@ -79,7 +83,12 @@ function PayForm({ lang, slug, id, method, children }: { lang: Lang; slug: strin
   );
 }
 
-async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdited, pagoError, manual, sacado, espera, missing, borrarError, shareUrl, stateLabel }: ManageProps) {
+// Con una sola inscripción no hay nada que buscar.
+function RegistrationList({ show, children, ...props }: React.ComponentProps<typeof RegistrationFilter> & { show: boolean }) {
+  return show ? <RegistrationFilter {...props}>{children}</RegistrationFilter> : <>{children}</>;
+}
+
+async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdited, pagoError, manual, sacado, espera, missing, borrarError, shareUrl, stateLabel, tab }: ManageProps) {
   // Un organizador solo gestiona sus propios eventos (la base además lo impone).
   const e = await getOrganizerEvent(s.id, id);
   if (!e) notFound();
@@ -94,10 +103,19 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const room = e.capacity > 0 ? Math.max(0, e.capacity - rows.length) : 0; // lugares libres hoy: cuenta inscripciones, no a quienes esperan
   const sacadoMsg = sacado ? (rm.msg as Record<string, string>)[sacado] ?? rm.msg.failed : null;
   const payLabel = (r: Reg) => (r.paymentStatus === "pagado" ? `${t.org.ev.paidAmount} ${mxn(r.amountCents / 100, lang)} · ${t.pay.method[(r.paymentMethod ?? "efectivo") as "efectivo" | "transferencia" | "stripe"]}` : t.org.ev.pending);
+  // KIN-749: en Lazada Sorteada cada inscripción es un rol con sus propios paquetes.
+  const packagesText = (n: number) => {
+    if (e.drawType !== "lazada_sorteada") return "";
+    const shots = e.lazadaShotsPerPackage === null ? null : n * e.lazadaShotsPerPackage;
+    return `${n} ${n === 1 ? t.people.packageOne : t.people.packageMany}${shots === null ? "" : ` (${shots} ${shots === 1 ? t.people.shotOne : t.people.shotMany})`}`;
+  };
   const removeButton = (r: Reg) => (e.status !== "finalizado" && (
     <RemoveRegistrationDialog action={removeRegistration} lang={lang} slug={e.id} id={r.id} name={r.name} category={r.category} paymentLabel={payLabel(r)} paid={r.paymentStatus === "pagado"}
       l={{ button: rm.button, buttonShort: rm.buttonShort, title: rm.title, person: rm.person, payment: rm.payment, reasonLabel: rm.reasonLabel, reasonPlaceholder: rm.reasonPlaceholder, presets: rm.presets, other: rm.other, presetList: rm.presetList, refundWarning: rm.refundWarning, cancel: rm.cancel, confirm: rm.confirm, minChars: rm.minChars }} />
   ));
+  const manyCategories = e.categories.length > 1; // con una sola categoría repetirla en cada fila no dice nada
+  const roleText = (r: Reg) => (r.role ? t.roles[r.role as "header" | "heeler"] : "");
+  const rowMenu = (r: Reg) => (e.status !== "finalizado" && <MoreMenu label={`${t.org.ev.more}: ${r.name}`}><div className="px-1.5 py-1">{removeButton(r)}</div></MoreMenu>);
   const sync = e.uuid ? await getResultsSyncInfo(e.uuid) : { count: 0, lastSyncAt: null, closedAt: null };
   // KIN-753: visibilidad e invitaciones. Un borrador siempre nace público y no se invita; solo un evento privado tiene lista de invitados.
   const visibility = e.uuid && e.status !== "borrador" ? await getEventVisibility(e.uuid) : "publico";
@@ -116,25 +134,90 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
             <div className="page">
               {e.series ? <BackLink href={`/${lang}/organizador/series/${e.series.slug}`}>{e.series.name}</BackLink> : <BackLink href={`/${lang}/organizador`}>{t.org.ev.back}</BackLink>}
               <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <h1 className="text-3xl font-semibold">{e.name}</h1>
                   <p className="text-muted">{e.date ? [fmtDate(e.date, lang), e.time].filter(Boolean).join(" · ") : "–"} · {e.venue}, {e.city}</p>
-                  <p className="mt-1 text-sm text-muted" data-testid="org-draw-type">
-                    {t.event.drawType}: {e.drawType === "lazada_sorteada" ? t.event.lazadaSorteada : t.event.roundRobin}
-                    {e.rounds !== null && ` · ${formatRounds(e.rounds, e.shortGo, t.event.roundsWord, t.org.form.shortGoWord)}`}
-                    {e.drawType === "lazada_sorteada" && e.lazadaShotsPerPackage !== null && ` · ${e.lazadaShotsPerPackage} ${t.event.shotsPerPackage.toLowerCase()}`}
+                  <p className="mt-1 text-sm tabular-nums" data-testid="org-summary">
+                    <span className="font-semibold">{fmtEnrolled(e.enrolled, e.capacity)}</span> {t.org.enrolled.toLowerCase()} · <span className="font-semibold">{rows.filter((x) => x.paymentStatus === "pagado").length}</span> {t.org.ev.paid.toLowerCase()} · {stateLabel[e.status]}
                   </p>
                   {e.series && <p className="mt-1 text-sm"><Link href={`/${lang}/organizador/series/${e.series.slug}`} className="font-medium text-brand-hot hover:underline">{t.org.ev.partOfSeries}: {e.series.name} →</Link></p>}
                 </div>
-                <div className="flex gap-2">
-                  {e.status !== "borrador" && <Link href={`/${lang}/eventos/${e.id}`} className="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line">{t.org.ev.publicPage}</Link>}
-                  {e.status !== "finalizado" && <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line">{t.org.form.edit}</Link>}
-                  {e.status !== "finalizado" && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {e.status === "borrador" && (
                     <form action={setEventStatus}>
                       <input type="hidden" name="id" value={e.id} /><input type="hidden" name="lang" value={lang} />
-                      <button className={`rounded-full px-4 py-2 text-sm font-medium transition ${e.status === "borrador" ? "bg-brand text-white hover:bg-brand-hot" : "bg-sand hover:bg-line"}`}>{e.status === "borrador" ? t.org.ev.publish : t.org.ev.toDraft}</button>
+                      <button className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-hot">{t.org.ev.publish}</button>
                     </form>
                   )}
+                  <ButtonDialog testId="share" label={t.org.ev.share} closeLabel={t.org.poster.close} defaultOpen={justCreated !== null}>
+                    {justCreated === "publicado" && <div className="mb-4 rounded-xl bg-brand-soft p-4"><h3 className="font-semibold">{t.org.share.publishedTitle}</h3><p className="mt-1 text-sm" data-testid={justCreatedPrivate ? "published-private" : undefined}>{justCreatedPrivate ? t.org.share.publishedPrivateText : t.org.share.publishedText}</p></div>}
+                    {justCreated === "borrador" && <div className="mb-4 rounded-xl bg-sand p-4"><h3 className="font-semibold">{t.org.share.draftTitle}</h3><p className="mt-1 text-sm">{t.org.share.draftText}</p></div>}
+                    <div className={`divide-y divide-line ${justCreated ? "mt-4" : ""}`} data-testid="event-links">
+                      <h3 id="share" className="sr-only">{ln.title}</h3>
+                      <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-semibold">{ln.playersTitle}</h4>
+                          <p className="mt-0.5 text-sm text-muted">{e.status === "borrador" ? t.org.share.draftLink : ln.playersHint}</p>
+                        </div>
+                        <CopyLink compact url={shareUrl} copy={t.org.share.copy} copied={t.org.share.copied} whatsappLabel={t.org.share.whatsapp} whatsappText={t.org.share.whatsappText} />
+                      </div>
+                      <div className="group flex flex-wrap items-center justify-between gap-3 pt-4" data-testid="event-local-link">
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-semibold">{ln.localTitle}</h4>
+                          <p className="mt-0.5 text-sm text-muted group-has-[[data-testid=event-link-created]]:hidden">{e.status === "borrador" || !e.uuid ? ln.needsPublished : ln.localHint}</p>
+                        </div>
+                        {e.status !== "borrador" && e.uuid && (
+                          <EventLinkCreate eventId={e.uuid} l={{ defaultLabel: ln.defaultLabel, create: ln.create, creating: ln.creating, code: ln.code, copy: ln.copy, copied: ln.copied, codeHint: ln.codeHint, errors: ln.errors }} />
+                        )}
+                        {links.length > 0 && (
+                          <div className="basis-full">
+                            <h5 className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted">{ln.active}</h5>
+                          <ul className="mt-2 divide-y divide-line">
+                            {links.map((link) => (
+                              <li key={link.id} className="flex items-start justify-between gap-3 py-3">
+                                <div className="min-w-0">
+                                  <p className="truncate font-medium">{link.label}</p>
+                                  <p className="mt-0.5 text-sm text-muted">
+                                    {ln.can}: {canText(link.scopes)}.{" "}
+                                    {link.state === "invited"
+                                      ? `${ln.invited} ${linkDay(link.inviteExpiresAt)}.`
+                                      : `${ln.connected}: ${link.deviceName ?? ln.device}. ${ln.lastUsed}: ${link.lastUsedAt ? linkDay(link.lastUsedAt) : ln.neverUsed}. ${ln.expires} ${linkDay(link.expiresAt ?? link.inviteExpiresAt)}.`}
+                                  </p>
+                                </div>
+                                <EventLinkRevoke id={link.id} l={{ revoke: ln.revoke, revokeConfirm: ln.revokeConfirm, revokeError: ln.revokeError }} />
+                              </li>
+                            ))}
+                          </ul>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {e.status === "publicado" && (
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                        <h4 className="text-sm font-semibold">{t.org.poster.title}</h4>
+                        <EventPoster eventSlug={e.id} lang={lang} organizerId={s.id} l={posterLabels} />
+                      </div>
+                    )}
+                  </ButtonDialog>
+                  {e.status !== "finalizado" && <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line">{t.org.form.edit}</Link>}
+                  <MoreMenu label={t.org.ev.more}>
+                    {e.status !== "borrador" && <Link href={`/${lang}/eventos/${e.id}`} className={MENU_ITEM}>{t.org.ev.publicPage}</Link>}
+                    {e.status === "publicado" && (
+                      <form action={setEventStatus}>
+                        <input type="hidden" name="id" value={e.id} /><input type="hidden" name="lang" value={lang} />
+                        <button className={`${MENU_ITEM} w-full text-left`}>{t.org.ev.toDraft}</button>
+                      </form>
+                    )}
+                    {e.status === "finalizado" || !e.uuid ? <p className="px-3 py-2 text-xs text-muted">{t.org.del.finishedNote}</p> : (
+                      <div className="border-t border-line px-1.5 pt-2">
+                        <DeleteConfirmDialog
+                          action={deleteEvent} lang={lang} id={e.uuid} fields={{ slug: e.id, id: e.uuid }} needReason={e.enrolled > 0}
+                          summary={[[t.org.del.name, e.name], [t.org.del.date, e.date ? fmtDate(e.date, lang) : "–"], [t.org.del.enrolled, String(e.enrolled)]]}
+                          l={{ button: t.org.del.eventButton, title: t.org.del.eventTitle, typePrompt: t.org.del.typePrompt(t.org.del.word), word: t.org.del.word, reasonLabel: t.org.del.reasonLabel, reasonPlaceholder: t.org.del.reasonPlaceholder, minChars: t.org.del.minChars, notify: e.enrolled > 0 ? t.org.del.notify(e.enrolled) : null, cancel: t.org.del.cancel, confirm: t.org.del.confirm }}
+                        />
+                      </div>
+                    )}
+                  </MoreMenu>
                 </div>
               </div>
               {missing.length > 0 && (
@@ -147,147 +230,92 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
               {pagoError && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{t.pay.error}</p>}
               {sacadoMsg && <p role="status" className={`mt-6 rounded-2xl p-4 text-sm ${["ok", "reenroll", "refund"].includes(sacado!) ? "bg-brand-soft font-medium" : "bg-red-50 text-red-800"}`}>{sacadoMsg}</p>}
               {justEdited && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{t.org.form.saved}</p>}
-              <section aria-labelledby="share" className={`mt-6 rounded-2xl p-5 ${justCreated === "publicado" ? "bg-brand-soft" : "card"}`}>
-                {justCreated === "publicado" && <><h2 className="text-lg font-semibold">{t.org.share.publishedTitle}</h2><p className="mt-1 text-sm" data-testid={justCreatedPrivate ? "published-private" : undefined}>{justCreatedPrivate ? t.org.share.publishedPrivateText : t.org.share.publishedText}</p></>}
-                {justCreated === "borrador" && <><h2 className="text-lg font-semibold">{t.org.share.draftTitle}</h2><p className="mt-1 text-sm">{t.org.share.draftText}</p></>}
-                <details open className="group" data-testid="event-links">
-                  <summary className={`flex cursor-pointer list-none items-center justify-between gap-3 font-semibold ${justCreated ? "mt-4 text-sm" : "text-base"}`}>
-                    <h3 id="share">{ln.title}</h3>
-                    <span aria-hidden className="text-muted transition group-open:rotate-180">⌄</span>
-                  </summary>
-                  <div className="mt-3">
-                    <h4 className="text-sm font-semibold">{ln.playersTitle}</h4>
-                    {!justCreated && <p className="mt-0.5 text-sm text-muted">{ln.playersHint}</p>}
-                    <CopyLink url={shareUrl} copy={t.org.share.copy} copied={t.org.share.copied} whatsappLabel={t.org.share.whatsapp} whatsappText={t.org.share.whatsappText} />
-                    {e.status === "borrador" && <p className="mt-2 text-xs text-muted">{t.org.share.draftLink}</p>}
-                  </div>
-                  <div className="mt-6 border-t border-line pt-5" data-testid="event-local-link">
-                    <h4 className="text-sm font-semibold">{ln.localTitle}</h4>
-                    <p className="mt-0.5 text-sm text-muted">{ln.localHint}</p>
-                    {e.status === "borrador" || !e.uuid ? <p className="mt-3 text-sm text-muted">{ln.needsPublished}</p> : (
-                      <EventLinkCreate eventId={e.uuid} l={{ defaultLabel: ln.defaultLabel, create: ln.create, creating: ln.creating, created: ln.created, code: ln.code, copy: ln.copy, copied: ln.copied, codeHint: ln.codeHint, another: ln.another, errors: ln.errors }} />
-                    )}
-                    <h5 className="mt-5 text-xs font-semibold uppercase tracking-wider text-muted">{ln.active}</h5>
-                    {links.length === 0 ? <p className="mt-2 text-sm text-muted">{ln.none}</p> : (
-                      <ul className="mt-2 divide-y divide-line">
-                        {links.map((link) => (
-                          <li key={link.id} className="flex items-start justify-between gap-3 py-3">
-                            <div className="min-w-0">
-                              <p className="truncate font-medium">{link.label}</p>
-                              <p className="mt-0.5 text-sm text-muted">
-                                {ln.can}: {canText(link.scopes)}.{" "}
-                                {link.state === "invited"
-                                  ? `${ln.invited} ${linkDay(link.inviteExpiresAt)}.`
-                                  : `${ln.connected}: ${link.deviceName ?? ln.device}. ${ln.lastUsed}: ${link.lastUsedAt ? linkDay(link.lastUsedAt) : ln.neverUsed}. ${ln.expires} ${linkDay(link.expiresAt ?? link.inviteExpiresAt)}.`}
-                              </p>
-                            </div>
-                            <EventLinkRevoke id={link.id} l={{ revoke: ln.revoke, revokeConfirm: ln.revokeConfirm, revokeError: ln.revokeError }} />
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </details>
-              </section>
-              {e.status !== "finalizado" && (
-                <section aria-labelledby="poster" className="card mt-6 p-5">
-                  <h3 id="poster" className="text-base font-semibold">{t.org.poster.title}</h3>
-                  <p className="mt-0.5 text-sm text-muted">{e.status === "publicado" ? t.org.poster.hint : t.org.poster.draftHint}</p>
-                  {e.status === "publicado" && (
-                    <div className="mt-3">
-                      <EventPoster eventSlug={e.id} lang={lang} organizerId={s.id} l={posterLabels} />
-                    </div>
-                  )}
-                </section>
-              )}
-              <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                <div className="card p-4"><p className="text-2xl font-semibold tabular-nums">{fmtEnrolled(e.enrolled, e.capacity)}</p><p className="label mt-1">{t.org.enrolled}</p></div>
-                <div className="card p-4"><p className="text-2xl font-semibold tabular-nums">{rows.filter((x) => x.paymentStatus === "pagado").length}</p><p className="label mt-1">{t.org.ev.paid}</p></div>
-                <div className="card p-4"><p className="text-2xl font-semibold">{stateLabel[e.status]}</p><p className="label mt-1">{t.org.ev.state}</p></div>
-              </div>
-              {e.status !== "borrador" && (
-                <section aria-labelledby="registration" className="card mt-6 p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 id="registration" className="text-lg font-semibold">{t.org.ev.registration} <span className={`ml-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${regOpen ? "bg-brand-soft text-brand-hot" : "bg-sand text-muted"}`}>{regOpen ? t.org.ev.regOpen : notYet ? t.org.ev.regNotYet : t.org.ev.regClosed}</span></h2>
-                      {e.registrationOpensAt && <p className="mt-1 text-sm text-muted">{t.org.ev.opensAt} {fmtDeadline(e.registrationOpensAt, e.timezone, lang)}</p>}
-                      <p className="mt-1 text-sm text-muted">{e.registrationClosesAt ? `${t.org.ev.closesAt} ${fmtDeadline(e.registrationClosesAt, e.timezone, lang)}` : t.org.ev.noDeadline}</p>
-                    </div>
-                    {e.status === "publicado" && !notYet && (
-                      <form action={setRegistrationOpen}>
-                        <input type="hidden" name="id" value={e.id} /><input type="hidden" name="lang" value={lang} /><input type="hidden" name="open" value={regOpen ? "false" : "true"} />
-                        <button className={`rounded-full px-4 py-2 text-sm font-medium transition ${regOpen ? "bg-sand hover:bg-line" : "bg-brand text-white hover:bg-brand-hot"}`}>{regOpen ? t.org.ev.closeNow : t.org.ev.reopen}</button>
-                      </form>
-                    )}
-                  </div>
-                  {!regOpen && e.status === "publicado" && e.registrationClosesAt && <p className="mt-2 text-xs text-muted">{t.org.ev.reopenHint}</p>}
-                  {e.status === "publicado" && (
-                    <form action={enrollByOrganizer} className="mt-5 border-t border-line pt-5">
-                      <h3 className="text-sm font-semibold">{t.org.ev.manualTitle}</h3>
-                      <p className="mt-0.5 text-xs text-muted">{t.org.ev.manualHint}</p>
-                      {manualMsg && <p role="status" className={`mt-3 rounded-xl p-3 text-sm ${manual === "ok" ? "bg-brand-soft font-medium" : "bg-red-50 text-red-800"}`}>{manualMsg}</p>}
+              {borrarError && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{(t.org.del.errors as Record<string, string>)[borrarError] ?? t.org.del.errors.failed}</p>}
+              <nav className="mt-6 flex gap-6 border-b border-line text-sm" data-testid="org-tabs">
+                {([["inscritos", t.org.ev.enrolledTitle], ["ajustes", t.org.ev.settings], ["resultados", t.org.res.title]] as const).map(([key, label]) => (
+                  <Link key={key} href={`/${lang}/organizador/eventos/${e.id}${key === "inscritos" ? "" : `?tab=${key}`}`} scroll={false} aria-current={tab === key ? "page" : undefined}
+                    className={`-mb-px border-b-2 py-3 font-medium ${tab === key ? "border-ink" : "border-transparent text-muted hover:text-ink"}`}>{label}</Link>
+                ))}
+              </nav>
+              {tab === "inscritos" && (
+                <>
+                  {manualMsg && <p role="status" className={`mt-4 rounded-xl p-3 text-sm ${manual === "ok" ? "bg-brand-soft font-medium" : "bg-red-50 text-red-800"}`}>{manualMsg}</p>}
+                  {e.status !== "borrador" && (
+                    <div className="mt-4 grid grid-cols-[1fr_auto] items-center gap-x-3" data-testid="org-registration">
+                      <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${regOpen ? "bg-brand-soft text-brand-hot" : "bg-sand text-muted"}`}>{t.org.ev.registration}: {regOpen ? t.org.ev.regOpen : notYet ? t.org.ev.regNotYet : t.org.ev.regClosed}</span>
+                      {e.status === "publicado" && !notYet && (
+                        <form action={setRegistrationOpen}>
+                          <input type="hidden" name="id" value={e.id} /><input type="hidden" name="lang" value={lang} /><input type="hidden" name="open" value={regOpen ? "false" : "true"} />
+                          <button className="rounded-full px-2.5 py-1.5 text-sm font-medium text-muted max-sm:px-1 underline underline-offset-2 hover:text-ink">{regOpen ? t.org.ev.closeNow : t.org.ev.reopen}</button>
+                        </form>
+                      )}
+                      </div>
+                      {e.status === "publicado" && (
+                        <ButtonDialog testId="enroll" label={`+ ${t.org.ev.manualSubmit}`} title={t.org.ev.manualTitle} closeLabel={t.org.poster.close} buttonClassName="whitespace-nowrap rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line">
+                    <form action={enrollByOrganizer} >
+                                            <p className="text-sm text-muted">{t.org.ev.manualHint}</p>
                       <input type="hidden" name="lang" value={lang} /><input type="hidden" name="event" value={e.id} />
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <input required type="email" name="email" maxLength={200} aria-label={t.org.ev.manualEmail} placeholder={t.org.ev.manualEmail} className={`${field} min-w-56 flex-1`} />
-                        <Select required name="category" aria-label={t.org.ev.manualCategory} size="compact" wrapperClassName="min-w-0 max-sm:w-full">
+                      <div className="mt-4 flex flex-col gap-2">
+                        <input required type="email" name="email" maxLength={200} aria-label={t.org.ev.manualEmail} placeholder={t.org.ev.manualEmail} className={`${field} w-full`} />
+                        <Select required name="category" aria-label={t.org.ev.manualCategory} size="compact">
                           {e.categories.map((c) => <option key={c.id} value={c.id}>{c.name} · {mxn(c.fee, lang)}</option>)}
                         </Select>
-                        {e.drawType === "lazada_sorteada" && <input type="number" name="packages" min={1} max={99} step={1} defaultValue={1} aria-label={t.org.ev.manualPackages} title={t.org.ev.manualPackages} className={`${field} w-24 tabular-nums`} />}
-                        <Select name="role" aria-label={t.org.ev.manualRole} size="compact" wrapperClassName="min-w-0 max-sm:w-full">
+                        {e.drawType === "lazada_sorteada" && <label className="text-sm font-medium">{t.org.ev.manualPackages}<input type="number" name="packages" min={1} max={99} step={1} defaultValue={1} className={`${field} mt-1 w-full font-normal tabular-nums`} /></label>}
+                        <Select name="role" aria-label={t.org.ev.manualRole} size="compact">
                           <option value="">{t.org.ev.manualRole}: {t.org.ev.manualRoleAuto}</option>
                           <option value="header">{t.roles.header}</option><option value="heeler">{t.roles.heeler}</option><option value="both">{t.org.ev.manualBoth}</option>
                         </Select>
                         <button className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-brand-hot">{t.org.ev.manualSubmit}</button>
                       </div>
                     </form>
+                        </ButtonDialog>
+                      )}
+                    </div>
                   )}
-                </section>
-              )}
-              {e.status !== "borrador" && e.uuid && (
-                <section aria-labelledby="visibility" className="card mt-6 p-6" data-testid="org-visibility">
-                  <EventVisibilityControl eventId={e.uuid} visibility={visibility} enrolled={enrolledPeople} canChange={e.status !== "finalizado"} l={t.org.invites.visibility} />
-                  {visibility === "privado" && (
-                    <EventInvitations eventId={e.uuid} lang={lang} l={t.org.invites} rows={invitations.map((i) => ({ ...i, sentLabel: fmtDate(i.lastSentAt.slice(0, 10), lang) }))} />
-                  )}
-                </section>
-              )}
-              <div className="card mt-8 p-6">
-                <EventPhotos eventSlug={e.id} photos={e.photos} coverUrl={e.cover ?? null}
-                  l={{ title: t.uploader.eventPhotos, add: t.uploader.add, hint: t.uploader.hint, cover: t.uploader.cover, makeCover: t.uploader.makeCover, remove: t.uploader.remove, confirmRemove: t.uploader.confirmRemove, uploading: t.uploader.uploading, empty: t.uploader.empty, tooBig: t.uploader.tooBig, invalid: t.uploader.invalid, limit: t.uploader.limit, failed: t.uploader.failed }} />
-              </div>
-              <h2 className="mt-10 text-xl font-semibold">{t.org.ev.enrolledTitle}</h2>
-              <div className="mt-3 space-y-3 sm:hidden">
+              <RegistrationList show={rows.length > 1} rows={rows.map((r) => ({ id: r.id, search: `${r.name} ${r.email ?? ""}`, paid: r.paymentStatus === "pagado", role: r.role ?? "" }))}
+                l={{ ...t.org.ev.filter, paid: t.org.ev.paid, role: t.org.ev.manualRole, header: t.roles.header, heeler: t.roles.heeler }}>
+              <div className="mt-3 space-y-3 md:hidden">
                 {rows.length === 0 && <p className="rounded-2xl bg-sand p-4 text-muted">{t.org.ev.noneEnrolled}</p>}
                 {rows.map((r) => (
-                  <div key={r.id} className="card p-4">
-                    <Link href={`/${lang}/participantes/${r.roperId}`} className="-my-1.5 inline-block py-1.5 font-semibold hover:text-brand-hot">{r.name}</Link>
-                    <p className="mt-0.5 text-sm text-muted">{r.category}{r.role ? ` · ${t.roles[r.role as "header" | "heeler"]}` : ""}{r.email ? ` · ${r.email}` : ""}</p>
+                  <div key={r.id} data-row={r.id} className="card p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <Link href={`/${lang}/participantes/${r.roperId}`} className="-my-1.5 inline-block py-1.5 font-semibold hover:text-brand-hot">{r.name}</Link>
+                      {rowMenu(r)}
+                    </div>
+                    <p className="mt-0.5 break-words text-sm text-muted">{[manyCategories ? r.category : "", roleText(r), packagesText(r.packages), r.email].filter(Boolean).join(" · ")}</p>
                     <div className="mt-3"><PaymentCell r={r} lang={lang} slug={e.id} t={t} /></div>
-                    <div className="mt-3">{removeButton(r)}</div>
                   </div>
                 ))}
               </div>
-              <div className="card mt-3 hidden overflow-x-auto sm:block">
+              <div className="card mt-3 hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-sand label"><tr><th className="p-3">{t.org.ev.participant}</th><th className="pr-3">{t.org.ev.category}</th><th className="pr-3">{t.org.ev.payment}</th><th><span className="sr-only">{rm.button}</span></th></tr></thead>
+                  <thead className="bg-sand label"><tr><th className="p-3">{t.org.ev.participant}</th><th className="pr-3">{manyCategories ? t.org.ev.category : t.org.ev.manualRole}</th>{e.drawType === "lazada_sorteada" && <th className="pr-3">{t.org.ev.manualPackages}</th>}<th className="pr-3">{t.org.ev.payment}</th><th><span className="sr-only">{rm.button}</span></th></tr></thead>
                   <tbody>
                     {rows.map((r) => {
                       return (
-                        <tr key={r.id} className="border-t border-line">
-                          <td className="p-3">
-                            <Link href={`/${lang}/participantes/${r.roperId}`} className="-my-1.5 inline-block py-1.5 font-medium hover:text-brand-hot">{r.name}</Link>
-                            {r.email && <p className="break-all text-xs text-muted">{r.email}</p>}
+                        <tr key={r.id} data-row={r.id} className="border-t border-line">
+                          <td className="w-full max-w-0 p-3">
+                            <Link href={`/${lang}/participantes/${r.roperId}`} title={r.name} className="-my-1.5 block truncate py-1.5 font-medium hover:text-brand-hot">{r.name}</Link>
+                            {r.email && <p title={r.email} className="truncate text-xs text-muted">{r.email}</p>}
                           </td>
-                          <td className="py-2 pr-3">{r.category}{r.role && <p className="text-xs text-muted">{t.roles[r.role as "header" | "heeler"]}</p>}</td>
-                          <td className="py-2 pr-3"><PaymentCell r={r} lang={lang} slug={e.id} t={t} /></td>
-                          <td className="py-2 pr-3 text-right">{removeButton(r)}</td>
+                          <td className="whitespace-nowrap py-2 pr-4">{manyCategories ? <>{r.category}{r.role && <p className="text-xs text-muted">{roleText(r)}</p>}</> : roleText(r) || "–"}</td>
+                          {e.drawType === "lazada_sorteada" && (
+                            <td className="whitespace-nowrap py-2 pr-4 tabular-nums" data-testid="row-packages">
+                              <span className="font-semibold">{r.packages}</span>
+                              {e.lazadaShotsPerPackage !== null && <span className="text-xs text-muted"> · {r.packages * e.lazadaShotsPerPackage} {r.packages * e.lazadaShotsPerPackage === 1 ? t.people.shotOne : t.people.shotMany}</span>}
+                            </td>
+                          )}
+                          <td className="whitespace-nowrap py-2 pr-3"><PaymentCell r={r} lang={lang} slug={e.id} t={t} /></td>
+                          <td className="py-2 pr-3 text-right">{rowMenu(r)}</td>
                         </tr>
                       );
                     })}
-                    {rows.length === 0 && <tr><td colSpan={4} className="p-4 text-muted">{t.org.ev.noneEnrolled}</td></tr>}
+                    {rows.length === 0 && <tr><td colSpan={e.drawType === "lazada_sorteada" ? 5 : 4} className="p-4 text-muted">{t.org.ev.noneEnrolled}</td></tr>}
                   </tbody>
                 </table>
               </div>
+              </RegistrationList>
               {(waitlist.length > 0 || espMsg) && (
                 <section aria-labelledby="waitlist" className="mt-10" data-testid="org-waitlist">
                   <h2 id="waitlist" className="text-xl font-semibold">{wl.title} <span className="font-normal text-muted tabular-nums">({waitlist.length})</span></h2>
@@ -319,10 +347,10 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   </div>
                 </section>
               )}
+              {removals.length > 0 && (
               <section aria-labelledby="removed" className="mt-10">
                 <h2 id="removed" className="text-xl font-semibold">{rm.removedTitle}</h2>
                 <div className="mt-3 space-y-3">
-                  {removals.length === 0 && <p className="rounded-2xl bg-sand p-4 text-muted">{rm.none}</p>}
                   {removals.map((x) => (
                     <div key={x.id} className="card p-4">
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -353,7 +381,37 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   ))}
                 </div>
               </section>
-              <section aria-labelledby="results" className="mt-14">
+              )}
+                </>
+              )}
+              {tab === "ajustes" && (
+                <>
+                  <div className="card mt-6 p-6 text-sm">
+                    <p className="text-muted" data-testid="org-draw-type">
+                      {t.event.drawType}: {e.drawType === "lazada_sorteada" ? t.event.lazadaSorteada : t.event.roundRobin}
+                      {e.rounds !== null && ` · ${formatRounds(e.rounds, e.shortGo, t.event.roundsWord, t.org.form.shortGoWord)}`}
+                      {e.drawType === "lazada_sorteada" && e.lazadaShotsPerPackage !== null && ` · ${e.lazadaShotsPerPackage} ${t.event.shotsPerPackage.toLowerCase()}`}
+                    </p>
+                    {e.registrationOpensAt && <p className="mt-1 text-muted">{t.org.ev.opensAt} {fmtDeadline(e.registrationOpensAt, e.timezone, lang)}</p>}
+                    <p className="mt-1 text-muted">{e.registrationClosesAt ? `${t.org.ev.closesAt} ${fmtDeadline(e.registrationClosesAt, e.timezone, lang)}` : t.org.ev.noDeadline}</p>
+                    {!regOpen && e.status === "publicado" && e.registrationClosesAt && <p className="mt-2 text-xs text-muted">{t.org.ev.reopenHint}</p>}
+                  </div>
+              {e.status !== "borrador" && e.uuid && (
+                <section aria-labelledby="visibility" className="card mt-4 p-6" data-testid="org-visibility">
+                  <EventVisibilityControl eventId={e.uuid} visibility={visibility} enrolled={enrolledPeople} canChange={e.status !== "finalizado"} l={t.org.invites.visibility} />
+                  {visibility === "privado" && (
+                    <EventInvitations eventId={e.uuid} lang={lang} l={t.org.invites} rows={invitations.map((i) => ({ ...i, sentLabel: fmtDate(i.lastSentAt.slice(0, 10), lang) }))} />
+                  )}
+                </section>
+              )}
+              <div className="card mt-4 p-6">
+                <EventPhotos eventSlug={e.id} photos={e.photos} coverUrl={e.cover ?? null}
+                  l={{ title: t.uploader.eventPhotos, add: t.uploader.add, hint: t.uploader.hint, cover: t.uploader.cover, makeCover: t.uploader.makeCover, remove: t.uploader.remove, confirmRemove: t.uploader.confirmRemove, uploading: t.uploader.uploading, empty: t.uploader.empty, tooBig: t.uploader.tooBig, invalid: t.uploader.invalid, limit: t.uploader.limit, failed: t.uploader.failed }} />
+              </div>
+                </>
+              )}
+              {tab === "resultados" && (
+              <section aria-labelledby="results" className="mt-6">
                 <h2 id="results" className="text-xl font-semibold">{t.org.res.title}</h2>
                 <div className="card mt-3 p-4 text-sm">
                   <p className="text-muted">{t.org.res.fromApp}</p>
@@ -367,20 +425,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   </Suspense>
                 ) : <p className="mt-3 text-muted">{e.status === "borrador" ? t.org.res.notPublic : t.org.res.empty}</p>}
               </section>
-              <section aria-labelledby="danger" className="mt-14 rounded-2xl border border-red-200 p-5">
-                <h2 id="danger" className="text-lg font-semibold text-red-800">{t.org.del.zone}</h2>
-                <p className="mt-1 text-sm text-muted">{t.org.del.eventText}</p>
-                {borrarError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{(t.org.del.errors as Record<string, string>)[borrarError] ?? t.org.del.errors.failed}</p>}
-                <div className="mt-4">
-                  {e.status === "finalizado" || !e.uuid ? <p className="text-sm text-muted">{t.org.del.finishedNote}</p> : (
-                    <DeleteConfirmDialog
-                      action={deleteEvent} lang={lang} id={e.uuid} fields={{ slug: e.id, id: e.uuid }} needReason={e.enrolled > 0}
-                      summary={[[t.org.del.name, e.name], [t.org.del.date, e.date ? fmtDate(e.date, lang) : "–"], [t.org.del.enrolled, String(e.enrolled)]]}
-                      l={{ button: t.org.del.eventButton, title: t.org.del.eventTitle, typePrompt: t.org.del.typePrompt(t.org.del.word), word: t.org.del.word, reasonLabel: t.org.del.reasonLabel, reasonPlaceholder: t.org.del.reasonPlaceholder, minChars: t.org.del.minChars, notify: e.enrolled > 0 ? t.org.del.notify(e.enrolled) : null, cancel: t.org.del.cancel, confirm: t.org.del.confirm }}
-                    />
-                  )}
-                </div>
-              </section>
+              )}
             </div>
           </>
   );
@@ -404,11 +449,12 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/organizador/event
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const shareUrl = `${proto}://${host}/eventos/${id}`;
+  const tab = sp.tab === "ajustes" || sp.tab === "resultados" ? sp.tab : "inscritos";
   const t = getDictionary(lang);
   const stateLabel: Record<string, string> = { publicado: t.status.published, borrador: t.status.draft, finalizado: t.status.finished };
   return (
     <Gate lang={lang} role="organizador" next={`/${lang}/organizador/eventos/${id}`}>
-      {(s) => <Manage s={s} id={id} lang={lang} t={t} justCreated={justCreated} justCreatedPrivate={justCreatedPrivate} justEdited={justEdited} pagoError={pagoError} manual={manual} sacado={sacado} espera={espera} missing={missing} borrarError={borrarError} shareUrl={shareUrl} stateLabel={stateLabel} />}
+      {(s) => <Manage s={s} id={id} lang={lang} t={t} justCreated={justCreated} justCreatedPrivate={justCreatedPrivate} justEdited={justEdited} pagoError={pagoError} manual={manual} sacado={sacado} espera={espera} missing={missing} borrarError={borrarError} shareUrl={shareUrl} stateLabel={stateLabel} tab={tab} />}
     </Gate>
   );
 }

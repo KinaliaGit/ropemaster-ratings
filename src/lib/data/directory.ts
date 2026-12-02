@@ -1,6 +1,8 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { ACTIVE_DISCIPLINES } from "@/lib/disciplines";
 import { fmtRating } from "@/lib/people";
+import { likePattern, type ParticipantsQuery } from "@/lib/participants-query";
+import { directorySearch, wordStartPattern } from "@/lib/roper-directory";
 import type { OrgRow } from "@/components/OrgParticipantsTable";
 
 type Row = {
@@ -9,14 +11,27 @@ type Row = {
 };
 
 // Directorio con correos. Solo responde a organizadores verificados y administradores: la base devuelve vacío a cualquier otro.
-export async function listDirectory(lang: "es" | "en", labels: { verified: string; unclaimed: string }): Promise<OrgRow[]> {
-  const { data, error } = await (await createServerSupabase())
-    .from("roper_contacts")
-    .select("email, claimed, ropers!inner(id, full_name, roper_ratings(discipline, rating, events_count, wins))")
-    .order("created_at", { ascending: false })
-    .limit(1000);
-  if (error) throw new Error(`No se pudo leer el directorio: ${error.message}`);
-  return (data as unknown as Row[]).filter((r) => r.ropers).map((r) => {
+// Busca y filtra EN LA BASE y trae solo lo que se muestra, para que funcione con miles de lazadores.
+export async function listDirectory(lang: "es" | "en", labels: { verified: string; unclaimed: string }, query: ParticipantsQuery): Promise<{ rows: OrgRow[]; total: number }> {
+  const db = await createServerSupabase();
+  const run = async (by: "name" | "email") => {
+    let select = db.from("roper_contacts")
+      .select("email, claimed, ropers!inner(id, full_name, roper_ratings(discipline, rating, events_count, wins))", { count: "exact" });
+    if (query.perfil) select = select.eq("claimed", query.perfil === "verificados");
+    if (query.q && by === "email") select = select.ilike("email", likePattern(query.q));
+    else if (query.q) {
+      const search = directorySearch(query.q);
+      if ("rm" in search) select = select.eq("ropers.rm_number", search.rm);
+      else for (const word of search.words) select = select.filter("ropers.full_name", "imatch", wordStartPattern(word));
+    }
+    const { data, error, count } = await select.order("created_at", { ascending: false }).order("roper_id").range(0, query.shown - 1);
+    if (error) throw new Error(`No se pudo leer el directorio: ${error.message}`);
+    return { data: data as unknown as Row[], total: count ?? 0 };
+  };
+  // Nombre y correo están en tablas distintas: con «@» se busca el correo; si no, el nombre y, sin resultados, el correo (3 letras o más).
+  let found = await run(query.q.includes("@") ? "email" : "name");
+  if (found.total === 0 && !query.q.includes("@") && query.q.length >= 3) found = await run("email");
+  const rows = found.data.filter((r) => r.ropers).map((r) => {
     const ratings = r.ropers!.roper_ratings;
     const main = ratings.find((x) => x.discipline === ACTIVE_DISCIPLINES[0].id);
     return {
@@ -25,6 +40,7 @@ export async function listDirectory(lang: "es" | "en", labels: { verified: strin
       events: main?.events_count ?? 0, wins: main?.wins ?? 0, profile: r.claimed ? `${labels.verified} ✓` : labels.unclaimed,
     };
   });
+  return { rows, total: found.total };
 }
 
 export type OrganizerRow = { userId: string; name: string; email: string | null; verified: boolean; licenseUntil: string | null; createdAt: string };

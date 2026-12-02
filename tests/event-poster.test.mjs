@@ -168,8 +168,8 @@ test("la foto propia debe ser PNG o JPG real y no pasar del tope", () => {
   assert.equal(checkImage(new TextEncoder().encode("<svg></svg>"), MAX_PHOTO_BYTES).ok, false);
 });
 
-test("el póster es 4:5 (1080 x 1350)", () => {
-  assert.equal(POSTER.width * 5, POSTER.height * 4);
+test("el póster es 2:3 (1080 x 1620), como las tarjetas", () => {
+  assert.equal(POSTER.width * 3, POSTER.height * 2);
   assert.equal(POSTER.width, 1080);
 });
 

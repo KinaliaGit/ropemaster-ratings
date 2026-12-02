@@ -8,7 +8,7 @@ import { buildPoster, checkImage, checkPosterLogo, MAX_LOGO_BYTES, MAX_PHOTO_BYT
 import { PosterImage } from "@/lib/event-poster-image";
 import { posterBrandLogo, posterFonts, posterPhoto } from "@/lib/event-poster-fonts";
 
-// Póster del evento (KIN-767). Solo bajo demanda: el organizador lo pide, se arma al momento con los datos ACTUALES del evento y se devuelve como PNG 4:5.
+// Póster del evento (KIN-767). Solo bajo demanda: el organizador lo pide, se arma al momento con los datos ACTUALES del evento y se devuelve como PNG 2:3.
 // No se guarda nada: ni la imagen ni el logo. El logo opcional llega en esta misma petición (ya reducido por el navegador), se dibuja y se descarta.
 //   POST /api/organizador/eventos/<slug>/poster   (multipart: lang = es | en, logo = archivo opcional,
 //        style = limpio | gigante | fierro, bw = 1 (blanco y negro), titleSize y textSize = factor, photo = foto incluida, file = foto propia opcional (JPG/PNG), focus = arriba | centro | abajo)

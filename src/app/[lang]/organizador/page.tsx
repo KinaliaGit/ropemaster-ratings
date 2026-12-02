@@ -9,6 +9,7 @@ import { listOrganizerEvents } from "@/lib/data/events";
 import { getOrganizerOverview } from "@/lib/data/overview";
 import { OrgEvents } from "@/components/OrgEvents";
 import { OrgSeries } from "@/components/OrgSeries";
+import { PickerMenu } from "@/components/PickerMenu";
 import { listOrganizerSeries } from "@/lib/data/series";
 import { statusByDate } from "@/lib/event-time";
 import { ORG_PAGE_SIZE, ORG_TABS, groupOrgEvents, parseShown, pickOrgTab } from "@/lib/org-panel";
@@ -83,18 +84,8 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
           <h2 id="mis-eventos" className="scroll-mt-24 text-xl font-semibold">{t.org.myEvents}</h2>
           {arenaOptions.length > 1 && (
-            <details key={arena} className="relative" data-testid="arena-filter">
-              <summary aria-label={`${t.org.arenas.filter.label}: ${arenaName}`} className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line bg-white pl-4 pr-3 text-sm font-medium hover:border-ink [&::-webkit-details-marker]:hidden">
-                <span className="max-w-40 truncate">{arenaName}</span>
-                <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 5 5 5-5" /></svg>
-              </summary>
-              <nav aria-label={t.org.arenas.filter.label} className="absolute right-0 top-12 z-20 max-h-72 w-60 overflow-y-auto rounded-2xl border border-line bg-white p-1.5 shadow-[0_12px_32px_-12px_rgba(20,19,17,0.25)]">
-                {[{ key: "", name: t.org.arenas.filter.all }, ...arenaOptions].map((a) => (
-                  <Link key={a.key} href={`/${lang}/organizador?${new URLSearchParams({ ...(a.key ? { arena: a.key } : {}), ...(asked ? { ver: asked } : {}) })}`} scroll={false} aria-current={arena === a.key ? "page" : undefined}
-                    className={`block rounded-xl px-3 py-2.5 text-sm hover:bg-sand ${arena === a.key ? "bg-sand font-medium" : ""}`}>{a.name}</Link>
-                ))}
-              </nav>
-            </details>
+            <PickerMenu key={arena} testId="arena-filter" align="right" label={t.org.arenas.filter.label} value={arenaName} current={arena}
+              options={[{ key: "", name: t.org.arenas.filter.all }, ...arenaOptions].map((a) => ({ key: a.key, name: a.name, href: `/${lang}/organizador?${new URLSearchParams({ ...(a.key ? { arena: a.key } : {}), ...(asked ? { ver: asked } : {}) })}` }))} />
           )}
         </div>
         {/* El número va arriba y grande, con su nombre debajo: junto al texto no se entendía qué contaba. */}
@@ -118,17 +109,12 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
           <div className="mt-4 text-center"><Link href={href({ n: String(shownCount + ORG_PAGE_SIZE) })} scroll={false} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-6 text-sm font-medium hover:border-ink">{t.people.loadMore}</Link></div>
         )}
 
-        {/* La actividad reciente sigue aquí, plegada, hasta que tenga su propia pantalla (KIN-747). */}
-        {overview && overview.activity.length > 0 && (
-          <details className="card mt-8 p-4">
-            <summary className="cursor-pointer py-2.5 text-sm font-medium">{t.org.overview.activity}</summary>
-            <ul className="mt-2 space-y-1.5 text-sm">
-              {overview.activity.map((a, i) => <li key={i} className="break-words"><span className="font-medium">{a.who}</span> {a.kind === "enrolled" ? t.org.overview.enrolledAct : t.org.overview.removedAct} {a.event} <span className="text-xs text-muted">· {fmtDate(a.at.slice(0, 10), lang)}</span></li>)}
-            </ul>
-          </details>
-        )}
-        {/* La app de escritorio (KIN-761): se usa poco, por eso va como enlace al final. La página vuelve a comprobar el permiso. */}
-        <Link href={`/${lang}/organizador/app`} className="mt-6 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-ink">{t.nav.localApp}<span aria-hidden>›</span></Link>
+        {/* Lo que se consulta de vez en cuando va como enlace al final (KIN-747 y KIN-761). Cada página vuelve a comprobar el permiso. */}
+        <div className="mt-6 flex flex-wrap gap-x-6">
+          {([["actividad", t.org.activity.title], ["app", t.nav.localApp]] as const).map(([path, label]) => (
+            <Link key={path} href={`/${lang}/organizador/${path}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-ink">{label}<span aria-hidden>›</span></Link>
+          ))}
+        </div>
         {s.verified && s.license === "valid" && s.licenseUntil && <p className="mt-1 text-xs text-muted">{t.org.license.validUntil} {fmtDate(s.licenseUntil.slice(0, 10), lang)}</p>}
       </div>
     </>

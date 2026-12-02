@@ -159,6 +159,11 @@ export const es = {
         closed: "No se puede quitar: el evento ya está cerrado.", failed: "No se pudo completar. Inténtalo de nuevo.",
       },
     },
+    activity: {
+      title: "Actividad", event: "Evento", type: "Tipo de acción", allEvents: "Todos los eventos", allTypes: "Todo", today: "hoy", yesterday: "ayer",
+      types: { inscripcion: "Inscripciones", pago: "Pagos", rol: "Cambios de rol", baja: "Bajas" }, badge: { inscripcion: "Inscripción", pago: "Pago", rol: "Cambio de rol", baja: "Baja" },
+      empty: "Todavía no hay actividad en tus eventos.", noMatch: "No hay actividad con ese filtro.", loadError: "No se pudo leer la actividad. Intenta de nuevo.",
+    },
     panel: { hello: "Hola,", toCollect: "por cobrar", tabs: { proximos: "Próximos", pasados: "Pasados", borradores: "Borradores", series: "Series" }, seriesEvents: (n: number) => `${n} ${n === 1 ? "evento" : "eventos"}`, seriesOpen: (n: number) => `${n} ${n === 1 ? "abierto" : "abiertos"}`, tabEmpty: "No hay eventos en esta pestaña.", noEnrolled: "Sin inscripciones", paidOf: (a: number, b: number) => `${a} de ${b} pagados`, spots: (a: number, b: number) => `${a}/${b} lugares`, waiting: (n: number) => `${n} en espera` },
     overview: {
       title: "Resumen", nextSeries: "Próxima serie", nextEvent: "Siguiente evento", events: "eventos", enrolledInSeries: "inscritos en la serie", inDays: (n: number) => n === 0 ? "es hoy" : n === 1 ? "mañana" : `en ${n} días`,

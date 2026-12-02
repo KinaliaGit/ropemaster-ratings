@@ -179,7 +179,7 @@ export const en: Dict = {
     },
       res: {
         title: "Results", fromApp: "They are sent from the app when the event ends.", count: (n: number) => `${n} result(s) received`, lastSync: "Last upload from the app", never: "Nothing received yet.",
-        closed: "Results closed on", open: "Results open: the app can still send corrections.", rating: "Rating recalculation: pending (the formula is not active yet); the ratings shown are the ones that already existed.",
+        closed: "Results closed on", open: "Results open: the app can still send corrections.",
         empty: "No results yet. They are sent from the desktop app when the event ends.", notPublic: "Results show up here once the event is published.",
       },
       del: {

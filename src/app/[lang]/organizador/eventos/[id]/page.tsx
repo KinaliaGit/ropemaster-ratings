@@ -26,7 +26,6 @@ import { fmtDeadline, isNotOpenYet, isRegistrationOpen } from "@/lib/event-time"
 import { Gate } from "@/components/Gate";
 import { listEventRegistrations, listEventRemovals, listEventWaitlist } from "@/lib/data/registrations";
 import { setRegistrationPayment } from "@/lib/payment-actions";
-import { EventPhotos } from "@/components/EventPhotos";
 import { getOrganizerEvent } from "@/lib/data/events";
 import { getResultsSyncInfo } from "@/lib/data/event-results";
 import { EventResultsSection } from "@/components/EventResultsSection";
@@ -40,7 +39,7 @@ import { formatRounds } from "@/lib/event-rounds";
 import { fmtEnrolled } from "@/lib/event-capacity";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 
-type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string>; tab: "inscritos" | "ajustes" | "resultados" };
+type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string>; tab: "inscritos" | "resultados" };
 
 type Reg = Awaited<ReturnType<typeof listEventRegistrations>>[number];
 
@@ -137,6 +136,16 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   <p className="mt-1 text-sm tabular-nums" data-testid="org-summary">
                     <span className="font-semibold">{fmtEnrolled(e.enrolled, e.capacity)}</span> {t.org.enrolled.toLowerCase()} · <span className="font-semibold">{rows.filter((x) => x.paymentStatus === "pagado").length}</span> {t.org.ev.paid.toLowerCase()} · {stateLabel[e.status]}
                   </p>
+                  <div className="mt-2 space-y-0.5 text-sm text-muted" data-testid="org-event-details">
+                    <p data-testid="org-draw-type">
+                      {t.event.drawType}: {e.drawType === "lazada_sorteada" ? t.event.lazadaSorteada : t.event.roundRobin}
+                      {e.rounds !== null && ` · ${formatRounds(e.rounds, e.shortGo, t.event.roundsWord, t.org.form.shortGoWord)}`}
+                      {e.drawType === "lazada_sorteada" && e.lazadaShotsPerPackage !== null && ` · ${e.lazadaShotsPerPackage} ${t.event.shotsPerPackage.toLowerCase()}`}
+                    </p>
+                    {e.registrationOpensAt && <p>{t.org.ev.opensAt} {fmtDeadline(e.registrationOpensAt, e.timezone, lang)}</p>}
+                    <p>{e.registrationClosesAt ? `${t.org.ev.closesAt} ${fmtDeadline(e.registrationClosesAt, e.timezone, lang)}` : t.org.ev.noDeadline}</p>
+                    {!regOpen && e.status === "publicado" && e.registrationClosesAt && <p className="text-xs">{t.org.ev.reopenHint}</p>}
+                  </div>
                   {e.series && <p className="mt-1 text-sm"><Link href={`/${lang}/organizador/series/${e.series.slug}`} className="font-medium text-brand-hot hover:underline">{t.org.ev.partOfSeries}: {e.series.name} →</Link></p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -206,8 +215,9 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                       </form>
                     )}
                     {e.status === "finalizado" || !e.uuid ? <p className="px-3 py-2 text-xs text-muted">{t.org.del.finishedNote}</p> : (
-                      <div className="border-t border-line px-1.5 pt-2">
+                      <div className="border-t border-line pt-1.5">
                         <DeleteConfirmDialog
+                          triggerClassName="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-700 transition-colors hover:bg-red-700 hover:text-white"
                           action={deleteEvent} lang={lang} id={e.uuid} fields={{ slug: e.id, id: e.uuid }} needReason={e.enrolled > 0}
                           summary={[[t.org.del.name, e.name], [t.org.del.date, e.date ? fmtDate(e.date, lang) : "–"], [t.org.del.enrolled, String(e.enrolled)]]}
                           l={{ button: t.org.del.eventButton, title: t.org.del.eventTitle, typePrompt: t.org.del.typePrompt(t.org.del.word), word: t.org.del.word, reasonLabel: t.org.del.reasonLabel, reasonPlaceholder: t.org.del.reasonPlaceholder, minChars: t.org.del.minChars, notify: e.enrolled > 0 ? t.org.del.notify(e.enrolled) : null, cancel: t.org.del.cancel, confirm: t.org.del.confirm }}
@@ -229,7 +239,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
               {justEdited && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{t.org.form.saved}</p>}
               {borrarError && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{(t.org.del.errors as Record<string, string>)[borrarError] ?? t.org.del.errors.failed}</p>}
               <nav className="mt-6 flex gap-6 border-b border-line text-sm" data-testid="org-tabs">
-                {([["inscritos", t.org.ev.enrolledTitle], ["ajustes", t.org.ev.settings], ["resultados", t.org.res.title]] as const).map(([key, label]) => (
+                {([["inscritos", t.org.ev.enrolledTitle], ["resultados", t.org.res.title]] as const).map(([key, label]) => (
                   <Link key={key} href={`/${lang}/organizador/eventos/${e.id}${key === "inscritos" ? "" : `?tab=${key}`}`} scroll={false} aria-current={tab === key ? "page" : undefined}
                     className={`-mb-px border-b-2 py-3 font-medium ${tab === key ? "border-ink" : "border-transparent text-muted hover:text-ink"}`}>{label}</Link>
                 ))}
@@ -249,6 +259,22 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                       </div>
                     </div>
                   )}
+              {e.status !== "borrador" && e.uuid && (visibility === "privado" ? (
+                <section aria-labelledby="visibility" className="card mt-4 p-6" data-testid="org-visibility">
+                  <EventVisibilityControl eventId={e.uuid} visibility={visibility} enrolled={enrolledPeople} canChange={e.status !== "finalizado"} l={t.org.invites.visibility} />
+                  <EventInvitations eventId={e.uuid} lang={lang} l={t.org.invites} rows={invitations.map((i) => ({ ...i, sentLabel: fmtDate(i.lastSentAt.slice(0, 10), lang) }))} />
+                </section>
+              ) : (
+                <details className="card group mt-4" data-testid="org-visibility">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+                    <span>{t.org.invites.visibility.title}: <span className="text-muted">{t.org.invites.visibility.public}</span></span>
+                    <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+                  </summary>
+                  <div className="border-t border-line p-5">
+                    <EventVisibilityControl eventId={e.uuid} visibility={visibility} enrolled={enrolledPeople} canChange={e.status !== "finalizado"} l={t.org.invites.visibility} />
+                  </div>
+                </details>
+              ))}
               <RegistrationList show={rows.length > 1} rows={rows.map((r) => ({ id: r.id, search: `${r.name} ${r.email ?? ""}`, paid: r.paymentStatus === "pagado", role: r.role ?? "" }))}
                 l={{ ...t.org.ev.filter, paid: t.org.ev.paid, role: t.org.ev.manualRole, header: t.roles.header, heeler: t.roles.heeler }}>
               <div className="mt-3 space-y-3 md:hidden">
@@ -360,32 +386,6 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
               )}
                 </>
               )}
-              {tab === "ajustes" && (
-                <>
-                  <div className="card mt-6 p-6 text-sm">
-                    <p className="text-muted" data-testid="org-draw-type">
-                      {t.event.drawType}: {e.drawType === "lazada_sorteada" ? t.event.lazadaSorteada : t.event.roundRobin}
-                      {e.rounds !== null && ` · ${formatRounds(e.rounds, e.shortGo, t.event.roundsWord, t.org.form.shortGoWord)}`}
-                      {e.drawType === "lazada_sorteada" && e.lazadaShotsPerPackage !== null && ` · ${e.lazadaShotsPerPackage} ${t.event.shotsPerPackage.toLowerCase()}`}
-                    </p>
-                    {e.registrationOpensAt && <p className="mt-1 text-muted">{t.org.ev.opensAt} {fmtDeadline(e.registrationOpensAt, e.timezone, lang)}</p>}
-                    <p className="mt-1 text-muted">{e.registrationClosesAt ? `${t.org.ev.closesAt} ${fmtDeadline(e.registrationClosesAt, e.timezone, lang)}` : t.org.ev.noDeadline}</p>
-                    {!regOpen && e.status === "publicado" && e.registrationClosesAt && <p className="mt-2 text-xs text-muted">{t.org.ev.reopenHint}</p>}
-                  </div>
-              {e.status !== "borrador" && e.uuid && (
-                <section aria-labelledby="visibility" className="card mt-4 p-6" data-testid="org-visibility">
-                  <EventVisibilityControl eventId={e.uuid} visibility={visibility} enrolled={enrolledPeople} canChange={e.status !== "finalizado"} l={t.org.invites.visibility} />
-                  {visibility === "privado" && (
-                    <EventInvitations eventId={e.uuid} lang={lang} l={t.org.invites} rows={invitations.map((i) => ({ ...i, sentLabel: fmtDate(i.lastSentAt.slice(0, 10), lang) }))} />
-                  )}
-                </section>
-              )}
-              <div className="card mt-4 p-6">
-                <EventPhotos eventSlug={e.id} photos={e.photos} coverUrl={e.cover ?? null}
-                  l={{ title: t.uploader.eventPhotos, add: t.uploader.add, hint: t.uploader.hint, cover: t.uploader.cover, makeCover: t.uploader.makeCover, remove: t.uploader.remove, confirmRemove: t.uploader.confirmRemove, uploading: t.uploader.uploading, empty: t.uploader.empty, tooBig: t.uploader.tooBig, invalid: t.uploader.invalid, limit: t.uploader.limit, failed: t.uploader.failed }} />
-              </div>
-                </>
-              )}
               {tab === "resultados" && (
               <section aria-labelledby="results" className="mt-6">
                 <h2 id="results" className="text-xl font-semibold">{t.org.res.title}</h2>
@@ -393,7 +393,6 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   <p className="text-muted">{t.org.res.fromApp}</p>
                   <p className="mt-2">{t.org.res.lastSync}: <span className="font-medium">{sync.lastSyncAt ? fmtDeadline(sync.lastSyncAt, e.timezone, lang) : t.org.res.never}</span>{sync.count > 0 && <span className="text-muted"> · {t.org.res.count(sync.count)}</span>}</p>
                   {sync.count > 0 && <p className="mt-1">{sync.closedAt ? `${t.org.res.closed} ${fmtDeadline(sync.closedAt, e.timezone, lang)}` : t.org.res.open}</p>}
-                  <p className="mt-1 text-xs text-muted">{t.org.res.rating}</p>
                 </div>
                 {e.uuid && e.status !== "borrador" && sync.count > 0 ? (
                   <Suspense fallback={<EnrolledSkeleton />}>
@@ -424,7 +423,7 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/organizador/event
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const shareUrl = `${proto}://${host}/eventos/${id}`;
-  const tab = sp.tab === "ajustes" || sp.tab === "resultados" ? sp.tab : "inscritos";
+  const tab = sp.tab === "resultados" ? sp.tab : "inscritos";
   const t = getDictionary(lang);
   const stateLabel: Record<string, string> = { publicado: t.status.published, borrador: t.status.draft, finalizado: t.status.finished };
   return (

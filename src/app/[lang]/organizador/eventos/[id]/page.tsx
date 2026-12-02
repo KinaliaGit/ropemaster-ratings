@@ -12,6 +12,8 @@ import { EventInvitations } from "@/components/EventInvitations";
 import { EventVisibilityControl } from "@/components/EventVisibilityControl";
 import { getEventVisibility, listEventInvitations } from "@/lib/data/invitations";
 import { EventPoster } from "@/components/EventPoster";
+import { Select } from "@/components/Select";
+import { PaidStatus } from "@/components/PaidStatus";
 import { parseMissing, type MissingField } from "@/lib/event-publish";
 import { deleteEvent, setEventStatus, setRegistrationOpen } from "@/lib/event-actions";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
@@ -39,29 +41,40 @@ type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "
 
 type Reg = Awaited<ReturnType<typeof listEventRegistrations>>[number];
 
-// Estado del pago de una inscripción y, para el organizador, los botones para marcarla pagada (efectivo/transferencia) o deshacerla.
+// Estado del pago de una inscripción y, para el organizador, el control para marcarla pagada (un toque: efectivo o transferencia) o deshacerlo.
 function PaymentCell({ r, lang, slug, t }: { r: Reg; lang: Lang; slug: string; t: Dict }) {
-  const paid = r.paymentStatus === "pagado";
-  return paid ? (
+  if (r.paymentStatus === "pagado") {
+    return (
+      <PaidStatus label={t.org.ev.paidAmount}>
+        <span className="text-muted">{mxn(r.amountCents / 100, lang)} · {t.pay.method[(r.paymentMethod ?? "efectivo") as "efectivo" | "transferencia" | "stripe"]}</span>
+        {r.paymentMethod !== "stripe" && (
+          <PayForm lang={lang} slug={slug} id={r.id} method="pendiente">
+            <button className="min-h-9 text-xs font-medium text-muted underline underline-offset-2 hover:text-ink">{t.pay.undo}</button>
+          </PayForm>
+        )}
+      </PaidStatus>
+    );
+  }
+  return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="font-medium text-emerald-700">{t.org.ev.paidAmount} {mxn(r.amountCents / 100, lang)} · {t.pay.method[(r.paymentMethod ?? "efectivo") as "efectivo" | "transferencia" | "stripe"]}</span>
-      {r.paymentMethod !== "stripe" && <PayForm lang={lang} slug={slug} id={r.id} method="pendiente" label={t.pay.undo} tone="ghost" />}
-    </div>
-  ) : (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="font-medium text-brand-hot">{t.org.ev.pending}</span>
-      <span className="text-xs text-muted">{t.pay.markPaid}</span>
-      <PayForm lang={lang} slug={slug} id={r.id} method="efectivo" label={t.pay.method.efectivo} tone="solid" />
-      <PayForm lang={lang} slug={slug} id={r.id} method="transferencia" label={t.pay.method.transferencia} tone="solid" />
+      <span className="inline-flex min-h-9 items-center rounded-full bg-amber-50 px-3 text-xs font-medium text-amber-900">{t.org.ev.pending}</span>
+      {/* Control dividido: cada mitad registra el pago; se anuncia como «Marcar pagado: Efectivo». */}
+      <div className="inline-flex divide-x divide-line overflow-hidden rounded-full border border-line bg-white">
+        {(["efectivo", "transferencia"] as const).map((m) => (
+          <PayForm key={m} lang={lang} slug={slug} id={r.id} method={m}>
+            <button aria-label={`${t.pay.markPaid}: ${t.pay.method[m]}`} title={`${t.pay.markPaid}: ${t.pay.method[m]}`} className="min-h-9 whitespace-nowrap px-3 text-xs font-medium hover:bg-sand focus-visible:bg-sand">{t.pay.method[m]}</button>
+          </PayForm>
+        ))}
+      </div>
     </div>
   );
 }
 
-function PayForm({ lang, slug, id, method, label, tone }: { lang: Lang; slug: string; id: string; method: string; label: string; tone: "solid" | "ghost" }) {
+function PayForm({ lang, slug, id, method, children }: { lang: Lang; slug: string; id: string; method: string; children: React.ReactNode }) {
   return (
     <form action={setRegistrationPayment}>
       <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={slug} /><input type="hidden" name="id" value={id} /><input type="hidden" name="method" value={method} />
-      <button className={tone === "solid" ? "min-h-9 rounded-full bg-ink px-3 text-xs font-medium text-white hover:bg-brand-hot" : "min-h-9 rounded-full border border-line px-3 text-xs font-medium text-muted hover:border-ink hover:text-ink"}>{label}</button>
+      {children}
     </form>
   );
 }
@@ -83,7 +96,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const payLabel = (r: Reg) => (r.paymentStatus === "pagado" ? `${t.org.ev.paidAmount} ${mxn(r.amountCents / 100, lang)} · ${t.pay.method[(r.paymentMethod ?? "efectivo") as "efectivo" | "transferencia" | "stripe"]}` : t.org.ev.pending);
   const removeButton = (r: Reg) => (e.status !== "finalizado" && (
     <RemoveRegistrationDialog action={removeRegistration} lang={lang} slug={e.id} id={r.id} name={r.name} category={r.category} paymentLabel={payLabel(r)} paid={r.paymentStatus === "pagado"}
-      l={{ button: rm.button, title: rm.title, person: rm.person, payment: rm.payment, reasonLabel: rm.reasonLabel, reasonPlaceholder: rm.reasonPlaceholder, presets: rm.presets, other: rm.other, presetList: rm.presetList, refundWarning: rm.refundWarning, cancel: rm.cancel, confirm: rm.confirm, minChars: rm.minChars }} />
+      l={{ button: rm.button, buttonShort: rm.buttonShort, title: rm.title, person: rm.person, payment: rm.payment, reasonLabel: rm.reasonLabel, reasonPlaceholder: rm.reasonPlaceholder, presets: rm.presets, other: rm.other, presetList: rm.presetList, refundWarning: rm.refundWarning, cancel: rm.cancel, confirm: rm.confirm, minChars: rm.minChars }} />
   ));
   const sync = e.uuid ? await getResultsSyncInfo(e.uuid) : { count: 0, lastSyncAt: null, closedAt: null };
   // KIN-753: visibilidad e invitaciones. Un borrador siempre nace público y no se invita; solo un evento privado tiene lista de invitados.
@@ -95,7 +108,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const regOpen = isRegistrationOpen({ opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed });
   const notYet = !e.registrationClosed && isNotOpenYet({ opensAt: e.registrationOpensAt }); // apertura programada: se abre sola, no hay nada que cerrar ni reabrir
   const manualMsg = manual ? (t.org.ev.manual as Record<string, string>)[manual] ?? t.org.ev.manual.failed : null;
-  const field = "rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-ink";
+  const field = "min-h-11 rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-ink";
   // `image` (los textos que lleva el póster) tiene funciones y solo lo usa el servidor: al componente de cliente no se le puede pasar.
   const posterLabels = Object.fromEntries(Object.entries(t.org.poster).filter(([k]) => k !== "image")) as Omit<typeof t.org.poster, "image">;
   return (
@@ -216,14 +229,14 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                       <input type="hidden" name="lang" value={lang} /><input type="hidden" name="event" value={e.id} />
                       <div className="mt-3 flex flex-wrap gap-2">
                         <input required type="email" name="email" maxLength={200} aria-label={t.org.ev.manualEmail} placeholder={t.org.ev.manualEmail} className={`${field} min-w-56 flex-1`} />
-                        <select required name="category" aria-label={t.org.ev.manualCategory} className={field}>
+                        <Select required name="category" aria-label={t.org.ev.manualCategory} size="compact" wrapperClassName="min-w-0 max-sm:w-full">
                           {e.categories.map((c) => <option key={c.id} value={c.id}>{c.name} · {mxn(c.fee, lang)}</option>)}
-                        </select>
+                        </Select>
                         {e.drawType === "lazada_sorteada" && <input type="number" name="packages" min={1} max={99} step={1} defaultValue={1} aria-label={t.org.ev.manualPackages} title={t.org.ev.manualPackages} className={`${field} w-24 tabular-nums`} />}
-                        <select name="role" aria-label={t.org.ev.manualRole} className={field}>
+                        <Select name="role" aria-label={t.org.ev.manualRole} size="compact" wrapperClassName="min-w-0 max-sm:w-full">
                           <option value="">{t.org.ev.manualRole}: {t.org.ev.manualRoleAuto}</option>
                           <option value="header">{t.roles.header}</option><option value="heeler">{t.roles.heeler}</option><option value="both">{t.org.ev.manualBoth}</option>
-                        </select>
+                        </Select>
                         <button className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-brand-hot">{t.org.ev.manualSubmit}</button>
                       </div>
                     </form>
@@ -256,19 +269,22 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
               </div>
               <div className="card mt-3 hidden overflow-x-auto sm:block">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-sand label"><tr><th className="p-3">{t.org.ev.participant}</th><th>{t.org.ev.phone}</th><th>{t.org.ev.category}</th><th>{t.org.ev.role}</th><th>{t.org.ev.payment}</th><th><span className="sr-only">{rm.button}</span></th></tr></thead>
+                  <thead className="bg-sand label"><tr><th className="p-3">{t.org.ev.participant}</th><th className="pr-3">{t.org.ev.category}</th><th className="pr-3">{t.org.ev.payment}</th><th><span className="sr-only">{rm.button}</span></th></tr></thead>
                   <tbody>
                     {rows.map((r) => {
                       return (
                         <tr key={r.id} className="border-t border-line">
-                          <td className="p-3 font-medium"><Link href={`/${lang}/participantes/${r.roperId}`} className="-my-1.5 inline-block py-1.5 hover:text-brand-hot">{r.name}</Link></td>
-                          <td className="text-muted">{r.email ?? "–"}</td><td>{r.category}</td><td>{r.role ? t.roles[r.role as "header" | "heeler"] : "–"}</td>
+                          <td className="p-3">
+                            <Link href={`/${lang}/participantes/${r.roperId}`} className="-my-1.5 inline-block py-1.5 font-medium hover:text-brand-hot">{r.name}</Link>
+                            {r.email && <p className="break-all text-xs text-muted">{r.email}</p>}
+                          </td>
+                          <td className="py-2 pr-3">{r.category}{r.role && <p className="text-xs text-muted">{t.roles[r.role as "header" | "heeler"]}</p>}</td>
                           <td className="py-2 pr-3"><PaymentCell r={r} lang={lang} slug={e.id} t={t} /></td>
                           <td className="py-2 pr-3 text-right">{removeButton(r)}</td>
                         </tr>
                       );
                     })}
-                    {rows.length === 0 && <tr><td colSpan={6} className="p-4 text-muted">{t.org.ev.noneEnrolled}</td></tr>}
+                    {rows.length === 0 && <tr><td colSpan={4} className="p-4 text-muted">{t.org.ev.noneEnrolled}</td></tr>}
                   </tbody>
                 </table>
               </div>

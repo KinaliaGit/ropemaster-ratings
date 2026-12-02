@@ -1,3 +1,4 @@
+import { Select } from "@/components/Select";
 import { BackLink } from "@/components/BackLink";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -85,10 +86,10 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/arenas/[i
                 <form action={mergeArenas} className="card mt-3 flex flex-wrap items-end gap-3 p-5">
                   <input type="hidden" name="lang" value={lang} /><input type="hidden" name="drop" value={arena.id} />
                   <label className="block min-w-[14rem] flex-1 text-sm font-medium">{a.mergeInto}
-                    <select required name="keep" defaultValue="" className={input}>
+                    <Select required name="keep" defaultValue="" wrapperClassName="mt-1">
                       <option value="" disabled>—</option>
                       {others.map((x) => <option key={x.id} value={x.id}>{x.name}{x.city ? ` · ${x.city}` : ""}</option>)}
-                    </select>
+                    </Select>
                   </label>
                   <button className="rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-hot">{a.mergeBtn}</button>
                 </form>

@@ -22,6 +22,7 @@ import { isPublishingLive, toLiveSnapshot, type LiveRow } from "@/lib/app-live";
 import { adminClient } from "@/lib/supabase/admin";
 import Image from "next/image";
 import { EnrolledList } from "@/components/EnrolledList";
+import { RatingInfo } from "@/components/RatingInfo";
 import { EventResultsSection } from "@/components/EventResultsSection";
 import { LiveBoard } from "@/components/LiveBoard";
 import { phaseOf } from "@/lib/live-board";
@@ -35,10 +36,13 @@ async function Enrolled({ slug, uuid, discipline, lang, t, viewer }: { slug: str
   const page = viewer ? await getEventRegistrantsForViewer(uuid, discipline) : await getEventRegistrants(uuid, discipline);
   if (page.rows.length === 0) return <p className="mt-3 text-muted">{t.event.noEnrolled}</p>;
   return (
+    <>
+    <div className="mt-1 flex items-center gap-1 text-sm text-muted">{t.ratingInfo.of(t.disc[discipline as keyof typeof t.disc].label)}<RatingInfo l={{ button: t.ratingInfo.button, title: t.ratingInfo.title, text: t.ratingInfo.text }} /></div>
     <EnrolledList
       slug={slug} lang={lang} initial={page.rows.map((r) => toEnrolledItem(r, lang, t))} next={page.next}
       labels={{ loadMore: t.people.loadMore, loadError: t.people.loadError }}
     />
+    </>
   );
 }
 

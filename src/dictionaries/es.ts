@@ -19,6 +19,7 @@ export const es = {
   legal: {
     terms: "Términos y Condiciones", privacy: "Aviso de Privacidad", acceptPrefix: "Acepto los", and: "y el", acceptError: "Debes aceptar los términos y el aviso de privacidad para crear tu cuenta.",
   },
+  ratingInfo: { of: (mode: string) => `Rating de ${mode}`, initial: "inicial", button: "¿Qué es el rating?", title: "¿Qué es el rating?", text: "Es un número del 1 al 10 que clasifica a cada lazador por modalidad. Empieza con el rating inicial, antes de competir, y los eventos lo usan para sus límites de inscripción. Por ahora no se recalcula con los resultados." },
   footer: { tagline: "Rope Master Ratings", product: "Rope Master", licenses: "Licencias", terms: "Términos", privacy: "Privacidad" },
   disc: {
     lazo: { label: "Lazo", person: "Lazador", persons: "Lazadores" },
@@ -72,7 +73,7 @@ export const es = {
     errorUnconfirmed: "Primero confirma tu correo: te enviamos un enlace al registrarte.", errorConfirm: "El enlace de confirmación no es válido o ya venció. Entra con tu correo y contraseña o pide otro.", resend: "Reenviar correo de confirmación", resent: "Te lo enviamos de nuevo.",
     password: "Contraseña", passwordHint: "Mínimo 8 caracteres", signInBtn: "Entrar", participantAccess: "Acceso de participantes", errorRoleOrganizer: "Esa cuenta no es de organizador. Elige «Participante» para entrar.", errorRoleParticipant: "Esa cuenta no es de participante. Elige «Organizador» para entrar.", organizerAccess: "Acceso de organizadores", or: "o",
     errorInvalid: "Correo o contraseña incorrectos.", errorExists: "Ya existe una cuenta con ese correo.", errorPassword: "La contraseña debe tener al menos 8 caracteres.",
-    errorGeneric: "No se pudo completar. Intenta de nuevo.", errorRole: "Elige con qué rol compites (y tu favorito si son ambos).", errorRating: "Escribe tu rating de 1 a 10, con un decimal como máximo (por ejemplo 4.5).", ratingLabel: "Tu rating", ratingHint: "De 1 a 10, con un decimal (por ejemplo 4.5). Es tu rating de partida en los eventos.", checkEmail: "Te enviamos un correo para confirmar tu cuenta. Ábrelo y vuelve a entrar.",
+    errorGeneric: "No se pudo completar. Intenta de nuevo.", errorRole: "Elige con qué rol compites (y tu favorito si son ambos).", errorRating: "Escribe tu rating de 1 a 10, con un decimal como máximo (por ejemplo 4.5).", ratingLabel: "Tu rating", ratingHint: "Tu nivel en lazo, de 1 a 10 con un decimal (por ejemplo 4.5). Es tu rating de partida: los eventos lo usan para sus límites de inscripción.", checkEmail: "Te enviamos un correo para confirmar tu cuenta. Ábrelo y vuelve a entrar.",
     signInTitle: "Iniciar sesión", needAccount: "Necesitas una cuenta para continuar.",
     asParticipant: "Entrar como participante", asOrganizer: "Entrar como organizador", firstTime: "¿Primera vez?", createAccount: "Crear cuenta",
     participant: "Participante", organizer: "Organizador",

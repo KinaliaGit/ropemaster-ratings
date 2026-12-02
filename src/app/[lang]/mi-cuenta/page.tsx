@@ -14,6 +14,7 @@ import { RoperStats } from "@/components/RoperHistorySection";
 import { PastEvents } from "@/components/PastEvents";
 import { getPublicRoper } from "@/lib/data/ropers";
 import { CopyId } from "@/components/CopyId";
+import { RatingChip } from "@/components/RatingInfo";
 import { ACTIVE_DISCIPLINES } from "@/lib/disciplines";
 import { createMyRoperProfile, setMyRole } from "@/lib/profile-actions";
 import { RoleFields } from "@/components/RoleFields";
@@ -89,6 +90,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <RoleBadgeDialog action={setMyRole} lang={lang} initial={s.roleChoice ?? null} text={roleShort} l={{ fields: t.roles, title: t.account.roleTitle, save: t.account.roleSave, cancel: t.account.roleCancel, choose: t.account.roleChoose, edit: t.account.roleEdit }} />
+                  {modes[0] && <RatingChip label={t.ratingInfo.of(t.disc[modes[0].id].label)} value={fmtRating(me!.stats[modes[0].id]!.rating)} initial={me!.stats[modes[0].id]!.events === 0 ? t.ratingInfo.initial : null} l={{ button: t.ratingInfo.button, title: t.ratingInfo.title, text: t.ratingInfo.text }} />}
                   {me?.shortId && <CopyId chip id={me.shortId} label={t.people.idLabel} copy={t.people.copyId} copied={t.people.idCopied} />}
                   {modes.slice(1).map((d) => <span key={d.id} className="inline-flex min-h-8 items-center rounded-full bg-sand px-3 text-sm tabular-nums">{t.disc[d.id].label} {fmtRating(me!.stats[d.id]!.rating)}</span>)}
                 </div>

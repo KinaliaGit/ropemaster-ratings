@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { CopyId } from "@/components/CopyId";
+import { RatingChip } from "@/components/RatingInfo";
 import { RoperHistorySection } from "@/components/RoperHistorySection";
 import { HistorySkeleton, ProfileSkeleton } from "@/components/ProfileSkeleton";
 import { getPublicRoper } from "@/lib/data/ropers";
@@ -35,6 +36,7 @@ async function PerfilInner({ params }: { params: PageProps<"/[lang]/participante
           <h1 className="break-words text-xl font-semibold leading-tight sm:text-3xl">{r.name}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2">
             {r.role && <span className="inline-flex min-h-8 items-center rounded-full bg-sand px-2.5 text-[13px] font-medium sm:px-3 sm:text-sm">{r.role.role === "both" && r.role.favorite ? `${t.roles.both} · ${t.roles[r.role.favorite]}` : roleText(r.role, t.roles)}</span>}
+            {modes[0] && <RatingChip label={t.ratingInfo.of(t.disc[modes[0].id].label)} value={fmtRating(r.stats[modes[0].id]!.rating)} initial={r.stats[modes[0].id]!.events === 0 ? t.ratingInfo.initial : null} l={{ button: t.ratingInfo.button, title: t.ratingInfo.title, text: t.ratingInfo.text }} />}
             {r.shortId && <CopyId chip id={r.shortId} label={t.people.idLabel} copy={t.people.copyId} copied={t.people.idCopied} />}
             {modes.slice(1).map((d) => <span key={d.id} className="inline-flex min-h-8 items-center rounded-full bg-sand px-3 text-sm tabular-nums">{t.disc[d.id].label} {fmtRating(r.stats[d.id]!.rating)}</span>)}
           </div>

@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { RatingInfo } from "@/components/RatingInfo";
 import { RoperGrid } from "@/components/RoperGrid";
 import { RankingSkeleton } from "@/components/ListSkeletons";
 import { listDirectoryPage } from "@/lib/data/ropers";
@@ -16,6 +17,8 @@ async function Directory({ lang, t }: { lang: Lang; t: Dict }) {
   const initial = await listDirectoryPage({ discipline: DEFAULT_DISCIPLINE, search: "", role: null, offset: 0 }).catch(() => null);
   const p = t.people;
   return (
+    <>
+    <div className="mt-3 flex items-center gap-1 text-sm text-muted">{t.ratingInfo.of(t.disc[DEFAULT_DISCIPLINE].label)}<RatingInfo l={{ button: t.ratingInfo.button, title: t.ratingInfo.title, text: t.ratingInfo.text }} /></div>
     <RoperGrid
       discipline={DEFAULT_DISCIPLINE} lang={lang} initial={initial}
       labels={{
@@ -23,6 +26,7 @@ async function Directory({ lang, t }: { lang: Lang; t: Dict }) {
         all: p.allRopers, headers: p.headers, heelers: p.heelers, header: t.roles.header, heeler: t.roles.heeler, both: t.roles.both,
       }}
     />
+    </>
   );
 }
 

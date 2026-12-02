@@ -1,8 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
+import { Select } from "@/components/Select";
 
 export type RemoveLabels = {
-  button: string; title: string; person: string; payment: string; reasonLabel: string; reasonPlaceholder: string; presets: string; other: string;
+  button: string; buttonShort: string; title: string; person: string; payment: string; reasonLabel: string; reasonPlaceholder: string; presets: string; other: string;
   presetList: string[]; refundWarning: string; cancel: string; confirm: string; minChars: string;
 };
 
@@ -17,7 +18,7 @@ export function RemoveRegistrationDialog({ action, lang, slug, id, name, categor
   const ok = reason.trim().length >= 3;
   return (
     <>
-      <button type="button" onClick={() => ref.current?.showModal()} className="min-h-9 rounded-full border border-line px-3 text-xs font-medium text-red-700 hover:border-red-700">{l.button}</button>
+      <button type="button" onClick={() => ref.current?.showModal()} aria-label={`${l.button}: ${name}`} className="min-h-9 whitespace-nowrap rounded-full border border-line px-3 text-xs font-medium text-red-700 hover:border-red-700">{l.buttonShort}</button>
       <dialog ref={ref} aria-labelledby={`rm-${id}`} className="m-auto w-[min(92vw,28rem)] rounded-2xl p-0 backdrop:bg-black/40">
         <form action={action} className="p-6">
           <h3 id={`rm-${id}`} className="text-lg font-semibold">{l.title}</h3>
@@ -28,10 +29,10 @@ export function RemoveRegistrationDialog({ action, lang, slug, id, name, categor
           </dl>
           {paid && <p role="note" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{l.refundWarning}</p>}
           <label className="mt-4 block text-sm font-medium" htmlFor={`rs-${id}`}>{l.presets}</label>
-          <select id={`rs-${id}`} value={preset} onChange={(e) => { setPreset(e.target.value); if (e.target.value) setReason(e.target.value); }} className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm">
+          <Select id={`rs-${id}`} value={preset} onChange={(e) => { setPreset(e.target.value); if (e.target.value) setReason(e.target.value); }} size="compact" wrapperClassName="mt-1">
             <option value="">{l.other}</option>
             {l.presetList.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
+          </Select>
           <label className="mt-3 block text-sm font-medium" htmlFor={`rt-${id}`}>{l.reasonLabel}</label>
           <textarea id={`rt-${id}`} name="reason" required minLength={3} maxLength={500} rows={3} value={reason} placeholder={l.reasonPlaceholder}
             onChange={(e) => { setReason(e.target.value); if (preset && e.target.value !== preset) setPreset(""); }} className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-ink" />

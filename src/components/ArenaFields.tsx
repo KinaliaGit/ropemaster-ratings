@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Select } from "@/components/Select";
 
 export type ArenaChoice = { id: string; name: string; city: string };
 export type ArenaLabels = { pick: string; newArena: string; name: string; city: string; cityMissing: string };
@@ -18,10 +19,10 @@ export function ArenaFields({ arenas, labels: l, initial, invalid = false, descr
     <div className="space-y-4" data-testid="arena-fields">
       {arenas.length > 0 && (
         <label className="block text-sm font-medium">{l.pick}
-          <select name="arenaId" value={sel} onChange={(e) => setSel(e.target.value)} className={input} {...a11y}>
+          <Select name="arenaId" value={sel} onChange={(e) => setSel(e.target.value)} wrapperClassName="mt-1" {...a11y}>
             <option value="">{l.newArena}</option>
             {arenas.map((a) => <option key={a.id} value={a.id}>{a.name}{a.city ? ` · ${a.city}` : ""}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       {chosen ? (

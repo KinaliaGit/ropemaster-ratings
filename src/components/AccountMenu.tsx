@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { MENU_ITEM, MENU_PANEL } from "@/components/menu-styles";
 
 type Props = {
   initials: string; photo?: string | null; name: string; roleLabel: string; lang: "es" | "en";
@@ -33,18 +34,18 @@ export function AccountMenu({ initials, photo, name, roleLabel, lang, dashboardH
           ? <img src={photo} alt="" className="size-full object-cover" /> : initials}</span>
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-12 max-h-[calc(100dvh-5rem)] w-60 overflow-y-auto rounded-2xl border border-line bg-white p-1.5 shadow-[0_12px_32px_-12px_rgba(20,19,17,0.25)]">
+        <div role="menu" className={`${MENU_PANEL} max-h-[calc(100dvh-5rem)] overflow-y-auto`}>
           <div className="px-3 py-2.5">
             <p className="truncate text-sm font-semibold">{name}</p>
             <p className="text-xs text-muted">{roleLabel}</p>
           </div>
           <div className="my-1 h-px bg-line" />
-          <Link role="menuitem" href={dashboardHref} onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2 text-sm hover:bg-sand">{dashboardLabel}</Link>
-          {extras.map((x) => <Link key={x.href} role="menuitem" href={x.href} onClick={() => setOpen(false)} className={`block rounded-xl px-3 py-2 text-sm hover:bg-sand ${x.className ?? ""}`}>{x.label}</Link>)}
+          <Link role="menuitem" href={dashboardHref} onClick={() => setOpen(false)} className={MENU_ITEM}>{dashboardLabel}</Link>
+          {extras.map((x) => <Link key={x.href} role="menuitem" href={x.href} onClick={() => setOpen(false)} className={`${MENU_ITEM} ${x.className ?? ""}`}>{x.label}</Link>)}
           <div className="my-1 h-px bg-line" />
           <form action={signOut}>
             <input type="hidden" name="lang" value={lang} />
-            <button role="menuitem" className="block w-full rounded-xl px-3 py-2 text-left text-sm text-muted hover:bg-sand hover:text-ink">{signOutLabel}</button>
+            <button role="menuitem" className={`${MENU_ITEM} w-full text-left text-muted hover:text-ink`}>{signOutLabel}</button>
           </form>
         </div>
       )}

@@ -3066,5 +3066,36 @@ console.log("- Cupo por lado en la plantilla de las series (0064, KIN-798)");
   await asSuper(`delete from registrations where event_id::text like 'e7530000%'; delete from events where id::text like 'e7530000%'; delete from auth.users where id = '${UE}'`);
 }
 
+// ---- Historial de cambios de rol (KIN-747, migración 0068) ----
+{
+  console.log("\n— Historial de cambios de rol (KIN-747)");
+  const verify = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+  const tryAs = async (role, uid, sql) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ""}', false); set role ${role}`);
+    try { return { rows: (await db.query(sql)).rows, err: null }; } catch (e) { return { rows: [], err: e.message }; } finally { await db.exec("reset role"); }
+  };
+  const EV = "e7470000-0000-0000-0000-000000000001", CAT = "ca747000-0000-0000-0000-000000000001", REG = "47470000-0000-0000-0000-000000000001";
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);
+    insert into events (id, name, organizer_id, status, slug, event_date) values ('${EV}', 'I747', '${A}', 'publicado', 'i747', '2099-12-01');
+    insert into event_categories (id, event_id, name, fee_cents) values ('${CAT}', '${EV}', 'Libre', 0);
+    insert into registrations (id, event_id, roper_id, category_id) values ('${REG}', '${EV}', '11111111-0000-0000-0000-000000000001', '${CAT}');
+    update registrations set role = 'header' where id = '${REG}';`);
+  const count = async () => Number((await db.query(`select count(*) n from registration_role_changes where event_id = '${EV}'`)).rows[0].n);
+  verify("poner el rol por primera vez no cuenta como cambio", (await count()) === 0);
+  await db.exec(`update registrations set role = 'heeler' where id = '${REG}'; update registrations set role = 'heeler' where id = '${REG}';`);
+  verify("pasar de un rol a otro se anota una sola vez", (await count()) === 1);
+  const read = `select from_role, to_role from registration_role_changes where event_id = '${EV}'`;
+  const own = await tryAs("authenticated", A, read);
+  verify("el organizador del evento lee el cambio", own.rows.length === 1 && own.rows[0].from_role === "header" && own.rows[0].to_role === "heeler");
+  verify("otro organizador NO lo lee", (await tryAs("authenticated", B, read)).rows.length === 0);
+  verify("el participante NO lo lee", (await tryAs("authenticated", C, read)).rows.length === 0);
+  verify("sin sesión NO lee la tabla", (await tryAs("anon", null, read)).err !== null);
+  verify("ni el organizador escribe en el historial", (await tryAs("authenticated", A, `insert into registration_role_changes (event_id, registration_id, roper_id, from_role, to_role) values ('${EV}', '${REG}', '11111111-0000-0000-0000-000000000001', 'header', 'heeler')`)).err !== null);
+  verify("ni lo borra", (await tryAs("authenticated", A, `delete from registration_role_changes where event_id = '${EV}'`)).err !== null);
+  await db.exec(`reset role; delete from registrations where id = '${REG}'`);
+  verify("el historial se conserva si se retira la inscripción", (await count()) === 1);
+  await db.exec(`delete from events where id = '${EV}'`);
+}
+
 console.log(failures ? `\n${failures} comprobación(es) FALLARON` : "\nTodas las comprobaciones de permisos pasan");
 process.exit(failures ? 1 : 0);

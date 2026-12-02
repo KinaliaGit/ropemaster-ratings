@@ -4,16 +4,42 @@
 
 export type PosterLang = "es" | "en";
 
-/** Medidas del lienzo (px). El boceto aprobado es 540 x 675; el PNG sale al doble (4:5, 1080 x 1350). */
-export const POSTER = { width: 1080, height: 1350, padX: 68, nameFont: "Anton" } as const;
+/** Medidas del lienzo (px): 4:5, 1080 x 1350. */
+export const POSTER = { width: 1080, height: 1350, padX: 68 } as const;
 const CONTENT_WIDTH = POSTER.width - POSTER.padX * 2;
 
 export type PosterLabels = {
-  organizer: string; signUp: string; modality: string; format: string; registration: string; capacity: string;
+  organizer: string; signUp: string; registration: string; registrationFrom: string; byCategory: string; place: string; format: string;
   seats: string; headers: string; heelers: string; ratingMax: string; teamMax: string; perPackage: string; free: string;
   shotsPerPackage: string; closesOn: string; more: (n: number) => string;
   roundRobin: string; lazadaSorteada: string; roundsWord: string; shortGoWord: string;
 };
+
+// --- Estilo y foto que elige el organizador (KIN-807) -------------------------------------------------------------------------------------------------------
+export const POSTER_STYLES = ["limpio", "gigante", "fierro"] as const;
+export type PosterStyle = (typeof POSTER_STYLES)[number];
+/** Fotos incluidas (src/assets/poster/<id>.jpg, ya recortadas a 4:5 y sin caras). */
+export const POSTER_PHOTOS = ["lazo", "caballo", "espuela", "corral"] as const;
+export type PosterPhoto = (typeof POSTER_PHOTOS)[number];
+/** Encuadre de una foto propia: qué parte se conserva cuando no es 4:5. */
+export const POSTER_FOCUS = ["arriba", "centro", "abajo"] as const;
+export type PosterFocus = (typeof POSTER_FOCUS)[number];
+export const MAX_PHOTO_BYTES = 1500 * 1024;
+
+/** Tamaño de letra que elige el organizador con un control deslizante (1 = el automático), para el título y para los datos. */
+export const TITLE_RANGE = { min: 0.85, max: 1.2, step: 0.05 } as const; // topes probados en los dos estilos: más grande topa con los datos, más chico se pierde
+export const TEXT_RANGE = { min: 0.92, max: 1.08, step: 0.02 } as const;
+const parseScale = (v: unknown, r: { min: number; max: number }) => {
+  const n = typeof v === "string" && v !== "" ? Number(v) : 1;
+  return Number.isFinite(n) ? Math.min(r.max, Math.max(r.min, n)) : 1;
+};
+export const parseTitleScale = (v: unknown) => parseScale(v, TITLE_RANGE);
+export const parseTextScale = (v: unknown) => parseScale(v, TEXT_RANGE);
+
+const pick = <T extends string>(options: readonly T[], value: unknown): T => (options.includes(value as T) ? (value as T) : options[0]);
+export const parsePosterStyle = (v: unknown) => pick(POSTER_STYLES, v);
+export const parsePosterPhoto = (v: unknown) => pick(POSTER_PHOTOS, v);
+export const parsePosterFocus = (v: unknown): PosterFocus => (POSTER_FOCUS.includes(v as PosterFocus) ? (v as PosterFocus) : "centro");
 
 export type PosterEvent = {
   name: string; date: string; time: string | null; venue: string; city: string;
@@ -26,22 +52,26 @@ export type PosterEvent = {
   series: string | null; description: string; organizer: string;
 };
 
-/** Una línea de una celda: el texto fuerte y, a su lado, uno apagado. `size` manda la letra; `accent` lo pinta de naranja. */
-export type PosterRow = { strong?: string; muted?: string; size: "big" | "normal" | "small"; accent?: boolean };
-export type PosterCell = { key: "modality" | "format" | "registration" | "capacity"; label: string; rows: PosterRow[] };
+export type PosterBlock = { label: string; value: string; detail: string };
 
 export type PosterModel = {
-  series: string | null;
-  day: string; monthYear: string; whenLine: string; place: string | null;
-  name: { text: string; size: number };
-  cellRows: PosterCell[][]; // celdas en filas de 2
-  closing: string | null; description: string | null;
+  name: { lines: string[]; size: number };
+  initials: string; // las del sello del estilo "Fierro"
+  kicker: string | null;
+  date: PosterBlock; price: PosterBlock | null; place: PosterBlock | null; format: PosterBlock;
+  categories: { name: string; fee: string }[]; // solo cuando hay más de una
+  moreCategories: string | null;
+  notes: string[]; // renglones de la descripción (reglas, premios)
+  closing: string | null;
   organizer: string;
 };
 
 const MAX_CATEGORIES = 4;
-const MAX_SERIES_CHARS = 34;
-const MAX_DESCRIPTION_CHARS = 140;
+/** Ancho útil para el nombre dentro de la hebilla del estilo "Rodeo". */
+export const BUCKLE_TEXT = { normal: 660, compact: 560, max: 800 } as const;
+const MAX_NOTES = 6;
+const MAX_NOTE_CHARS = 46;
+const MAX_KICKER_CHARS = 34;
 
 /** Corta un texto sin partir palabras y añade "…". Texto corto se devuelve igual. */
 export function cutText(text: string, max: number): string {
@@ -80,103 +110,110 @@ function dayInZone(iso: string, timeZone: string): string | null {
 }
 
 // --- Tamaño del nombre -------------------------------------------------------------------------------------------------------------------------------------------
-// Satori (el motor de ImageResponse) no ajusta la letra solo, así que el tamaño se elige aquí con una estimación del ancho de Anton (en mayúsculas). Es conservadora:
-// mejor quedar un poco chico que cortar el nombre. La prueba del póster (tests/event-poster.test.mjs) fija la regla.
-const NAME_SIZES = [172, 150, 132, 116, 104, 92, 82, 72, 64, 56, 50, 44] as const;
-const NAME_LINE_HEIGHT = 1.02;
-const ANTON_EM = 0.5; // ancho medio de una letra mayúscula, en em (más ancha que la real a propósito)
-const ANTON_SPACE_EM = 0.26;
+// Satori no ajusta la letra solo: el tamaño se elige con una estimación conservadora del ancho de cada letra en mayúsculas.
+const NAME_SIZES = [176, 156, 138, 122, 108, 96, 86, 76, 68, 60, 52, 46, 40, 34, 30, 26] as const;
+const NAME_EM: Record<PosterStyle, number> = { limpio: 0.56, gigante: 0.74, fierro: 0.6 };
+const NAME_SPACE_EM = 0.25;
+const NAME_LINE_HEIGHT = 1.12;
+const MAX_NAME_LINES = 5;
 
-const wordWidth = (word: string, size: number) => word.length * ANTON_EM * size;
-
-/** Líneas que ocupa `text` con letra de `size`; `Infinity` si una palabra sola no cabe en el ancho (se saldría del póster). */
-export function nameLines(text: string, size: number, width: number = CONTENT_WIDTH): number {
-  let lines = 1;
-  let used = 0;
+/** Reparte el nombre en renglones; null si una palabra sola no cabe en el ancho. */
+export function nameLines(text: string, size: number, style: PosterStyle, width: number = CONTENT_WIDTH): string[] | null {
+  const em = NAME_EM[style] * size;
+  const lines: string[] = [];
   for (const word of text.split(" ").filter(Boolean)) {
-    const w = wordWidth(word, size);
-    if (w > width) return Infinity;
-    const needed = used === 0 ? w : used + ANTON_SPACE_EM * size + w;
-    if (needed > width) { lines += 1; used = w; } else { used = needed; }
+    if (word.length * em > width) return null;
+    const last = lines[lines.length - 1];
+    if (last !== undefined && last.length * em + NAME_SPACE_EM * size + word.length * em <= width) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
   }
   return lines;
 }
 
-/** Elige la letra más grande con la que el nombre cabe en `maxHeight`. Si ni con la más chica cabe, lo acorta con "…" (nunca se corta a media palabra ni se desborda). */
-export function fitName(name: string, maxHeight: number, lang: PosterLang = "es"): { text: string; size: number } {
+/**
+ * La letra más grande con la que el nombre cabe en `maxHeight`. El nombre SIEMPRE sale completo: si es muy largo se achica y usa
+ * más renglones; una palabra más ancha que el espacio se parte. Nunca se recorta con "…".
+ */
+export function fitName(name: string, maxHeight: number, style: PosterStyle = "limpio", lang: PosterLang = "es", width: number = CONTENT_WIDTH): { lines: string[]; size: number } {
   const text = name.replace(/\s+/g, " ").trim().toLocaleUpperCase(intlLocale(lang));
   for (const size of NAME_SIZES) {
-    if (nameLines(text, size) * size * NAME_LINE_HEIGHT <= maxHeight) return { text, size };
+    const lines = nameLines(text, size, style, width);
+    if (lines && lines.length <= MAX_NAME_LINES && lines.length * size * NAME_LINE_HEIGHT <= maxHeight) return { lines, size };
   }
   const size = NAME_SIZES[NAME_SIZES.length - 1];
-  let words = text.split(" ").filter(Boolean);
-  while (words.length > 1) {
-    words = words.slice(0, -1);
-    const candidate = `${words.join(" ")}…`;
-    if (nameLines(candidate, size) * size * NAME_LINE_HEIGHT <= maxHeight) return { text: candidate, size };
-  }
-  // Una sola palabra gigante: se recorta por letras.
-  const maxChars = Math.max(3, Math.floor(CONTENT_WIDTH / (ANTON_EM * size)) - 1);
-  return { text: `${text.slice(0, maxChars)}…`, size };
+  const max = Math.max(3, Math.floor(width / (NAME_EM[style] * size)));
+  const pieces = text.split(" ").flatMap((word) => word.match(new RegExp(`.{1,${max}}`, "gu")) ?? []);
+  return { lines: nameLines(pieces.join(" "), size, style, width) ?? pieces, size };
 }
 
-// --- Alturas (estimadas) de lo que rodea al nombre -----------------------------------------------------------------------------------------------------------
-// Fijas: margen superior + cabecera + bloque de fecha + pie. Las demás dependen de qué datos hay.
-const FIXED_HEIGHT = 56 + 92 + 44 + 210 + 34 + 240; // el pie con el nombre del organizador en dos líneas es más alto: se deja margen
-const ROW_HEIGHT = { big: 52, normal: 38, small: 32 } as const;
-const CELL_HEAD = 38;
-const GRID_GAP = 24;
-const GRID_TOP = 36;
-const CLOSING_HEIGHT = 76;
-const DESCRIPTION_HEIGHT = 92;
-const MIN_NAME_HEIGHT = 230;
+/** Aplica el tamaño elegido al nombre ya ajustado. El nombre sigue saliendo completo; si no cabe a lo ancho, usa más renglones. */
+function scaleName(name: string, fitted: { lines: string[]; size: number }, scale: number, style: PosterStyle, lang: PosterLang, width: number, maxHeight: number) {
+  if (scale === 1) return fitted;
+  const text = name.replace(/\s+/g, " ").trim().toLocaleUpperCase(intlLocale(lang));
+  for (let size = Math.round(fitted.size * scale); size > 20; size -= 2) {
+    const lines = nameLines(text, size, style, width);
+    if (lines && lines.length <= MAX_NAME_LINES && lines.length * size * NAME_LINE_HEIGHT <= maxHeight) return { lines, size };
+  }
+  return fitted;
+}
 
-const cellHeight = (c: PosterCell) => CELL_HEAD + c.rows.reduce((s, r) => s + ROW_HEIGHT[r.size], 0);
-const gridHeight = (rows: PosterCell[][]) => (rows.length === 0 ? 0 : GRID_TOP + rows.reduce((s, r) => s + Math.max(...r.map(cellHeight)), 0) + GRID_GAP * (rows.length - 1));
+/** Las iniciales para el sello: de las palabras que no son artículos ni preposiciones, hasta tres; con una sola, sus dos primeras letras. */
+export function initials(name: string, lang: PosterLang = "es"): string {
+  const words = name.toLocaleUpperCase(intlLocale(lang)).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const main = words.filter((w) => !["DE", "DEL", "LA", "LAS", "EL", "LOS", "Y", "EN", "THE", "OF", "AND"].includes(w));
+  const use = main.length > 1 ? main : words;
+  return use.length > 1 ? use.slice(0, 3).map((w) => w[0]).join("") : (use[0] ?? "").slice(0, 2);
+}
 
-/** Todo lo que lleva el póster, ya formateado y con el tamaño de letra del nombre resuelto. */
-export function buildPoster(e: PosterEvent, lang: PosterLang, l: PosterLabels): PosterModel {
-  // Fecha
+/** Pone un tope de letra al nombre ya ajustado. */
+function capName(name: string, fitted: { lines: string[]; size: number }, max: number, style: PosterStyle, lang: PosterLang, width: number) {
+  if (fitted.size <= max) return fitted;
+  const text = name.replace(/\s+/g, " ").trim().toLocaleUpperCase(intlLocale(lang));
+  return { lines: nameLines(text, max, style, width) ?? fitted.lines, size: max };
+}
+
+/** La descripción del evento como renglones cortos (uno por línea o por frase), para reglas y premios. */
+export function descriptionNotes(description: string): string[] {
+  return description.split(/\n|(?<=\.)\s+/).map((x) => x.replace(/^[\s•*-]+/, "").replace(/\.$/, "").trim()).filter(Boolean)
+    .slice(0, MAX_NOTES).map((x) => cutText(x, MAX_NOTE_CHARS));
+}
+
+/** Todo lo que lleva el póster, ya formateado. Lo que falta no deja hueco: simplemente no aparece. */
+export function buildPoster(e: PosterEvent, lang: PosterLang, l: PosterLabels, style: PosterStyle = "limpio", hasLogo = false, titleScale = 1): PosterModel {
   const date = isDay(e.date) ? new Date(`${e.date}T00:00:00Z`) : null;
   const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(lang), { ...o, timeZone: "UTC" });
-  const day = date ? String(date.getUTCDate()) : "–";
-  const monthYear = date ? `${fmt({ month: "long" }).format(date).toLocaleUpperCase(intlLocale(lang))} ${date.getUTCFullYear()}` : "";
-  const clock = clockLabel(e.time);
-  const weekday = date ? capitalize(fmt({ weekday: "long" }).format(date), lang) : "";
-  const whenLine = [weekday, clock].filter(Boolean).join(" · ");
-  const place = [e.venue.trim(), e.city.trim()].filter(Boolean).join(", ") || null;
+  const upper = (x: string) => x.toLocaleUpperCase(intlLocale(lang));
+  const dateBlock: PosterBlock = {
+    label: date ? fmt({ weekday: "long" }).format(date) : "",
+    value: date ? upper(`${date.getUTCDate()} ${fmt({ month: "short" }).format(date).replace(".", "")}`) : "–",
+    detail: clockLabel(e.time) ?? (date ? String(date.getUTCFullYear()) : ""),
+  };
 
-  // Celdas
-  const cells: PosterCell[] = [];
-  const draw = e.drawType === "lazada_sorteada" ? l.lazadaSorteada : l.roundRobin;
-  const shots = e.drawType === "lazada_sorteada" && e.shotsPerPackage ? ` · ${e.shotsPerPackage} ${l.shotsPerPackage}` : "";
-  cells.push({ key: "modality", label: l.modality, rows: [{ strong: e.disciplineLabel, size: "normal" }, { muted: `${draw}${shots}`, size: "small" }] });
+  const lazada = e.drawType === "lazada_sorteada";
+  const cats = e.categories.filter((c) => c.name.trim() !== "");
+  const fee = (n: number) => (n > 0 ? money(n, lang) : l.free);
+  let price: PosterBlock | null = null;
+  if (cats.length === 1) price = { label: l.registration, value: fee(cats[0].fee), detail: lazada ? l.perPackage : cutText(cats[0].name, 28) };
+  else if (cats.length > 1) price = { label: l.registrationFrom, value: fee(Math.min(...cats.map((c) => c.fee))), detail: lazada ? `${l.byCategory}, ${l.perPackage}` : l.byCategory };
+
+  const venue = e.venue.trim();
+  const city = e.city.trim();
+  const place: PosterBlock | null = venue || city ? { label: l.place, value: cutText(venue || city, 44), detail: venue ? cutText(city, 44) : "" } : null;
 
   const roundsText = e.rounds === null ? "" : `${e.shortGo !== false && e.rounds >= 2 ? e.rounds - 1 : e.rounds} ${l.roundsWord}${e.shortGo !== false && e.rounds >= 2 ? ` + ${l.shortGoWord}` : ""}`;
-  const ratings = [e.maxRoperRating !== null ? `${l.ratingMax} ${Number(e.maxRoperRating)}` : "", e.maxTeamRating !== null ? `${l.teamMax} ${Number(e.maxTeamRating)}` : ""].filter(Boolean).join(" · ");
-  const formatRows: PosterRow[] = [];
-  if (roundsText) formatRows.push({ strong: roundsText, size: "normal" });
-  if (ratings) formatRows.push(roundsText ? { muted: ratings, size: "small" } : { strong: ratings, size: "normal" });
-  if (formatRows.length > 0) cells.push({ key: "format", label: l.format, rows: formatRows });
+  const shots = lazada && e.shotsPerPackage ? `${e.shotsPerPackage} ${l.shotsPerPackage}` : "";
+  const sides = e.capacityHeaders !== null && e.capacityHeelers !== null ? `${e.capacityHeaders} ${l.headers} + ${e.capacityHeelers} ${l.heelers}` : "";
+  const limits = [
+    e.capacity > 0 ? sides || `${e.capacity} ${l.seats}` : sides,
+    e.maxRoperRating !== null ? `${l.ratingMax} ${Number(e.maxRoperRating)}` : "",
+    e.maxTeamRating !== null ? `${l.teamMax} ${Number(e.maxTeamRating)}` : "",
+  ].filter(Boolean).join(" · ");
+  const format: PosterBlock = {
+    label: l.format,
+    value: lazada ? l.lazadaSorteada : l.roundRobin,
+    detail: [e.disciplineLabel, roundsText, shots, limits].filter(Boolean).join(" · "),
+  };
 
-  const cats = e.categories.filter((c) => c.name.trim() !== "");
-  if (cats.length > 0) {
-    const perPackage = e.drawType === "lazada_sorteada" ? `, ${l.perPackage}` : "";
-    const rows: PosterRow[] = cats.slice(0, MAX_CATEGORIES).map((c, i) => ({ strong: c.fee > 0 ? money(c.fee, lang) : l.free, muted: `${cutText(c.name, 22)}${perPackage}`, size: i === 0 ? "big" : "normal", accent: i === 0 }));
-    if (cats.length > MAX_CATEGORIES) rows.push({ muted: l.more(cats.length - MAX_CATEGORIES), size: "small" });
-    cells.push({ key: "registration", label: l.registration, rows });
-  }
-
-  const sides = e.capacityHeaders !== null && e.capacityHeelers !== null ? `${e.capacityHeaders} ${l.headers} · ${e.capacityHeelers} ${l.heelers}` : "";
-  const capRows: PosterRow[] = [];
-  if (e.capacity > 0) capRows.push({ strong: String(e.capacity), muted: l.seats, size: "big" });
-  if (sides) capRows.push({ muted: sides, size: "small" });
-  if (capRows.length > 0) cells.push({ key: "capacity", label: l.capacity, rows: capRows });
-
-  const cellRows: PosterCell[][] = [];
-  for (let i = 0; i < cells.length; i += 2) cellRows.push(cells.slice(i, i + 2));
-
-  // Cierre de inscripciones (solo el día; la hora no hace falta en un póster)
   let closing: string | null = null;
   const closeDay = e.registrationClosesAt ? dayInZone(e.registrationClosesAt, e.timezone) : null;
   if (closeDay && isDay(closeDay)) {
@@ -185,18 +222,26 @@ export function buildPoster(e: PosterEvent, lang: PosterLang, l: PosterLabels): 
     closing = `${l.closesOn} ${text}`;
   }
 
-  let description: string | null = e.description.trim() ? cutText(e.description, MAX_DESCRIPTION_CHARS) : null;
-
-  // Lo que sobra de alto es para el nombre. Si hay poco, la descripción es lo primero que se sacrifica.
-  const spaceFor = (withDescription: boolean) => POSTER.height - FIXED_HEIGHT - gridHeight(cellRows) - (closing ? CLOSING_HEIGHT : 0) - (withDescription && description ? DESCRIPTION_HEIGHT : 0);
-  let budget = spaceFor(true);
-  if (budget < MIN_NAME_HEIGHT && description) { description = null; budget = spaceFor(false); }
+  const categories = cats.length > 1 ? cats.slice(0, MAX_CATEGORIES).map((c) => ({ name: cutText(c.name, 22), fee: fee(c.fee) })) : [];
+  const notes = descriptionNotes(e.description);
+  const crowded = categories.length > 0 || notes.length > 2;
 
   return {
-    series: e.series && e.series.trim() ? cutText(e.series, MAX_SERIES_CHARS) : null,
-    day, monthYear, whenLine, place,
-    name: fitName(e.name, Math.max(budget, MIN_NAME_HEIGHT), lang),
-    cellRows, closing, description,
+    // Con mucho texto abajo, el nombre tiene menos alto disponible.
+    // En "Rodeo" (gigante) el nombre va DENTRO de la hebilla: menos ancho y menos alto.
+    initials: initials(e.name, lang),
+    name: scaleName(e.name, style === "fierro"
+      ? capName(e.name, fitName(e.name, crowded ? 170 : 230, style, lang, 900), 104, style, lang, 900)
+      : style === "gigante"
+      ? fitName(e.name, crowded || hasLogo ? 190 : 250, style, lang, crowded ? BUCKLE_TEXT.compact : BUCKLE_TEXT.normal)
+      : fitName(e.name, (crowded ? 340 : 420) - (hasLogo ? 60 : 0), style, lang), titleScale, style, lang,
+      style === "fierro" ? 900 : style === "gigante" ? Math.min(BUCKLE_TEXT.max, (crowded ? BUCKLE_TEXT.compact : BUCKLE_TEXT.normal) * titleScale) : CONTENT_WIDTH,
+      // Tope de alto: más que esto el título toparía con los datos.
+      style === "fierro" ? (crowded ? 210 : 300) : (crowded ? 440 : 560) - (hasLogo ? 70 : 0)),
+    kicker: e.series && e.series.trim() ? cutText(e.series, MAX_KICKER_CHARS) : null,
+    date: dateBlock, price, place, format, categories,
+    moreCategories: cats.length > MAX_CATEGORIES ? l.more(cats.length - MAX_CATEGORIES) : null,
+    notes, closing,
     organizer: cutText(e.organizer, 60),
   };
 }
@@ -206,9 +251,12 @@ export function buildPoster(e: PosterEvent, lang: PosterLang, l: PosterLabels): 
 export const MAX_LOGO_BYTES = 400 * 1024;
 export type LogoCheck = { ok: true; mime: "image/png" | "image/jpeg" } | { ok: false; reason: "empty" | "too_big" | "not_image" };
 
-export function checkPosterLogo(bytes: Uint8Array): LogoCheck {
+export const checkPosterLogo = (bytes: Uint8Array): LogoCheck => checkImage(bytes, MAX_LOGO_BYTES);
+
+/** PNG o JPG reales y dentro del tope (sirve para el logo y para la foto propia). */
+export function checkImage(bytes: Uint8Array, maxBytes: number): LogoCheck {
   if (bytes.length === 0) return { ok: false, reason: "empty" };
-  if (bytes.length > MAX_LOGO_BYTES) return { ok: false, reason: "too_big" };
+  if (bytes.length > maxBytes) return { ok: false, reason: "too_big" };
   const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   if (bytes.length > 8 && png.every((b, i) => bytes[i] === b)) return { ok: true, mime: "image/png" };
   if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { ok: true, mime: "image/jpeg" };
@@ -218,5 +266,5 @@ export function checkPosterLogo(bytes: Uint8Array): LogoCheck {
 // --- Póster como portada del evento ---------------------------------------------------------------------------------------------------------------------
 // Al generarlo, el póster también queda como foto y portada del evento. Se reconoce por su nombre de archivo (sin columna ni migración) para reemplazar el
 // anterior en cada generación y no acumular archivos: el evento tiene como máximo un póster guardado.
-export const posterStoragePath = (eventId: string, stamp: number) => `${eventId}/poster-${stamp}.png`;
-export const isPosterPath = (eventId: string, path: string) => path.startsWith(`${eventId}/poster-`) && /^\d+\.png$/.test(path.slice(eventId.length + 8));
+export const posterStoragePath = (eventId: string, stamp: number, ext: "png" | "jpg" = "png") => `${eventId}/poster-${stamp}.${ext}`;
+export const isPosterPath = (eventId: string, path: string) => path.startsWith(`${eventId}/poster-`) && /^\d+\.(png|jpg)$/.test(path.slice(eventId.length + 8));

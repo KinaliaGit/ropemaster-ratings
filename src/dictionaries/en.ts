@@ -19,6 +19,7 @@ export const en: Dict = {
   legal: {
     terms: "Terms and Conditions", privacy: "Privacy Notice", acceptPrefix: "I accept the", and: "and the", acceptError: "You must accept the terms and the privacy notice to create your account.",
   },
+  ratingInfo: { of: (mode: string) => `${mode} rating`, initial: "starting", button: "What is the rating?", title: "What is the rating?", text: "A number from 1 to 10 that classifies each roper by discipline. It begins as a starting rating, before competing, and events use it for their registration limits. For now it is not recalculated from results." },
   footer: { tagline: "Rope Master Ratings", product: "Rope Master", licenses: "Licenses", terms: "Terms", privacy: "Privacy" },
   disc: {
     lazo: { label: "Roping", person: "Roper", persons: "Ropers" },
@@ -72,7 +73,7 @@ export const en: Dict = {
     errorUnconfirmed: "Confirm your email first: we sent you a link when you signed up.", errorConfirm: "The confirmation link is invalid or has expired. Sign in with your email and password or request another.", resend: "Resend confirmation email", resent: "We sent it again.",
     password: "Password", passwordHint: "At least 8 characters", signInBtn: "Sign in", participantAccess: "Participant access", errorRoleOrganizer: "That account isn't an organizer account. Choose \"Participant\" to sign in.", errorRoleParticipant: "That account isn't a participant account. Choose \"Organizer\" to sign in.", organizerAccess: "Organizer access", or: "or",
     errorInvalid: "Incorrect email or password.", errorExists: "An account with that email already exists.", errorPassword: "The password must be at least 8 characters.",
-    errorGeneric: "Couldn't complete that. Please try again.", errorRole: "Choose the role you compete in (and your favorite if both).", errorRating: "Enter your rating from 1 to 10, with at most one decimal (for example 4.5).", ratingLabel: "Your rating", ratingHint: "From 1 to 10, with one decimal (for example 4.5). It is your starting rating in events.", checkEmail: "We sent you an email to confirm your account. Open it and sign in again.",
+    errorGeneric: "Couldn't complete that. Please try again.", errorRole: "Choose the role you compete in (and your favorite if both).", errorRating: "Enter your rating from 1 to 10, with at most one decimal (for example 4.5).", ratingLabel: "Your rating", ratingHint: "Your roping level, from 1 to 10 with one decimal (for example 4.5). It is your starting rating: events use it for their registration limits.", checkEmail: "We sent you an email to confirm your account. Open it and sign in again.",
     signInTitle: "Sign in", needAccount: "You need an account to continue.",
     asParticipant: "Sign in as participant", asOrganizer: "Sign in as organizer", firstTime: "First time?", createAccount: "Create account",
     participant: "Participant", organizer: "Organizer",

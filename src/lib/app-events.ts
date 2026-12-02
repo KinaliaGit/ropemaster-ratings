@@ -114,6 +114,8 @@ export type EventRow = {
   lazada_shots_per_package?: number | null;
   /** Rondas del evento (KIN-655), 1 a 10; `null` = el organizador aún no las define. La ruta lo agrega. */
   rounds?: number | null;
+  /** Quién puede ver el evento (KIN-753): `privado` = solo lo ven su organizador y quienes tienen invitación. La función SQL no lo trae: la ruta lo agrega. Ausente (web anterior) o desconocido = `publico`. */
+  visibility?: "publico" | "privado";
   /** Cupo por lado (KIN-775): tope de cabeceros y de pialadores; `null` = ese lado no tiene tope propio. Cada uno es <= `capacity`. La ruta lo agrega. */
   capacity_headers?: number | null;
   capacity_heelers?: number | null;
@@ -163,6 +165,8 @@ export function buildEventsPage(rows: EventRow[], organizer: string, snapshot: s
       city: row.city ?? "",
       venue: row.venue ?? "",
       status: row.status,
+      // KIN-753: `publico` o `privado`. Siempre va explícito; sin dato (web anterior) o con un valor raro es `publico`. La app lo guarda como espejo de solo lectura y no la invitación ni los correos.
+      visibility: row.visibility === "privado" ? "privado" : "publico",
       disciplines: row.disciplines ?? [],
       capacity: row.capacity,
       // KIN-775: `capacity` sigue siendo el total. El tope de cada lado es opcional (`null` = sin tope por lado, también en una web anterior) y cada uno es <= `capacity`. La app los trata como espejo de solo lectura.

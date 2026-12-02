@@ -2911,5 +2911,160 @@ console.log("- Cupo por lado en la plantilla de las series (0064, KIN-798)");
   check("las plantillas que ya existían quedan sin cupo por lado (null)", await n(`select count(*) n from event_series_template where (capacity_headers is not null or capacity_heelers is not null) and series_id not in ('${S}')`) === 0);
 }
 
+// ---- Invitaciones a eventos privados (KIN-753, migración 0067) ----
+{
+  console.log("\n— Invitaciones a eventos privados (KIN-753)");
+  const verify = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+  const tryAs = async (role, uid, sql) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ""}', false); set role ${role}`);
+    try { return { rows: (await db.query(sql)).rows, err: null }; } catch (e) { return { rows: [], err: e.message }; } finally { await db.exec("reset role"); }
+  };
+  // Como administrador de la base. Varias instrucciones juntas se ejecutan con `exec` (no devuelven filas); una sola con `query`.
+  const asSuper = async (sql) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false)`);
+    if (sql.trim().replace(/;\s*$/, '').includes(';')) { await db.exec(sql); return { rows: [] }; }
+    return db.query(sql);
+  };
+  const sees = async (role, uid, slug) => (await tryAs(role, uid, `select slug from events where slug = '${slug}'`)).rows.length === 1;
+  const IV = (n) => `e7530000-0000-0000-0000-00000000000${n}`;
+  const ICAT = "ca753000-0000-0000-0000-000000000001", ICAT_PUB = "ca753000-0000-0000-0000-000000000002";
+  const UE = "ee753000-0000-0000-0000-00000000000e"; // correo sin confirmar
+  const ROPER_C = "11111111-0000-0000-0000-000000000001";
+
+  await asSuper(`
+    insert into auth.users (id, email, email_confirmed_at) values ('${UE}', 'e@x.com', null);
+    update profiles set license_valid_until = 'infinity' where user_id in ('${A}', '${B}');
+    insert into events (id, name, organizer_id, status, slug, event_date, capacity, visibility) values
+      ('${IV(1)}', 'I753 privado', '${A}', 'publicado', 'i753-priv', '2099-12-01', 50, 'privado'),
+      ('${IV(2)}', 'I753 publico', '${A}', 'publicado', 'i753-pub', '2099-12-02', 50, 'publico'),
+      ('${IV(3)}', 'I753 de B', '${B}', 'publicado', 'i753-b', '2099-12-03', 50, 'privado'),
+      ('${IV(4)}', 'I753 finalizado', '${A}', 'finalizado', 'i753-fin', '2020-01-01', 50, 'publico');
+    insert into event_categories (id, event_id, name, fee_cents) values ('${ICAT}', '${IV(1)}', 'Libre', 0), ('${ICAT_PUB}', '${IV(2)}', 'Libre', 0);
+  `);
+
+  // La tabla no se lee ni se escribe directo desde el navegador (salvo el organizador, que lee las de sus eventos)
+  verify("sin sesión NO lee la tabla de invitaciones", (await tryAs("anon", null, `select * from event_invitations`)).err !== null);
+  verify("un participante NO escribe invitaciones directo", (await tryAs("authenticated", C, `insert into event_invitations (event_id, email) values ('${IV(1)}', 'c@x.com')`)).err !== null);
+  verify("ni el organizador las escribe directo (solo con las funciones)", (await tryAs("authenticated", A, `insert into event_invitations (event_id, email) values ('${IV(1)}', 'directo@x.com')`)).err !== null);
+
+  // Invitar
+  const invite = await tryAs("authenticated", A, `select * from public.invite_to_event('${IV(1)}', array['c@x.com', ' C@X.com ', 'no-es-correo', 'e@x.com', '', null])`);
+  const outcomes = Object.fromEntries(invite.rows.map((r) => [r.invited_email, r.outcome]));
+  verify("el organizador invita: correos normalizados, repetidos juntos, vacíos fuera y el inválido marcado", invite.err === null && outcomes["c@x.com"] === "creada" && outcomes["e@x.com"] === "creada" && outcomes["no-es-correo"] === "invalida" && invite.rows.length === 3);
+  verify("invitar otra vez el mismo correo da 'ya_invitada'", (await tryAs("authenticated", A, `select * from public.invite_to_event('${IV(1)}', array['C@x.com'])`)).rows[0]?.outcome === "ya_invitada");
+  verify("los correos quedan guardados en minúsculas y sin espacios", Number((await asSuper(`select count(*) n from event_invitations where event_id = '${IV(1)}' and email = lower(btrim(email))`)).rows[0].n) === 2);
+  verify("otro organizador NO invita a un evento ajeno", /not_found/.test((await tryAs("authenticated", B, `select * from public.invite_to_event('${IV(1)}', array['x@x.com'])`)).err ?? ""));
+  verify("un participante NO invita", /not_found/.test((await tryAs("authenticated", C, `select * from public.invite_to_event('${IV(1)}', array['x@x.com'])`)).err ?? ""));
+  verify("sin sesión NO invita (ni siquiera puede llamar la función)", (await tryAs("anon", null, `select * from public.invite_to_event('${IV(1)}', array['x@x.com'])`)).err !== null);
+  verify("en un evento PÚBLICO no se invita (not_private)", /not_private/.test((await tryAs("authenticated", A, `select * from public.invite_to_event('${IV(2)}', array['x@x.com'])`)).err ?? ""));
+  verify("más de 50 correos en un envío se rechaza", /invalid_input/.test((await tryAs("authenticated", A, `select * from public.invite_to_event('${IV(1)}', (select array_agg('m' || g || '@x.com') from generate_series(1, 51) g))`)).err ?? ""));
+
+  // Quién ve el evento privado
+  verify("el invitado (correo confirmado, sin aceptar nada) YA ve el evento", await sees("authenticated", C, "i753-priv"));
+  verify("quien NO está invitado no lo ve", !(await sees("authenticated", D, "i753-priv")));
+  verify("otro organizador no lo ve", !(await sees("authenticated", B, "i753-priv")));
+  verify("sin sesión no existe", !(await sees("anon", null, "i753-priv")));
+  verify("invitado pero con el correo SIN confirmar: no lo ve", !(await sees("authenticated", UE, "i753-priv")));
+  verify("el organizador ve su evento", await sees("authenticated", A, "i753-priv"));
+  verify("las categorías siguen al evento: el invitado las ve, quien no, no", (await tryAs("authenticated", C, `select id from event_categories where event_id = '${IV(1)}'`)).rows.length === 1 && (await tryAs("authenticated", D, `select id from event_categories where event_id = '${IV(1)}'`)).rows.length === 0);
+
+  // Inscribirse: solo el invitado
+  verify("quien NO está invitado no puede inscribirse", /not_found/.test((await tryAs("authenticated", P2, `select public.register_for_event('${IV(1)}', '${ICAT}', 'header', 1)`)).err ?? ""));
+  verify("el invitado SÍ se inscribe", (await tryAs("authenticated", C, `select public.register_for_event('${IV(1)}', '${ICAT}', 'header', 1)`)).err === null);
+
+  // El organizador ve el estado de cada invitación
+  const listed = await tryAs("authenticated", A, `select * from public.list_event_invitations('${IV(1)}')`);
+  const stateOf = (email) => listed.rows.find((r) => r.email === email)?.state;
+  verify("la lista dice 'inscrita' para quien ya se inscribió y 'sin_responder' para el resto", listed.err === null && stateOf("c@x.com") === "inscrita" && stateOf("e@x.com") === "sin_responder");
+  verify("otro organizador NO ve la lista de invitados de un evento ajeno", /not_found/.test((await tryAs("authenticated", B, `select * from public.list_event_invitations('${IV(1)}')`)).err ?? ""));
+  verify("tampoco la lee directo (RLS): 0 filas", (await tryAs("authenticated", B, `select * from event_invitations where event_id = '${IV(1)}'`)).rows.length === 0);
+  verify("el organizador sí lee las suyas directo (3 contando la de quien se inscribió)", (await tryAs("authenticated", A, `select * from event_invitations where event_id = '${IV(1)}'`)).rows.length === 2);
+
+  // Mis invitaciones, aviso visto y rechazar
+  verify("A invita a D", (await tryAs("authenticated", A, `select * from public.invite_to_event('${IV(1)}', array['d@x.com'])`)).rows[0]?.outcome === "creada");
+  const mine = await tryAs("authenticated", D, `select * from public.my_event_invitations()`);
+  verify("D ve su invitación pendiente con los datos del evento", mine.rows.length === 1 && mine.rows[0].slug === "i753-priv" && mine.rows[0].name === "I753 privado" && mine.rows[0].seen_at === null);
+  verify("quien ya está inscrito no tiene invitación pendiente que mostrar", (await tryAs("authenticated", C, `select * from public.my_event_invitations()`)).rows.length === 0);
+  verify("con el correo sin confirmar no se ve ninguna", (await tryAs("authenticated", UE, `select * from public.my_event_invitations()`)).rows.length === 0);
+  verify("sin sesión no se pueden pedir invitaciones", (await tryAs("anon", null, `select * from public.my_event_invitations()`)).err !== null);
+  await tryAs("authenticated", D, `select public.mark_event_invitation_seen('${IV(1)}')`);
+  verify("al cerrar el aviso queda como visto (sigue pendiente, para la campana)", (await tryAs("authenticated", D, `select * from public.my_event_invitations()`)).rows[0]?.seen_at !== null);
+  verify("nadie más puede marcar la invitación de otro como vista", (await tryAs("authenticated", B, `select public.mark_event_invitation_seen('${IV(1)}')`)).err === null && (await tryAs("authenticated", D, `select * from public.my_event_invitations()`)).rows.length === 1);
+  verify("quien está inscrito no puede rechazar (already_enrolled)", /already_enrolled/.test((await tryAs("authenticated", C, `select public.decline_event_invitation('${IV(1)}')`)).err ?? ""));
+  verify("quien no tiene invitación no puede rechazar nada (not_found)", /not_found/.test((await tryAs("authenticated", B, `select public.decline_event_invitation('${IV(1)}')`)).err ?? ""));
+  verify("D rechaza", (await tryAs("authenticated", D, `select public.decline_event_invitation('${IV(1)}')`)).err === null);
+  verify("al rechazar pierde el acceso al evento y la invitación sale de su lista", !(await sees("authenticated", D, "i753-priv")) && (await tryAs("authenticated", D, `select * from public.my_event_invitations()`)).rows.length === 0);
+  verify("el organizador ve 'rechazo' y todavía NO puede reenviar (24 h)", await (async () => { const r = (await tryAs("authenticated", A, `select * from public.list_event_invitations('${IV(1)}')`)).rows.find((x) => x.email === "d@x.com"); return r?.state === "rechazo" && r.can_resend === false; })());
+
+  // Reenviar
+  verify("reenviar antes de 24 h se rechaza (too_soon)", /too_soon/.test((await tryAs("authenticated", A, `select public.resend_event_invitation('${IV(1)}', 'd@x.com')`)).err ?? ""));
+  await asSuper(`update event_invitations set last_sent_at = now() - interval '2 days' where event_id = '${IV(1)}' and email = 'd@x.com'`);
+  verify("pasadas 24 h el organizador SÍ reenvía", (await tryAs("authenticated", A, `select public.resend_event_invitation('${IV(1)}', 'd@x.com')`)).err === null);
+  verify("reenviar reactiva la invitación: D recupera el acceso y el aviso vuelve a salir", await sees("authenticated", D, "i753-priv") && (await tryAs("authenticated", D, `select * from public.my_event_invitations()`)).rows[0]?.seen_at === null);
+  verify("otro organizador NO reenvía una invitación ajena", /not_found/.test((await tryAs("authenticated", B, `select public.resend_event_invitation('${IV(1)}', 'd@x.com')`)).err ?? ""));
+  verify("a quien ya se inscribió no se le reenvía (already_enrolled)", /already_enrolled/.test((await tryAs("authenticated", A, `select public.resend_event_invitation('${IV(1)}', 'c@x.com')`)).err ?? ""));
+  await tryAs("authenticated", A, `select public.set_event_invitation_mail_status('${IV(1)}', 'd@x.com', false)`);
+  verify("si el correo falló se anota 'fallido' y se puede reintentar al instante", (await tryAs("authenticated", A, `select * from public.list_event_invitations('${IV(1)}')`)).rows.find((x) => x.email === "d@x.com")?.mail_status === "fallido" && (await tryAs("authenticated", A, `select public.resend_event_invitation('${IV(1)}', 'd@x.com')`)).err === null);
+  await tryAs("authenticated", A, `select public.set_event_invitation_mail_status('${IV(1)}', 'd@x.com', true)`);
+  verify("al salir el correo se anota 'enviado'", (await tryAs("authenticated", A, `select * from public.list_event_invitations('${IV(1)}')`)).rows.find((x) => x.email === "d@x.com")?.mail_status === "enviado");
+  verify("otro organizador NO cambia el estado del correo de una invitación ajena", /not_found/.test((await tryAs("authenticated", B, `select public.set_event_invitation_mail_status('${IV(1)}', 'd@x.com', false)`)).err ?? ""));
+
+  // Qué inscripciones tiene alguien (para retirarlas antes de quitar su invitación)
+  const enr = await tryAs("authenticated", A, `select * from public.invitation_enrollments('${IV(1)}', ' C@x.com ')`);
+  verify("el organizador ve las inscripciones de ese correo (1 inscripción)", enr.err === null && enr.rows.length === 1 && enr.rows[0].kind === "registration");
+  verify("de quien no está inscrito no hay nada", (await tryAs("authenticated", A, `select * from public.invitation_enrollments('${IV(1)}', 'd@x.com')`)).rows.length === 0);
+  verify("otro organizador NO consulta las inscripciones de un evento ajeno", /not_found/.test((await tryAs("authenticated", B, `select * from public.invitation_enrollments('${IV(1)}', 'c@x.com')`)).err ?? ""));
+  verify("un participante tampoco", /not_found/.test((await tryAs("authenticated", C, `select * from public.invitation_enrollments('${IV(1)}', 'c@x.com')`)).err ?? ""));
+  verify("sin sesión no puede ni llamar la función", (await tryAs("anon", null, `select * from public.invitation_enrollments('${IV(1)}', 'c@x.com')`)).err !== null);
+
+  // Quitar
+  verify("otro organizador NO quita invitaciones ajenas", /not_found/.test((await tryAs("authenticated", B, `select public.remove_event_invitation('${IV(1)}', 'd@x.com')`)).err ?? "") && (await sees("authenticated", D, "i753-priv")));
+  verify("un participante NO quita invitaciones", /not_found/.test((await tryAs("authenticated", C, `select public.remove_event_invitation('${IV(1)}', 'd@x.com')`)).err ?? ""));
+  verify("el organizador quita la invitación de D", (await tryAs("authenticated", A, `select public.remove_event_invitation('${IV(1)}', ' D@x.com ')`)).err === null);
+  verify("sin invitación D pierde el acceso y la fila desaparece de la lista", !(await sees("authenticated", D, "i753-priv")) && !(await tryAs("authenticated", A, `select * from public.list_event_invitations('${IV(1)}')`)).rows.some((x) => x.email === "d@x.com"));
+  // Quitar a quien ya estaba inscrito quita el acceso aunque su inscripción siga (la web retira las dos cosas juntas)
+  await tryAs("authenticated", A, `select public.remove_event_invitation('${IV(1)}', 'c@x.com')`);
+  verify("quitar a alguien inscrito le quita el acceso: «tiene que estar tu correo»", !(await sees("authenticated", C, "i753-priv")));
+  await asSuper(`delete from registrations where event_id = '${IV(1)}'; delete from event_invitations where event_id = '${IV(1)}' and email = 'c@x.com'`);
+
+  // Quien se inscribe o espera en un privado queda invitado (inscripción a mano del organizador, lista de espera)
+  await asSuper(`insert into registrations (event_id, roper_id, category_id) values ('${IV(1)}', '${ROPER_C}', '${ICAT}')`);
+  verify("al inscribirse (aunque sea a mano) queda su invitación y conserva el acceso", Number((await asSuper(`select count(*) n from event_invitations where event_id = '${IV(1)}' and email = 'c@x.com' and mail_status = 'omitido'`)).rows[0].n) === 1 && await sees("authenticated", C, "i753-priv"));
+  await asSuper(`update event_invitations set status = 'rechazada' where event_id = '${IV(1)}' and email = 'c@x.com'; delete from registrations where event_id = '${IV(1)}'; insert into registrations (event_id, roper_id, category_id) values ('${IV(1)}', '${ROPER_C}', '${ICAT}')`);
+  verify("inscribir a mano a alguien que había rechazado reactiva su invitación", await sees("authenticated", C, "i753-priv"));
+  await asSuper(`delete from registrations where event_id = '${IV(1)}'; delete from event_invitations where event_id = '${IV(1)}'`);
+
+  // Tope de 200 invitados
+  await asSuper(`insert into event_invitations (event_id, email) select '${IV(1)}', 'masivo' || g || '@x.com' from generate_series(1, 200) g`);
+  verify("con 200 invitados el siguiente correo da 'limite'", (await tryAs("authenticated", A, `select * from public.invite_to_event('${IV(1)}', array['uno-mas@x.com'])`)).rows[0]?.outcome === "limite");
+  await asSuper(`delete from event_invitations where event_id = '${IV(1)}'`);
+
+  // Cambiar la visibilidad de un evento ya creado
+  verify("la columna visibility sigue sin permiso de UPDATE directo", (await tryAs("authenticated", A, `update events set visibility = 'privado' where id = '${IV(2)}'`)).err !== null);
+  await asSuper(`insert into registrations (event_id, roper_id, category_id) values ('${IV(2)}', '${ROPER_C}', '${ICAT_PUB}')`);
+  verify("otro organizador NO cambia la visibilidad", /not_found/.test((await tryAs("authenticated", B, `select public.set_event_visibility('${IV(2)}', 'privado')`)).err ?? ""));
+  verify("un participante NO cambia la visibilidad", /not_found/.test((await tryAs("authenticated", C, `select public.set_event_visibility('${IV(2)}', 'privado')`)).err ?? ""));
+  verify("sin sesión NO cambia la visibilidad", (await tryAs("anon", null, `select public.set_event_visibility('${IV(2)}', 'privado')`)).err !== null);
+  verify("una visibilidad que no existe se rechaza", /invalid_input/.test((await tryAs("authenticated", A, `select public.set_event_visibility('${IV(2)}', 'secreto')`)).err ?? ""));
+  verify("un evento finalizado no cambia de visibilidad", /finalized/.test((await tryAs("authenticated", A, `select public.set_event_visibility('${IV(4)}', 'privado')`)).err ?? ""));
+  verify("el organizador lo pasa a privado e invita a los inscritos (1)", (await tryAs("authenticated", A, `select public.set_event_visibility('${IV(2)}', 'privado', true) n`)).rows[0]?.n === 1);
+  verify("sin sesión ya no existe, el inscrito invitado sí lo ve y el resto no", !(await sees("anon", null, "i753-pub")) && await sees("authenticated", C, "i753-pub") && !(await sees("authenticated", D, "i753-pub")));
+  verify("la invitación de quien ya estaba inscrito no manda correo ('omitido') y sale como inscrita", (await tryAs("authenticated", A, `select * from public.list_event_invitations('${IV(2)}')`)).rows[0]?.state === "inscrita");
+  verify("el organizador lo vuelve a público y todos lo ven otra vez", (await tryAs("authenticated", A, `select public.set_event_visibility('${IV(2)}', 'publico') n`)).rows[0]?.n === 0 && await sees("anon", null, "i753-pub"));
+  verify("pasarlo a privado SIN invitar a los inscritos los deja con acceso solo si ya tienen invitación", await (async () => {
+    await asSuper(`delete from event_invitations where event_id = '${IV(2)}'`);
+    await tryAs("authenticated", A, `select public.set_event_visibility('${IV(2)}', 'privado', false)`);
+    const without = !(await sees("authenticated", C, "i753-pub"));
+    await asSuper(`update events set visibility = 'publico' where id = '${IV(2)}'`);
+    return without;
+  })());
+
+  // Un evento público no cambia: lo ve cualquiera y nadie necesita invitación
+  verify("un evento público se ve sin sesión y sin invitación (sin cambios)", await sees("anon", null, "i753-pub") && await sees("authenticated", D, "i753-pub"));
+
+  // Limpieza de lo sembrado aquí
+  await asSuper(`delete from registrations where event_id::text like 'e7530000%'; delete from events where id::text like 'e7530000%'; delete from auth.users where id = '${UE}'`);
+}
+
 console.log(failures ? `\n${failures} comprobación(es) FALLARON` : "\nTodas las comprobaciones de permisos pasan");
 process.exit(failures ? 1 : 0);

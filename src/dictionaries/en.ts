@@ -90,6 +90,12 @@ export const en: Dict = {
     changed: "You changed your password. We signed out your other sessions.",
   },
   notifications: {
+    invites: {
+      popupTitle: "You were invited to a private event", popupHint: "If you close this notice, the invitation waits for you in the bell.",
+      bellItem: "You were invited to {event}", section: "Invitations",
+      enroll: "Register for the event", view: "View event", decline: "Decline", declining: "Declining…", close: "Close",
+      errors: { unauthorized: "Sign in to reply.", not_found: "This invitation is no longer available.", already_enrolled: "You are already registered for this event.", failed: "Couldn't complete. Try again." },
+    },
     title: "Notifications", empty: "You have no notifications.", markAll: "Mark all as read", markRead: "Mark as read", new: "New", viewAll: "View all notifications", refundShort: "Refund pending", reason: "Reason:", eventOn: "event on",
     removedTitle: (e: string) => `You were removed from ${e}`, deletedTitle: (e: string) => `${e} was canceled`,
     refund: "Your payment was already recorded. There is no automatic refund: contact the organizer to get it back.",
@@ -98,7 +104,7 @@ export const en: Dict = {
   account: {
     createTitle: "Create your roper profile", createText: "Your account is an organizer account. If you also compete, create your roper profile: you'll get your rating and history and can register for events. If another organizer already registered you with your email, you claim that profile.", createBtn: "Create my roper profile", profileCreated: "Done! Your roper profile is created.", typeOrganizer: "Organizer · roper profile",
     photo: { add: "Add photo", change: "Change photo", remove: "Remove", saving: "Saving…", tooBig: `The photo is larger than ${MAX_UPLOAD_MB} MB. Choose a lighter one.`, error: "Couldn't save the photo. Use a JPG, PNG or WebP image." },
-    type: "Participant account", roleTitle: "My role", roleUndefined: "You haven't chosen the role you compete in yet. Pick it so organizers can see it; nothing is blocked in the meantime.", roleSave: "Save role", roleCancel: "Cancel", roleChoose: "+ Choose role", roleEdit: "Change my role", roleSaved: "Done, we saved your role.", moreOptions: "More options", noUpcoming: "You have no upcoming events.", seeEvents: "See events", refunded: "Refunded", upcoming: "Upcoming events", ratingEvolution: "Rating evolution", noRatingChanges: "No rating changes yet. You will see how it evolves here once it changes.", afterEvent: "after", pastEvents: "Past events", noPast: "You have no past events yet.", pendingTotal: "to pay", currentRating: "Current rating", alreadyVerified: "Your account is already verified. Here is your space.", notFoundTitle: "We couldn't find that page", notFoundText: "The link may be misspelled or no longer exist.", notFoundBack: "Back to home", myRegistrations: "My registrations",
+    type: "Participant account", roleTitle: "My role", roleUndefined: "You haven't chosen the role you compete in yet. Pick it so organizers can see it; nothing is blocked in the meantime.", roleSave: "Save role", roleCancel: "Cancel", roleChoose: "+ Choose role", roleEdit: "Change my role", roleSaved: "Done, we saved your role.", moreOptions: "More options", noUpcoming: "You have no upcoming events.", seeEvents: "See events", refunded: "Refunded", upcoming: "Upcoming events", ratingEvolution: "Rating evolution", noRatingChanges: "No rating changes yet. You will see how it evolves here once it changes.", afterEvent: "after", pastEvents: "Past events", noPast: "You have no past events yet.", pendingTotal: "to pay", currentRating: "Current rating", alreadyVerified: "Your account is already verified. Here is your space.", notFoundTitle: "We couldn't find that page", notFoundText: "The link may be misspelled or no longer exist.", notFoundBack: "Back to home", notFoundInvite: "Were you invited to a private event? Sign in with the email the invitation was sent to.", notFoundSignIn: "Sign in", myRegistrations: "My registrations",
     
     enrolledOk: "Done! Your spot is reserved. Below you can see how to pay.", regRole: "Role in this event:", changeRole: "Change role", cancelRegistration: "Cancel registration", roleChanged: "Done: we changed your registration role.",
       changeRoleTo: (role: string) => `Switch to ${role}`, changeRoleTitle: "Change your role in this event?",
@@ -107,6 +113,52 @@ export const en: Dict = {
     publicProfile: "View my public profile and history", paid: "Paid", pending: "Payment pending",
   },
   org: {
+    invites: {
+      visibility: {
+        title: "Who can see the event", public: "Public", private: "Private",
+        publicHint: "It shows in the listing and anyone can register.",
+        privateHint: "It is not in the listing and can't be found by its address. Only the people you invite by email can see it.",
+        makePrivate: "Make private", makePublic: "Make public",
+        privateTitle: "Make this event private?",
+        privateBody: "It will leave the listing and only the people you invite will see it. Then you add their emails under “Invitations”.",
+        inviteEnrolled: "Also invite the {n} people who are already registered or waitlisted",
+        inviteEnrolledHint: "So they don't lose access. They won't get an email.",
+        publicTitle: "Make this event public?",
+        publicBody: "It will show in the listing again and anyone will be able to see it and register. Invitations are kept in case you make it private again.",
+        cancel: "Cancel", confirm: "Confirm", saving: "Saving…",
+        errors: { unauthorized: "Your session can't make this change.", not_found: "Event not found.", finalized: "A finished event can no longer change visibility.", invalid_input: "That visibility doesn't exist.", failed: "Couldn't change the visibility. Try again." },
+      },
+      title: "Invitations",
+      intro: "Only invited people see this event and can register: they get in with the account that has that email. They don't need to accept anything.",
+      counters: { invited: "Invited", enrolled: "Registered", pending: "No answer", declined: "Declined" },
+      form: {
+        label: "Emails to invite", placeholder: "ana@email.com, luis@email.com",
+        hint: "Paste one or more emails, separated by comma, space or line. They get an email with the event link. Up to 200 guests per event and 50 per batch.",
+        submit: "Send invitations", sending: "Sending…",
+      },
+      results: {
+        created: "Invitations sent: {n}.", already: "Already invited: {n}.", invalid: "These don't look like emails and were skipped: {list}.",
+        overLimit: "No room because of the 200 guest limit: {n}.", mailFailed: "Couldn't send the email to {n}: use “Resend” on their row.",
+      },
+      table: { email: "Email", state: "Status", sent: "Sent", actions: "Actions", empty: "You haven't invited anyone yet.", resend: "Resend", remove: "Remove", resendWait: "It was sent recently: you can resend once every 24 hours." },
+      state: { inscrita: "Registered", en_espera: "Waitlisted", sin_responder: "No answer", rechazo: "Declined" },
+      mail: { fallido: "Email not sent", pendiente: "Sending email…", omitido: "No email (already registered)" },
+      resent: "Invitation resent.", resentNoMail: "The invitation was reactivated, but the email didn't go out: try “Resend” again.",
+      removed: "Invitation removed.", removedWithdrew: "Invitation removed and their registration was withdrawn.",
+      removeDialog: {
+        title: "Remove {email}",
+        body: "They will no longer be able to see the event.",
+        bodyEnrolled: "They are registered for this event. If you remove them from the guests, they can no longer see the event and their registration is withdrawn. They will appear in the removed list and be notified.",
+        cancel: "Cancel", confirm: "Remove", confirmEnrolled: "Remove and withdraw registration", working: "Removing…",
+      },
+      errors: {
+        unauthorized: "Your session can't make this change.", not_found: "Event or invitation not found.", not_private: "The event has to be private to invite.",
+        invalid_input: "Check the emails: there are too many or they aren't valid.", nothing: "Enter at least one valid email.", too_many: "At most 50 emails per batch.",
+        too_soon: "It was sent recently: you can resend once every 24 hours.", already_enrolled: "That person is already registered, no need to resend.",
+        enrolled: "That person is registered: confirm that you want to withdraw their registration.", has_results: "Can't remove: they already have results in the event.",
+        closed: "Can't remove: the event is already closed.", failed: "Couldn't complete. Try again.",
+      },
+    },
     panel: { hello: "Hi,", toCollect: "to collect", tabs: { proximos: "Upcoming", pasados: "Past", borradores: "Drafts", series: "Series" }, seriesEvents: (n: number) => `${n} ${n === 1 ? "event" : "events"}`, seriesOpen: (n: number) => `${n} open`, tabEmpty: "No events in this tab.", noEnrolled: "No registrations", paidOf: (a: number, b: number) => `${a} of ${b} paid`, spots: (a: number, b: number) => `${a}/${b} spots`, waiting: (n: number) => `${n} waiting` },
     overview: {
       title: "Overview", nextSeries: "Next series", nextEvent: "Next event", events: "events", enrolledInSeries: "registered in the series", inDays: (n: number) => n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`,
@@ -238,7 +290,7 @@ export const en: Dict = {
       title: "Share link", hint: "Anyone with this link can view the event and register. It opens in their language.", copy: "Copy link", copied: "Copied",
       whatsapp: "Share on WhatsApp", whatsappText: "Register for our event:", open: "Open",
       publishedTitle: "Your event is live!", publishedText: "It now appears on the website and your app will download it when it syncs. Share the link with your people:",
-      publishedPrivateText: "It is private: it doesn't appear in the listing and only people already registered can see it. For now you register people yourself from your panel. Your app will download it when it syncs. Only registered people can open the link:",
+      publishedPrivateText: "It is private: it doesn't appear in the listing and only the people you invite by email can see it. Add them under “Invitations”, further down. Your app will download it when it syncs. Only invited people can open the link:",
       draftTitle: "Saved as a draft", draftText: "It isn't visible to anyone yet. Publish it when it's ready and you'll have the link here.", draftLink: "The link will work once you publish the event.",
     },
     admin: {
@@ -263,7 +315,7 @@ export const en: Dict = {
       capSummary: "{h} headers + {p} heelers = total capacity of {t}", chipRating: "Max rating", chipTeam: "Max team", chipOpens: "Opening scheduled", chipCloses: "Deadline scheduled",
       error: "Please check the fields: something is missing or invalid.", title: "New individual event", blurb: "A standalone event that does not belong to any series. Once published it appears on the website and your Rope Master app downloads it when it syncs.", seriesHint: "Do you have several dates in the season?", seriesLink: "Create a series", name: "Event name", date: "Date", capacity: "Capacity", venue: "Venue", city: "City",
       disciplines: "Disciplines", categories: "Categories and registration fee", categoryName: "Category name", categoryNamePlaceholder: "E.g. Open, Amateur", cost: "Registration fee", costHint: "What each participant pays for this category", maxRoperRating: "Maximum rating to register (optional)", maxRoperRatingHint: "Anyone with a higher rating won't be able to register. Leave it empty for no limit.", drawType: "Draw type", drawTypeHint: "How teams are put together. Once there are registrations or results it can't be changed.", drawLocked: "There are already registrations or results: the draw type and shots per package can no longer be changed.", roundRobin: "Round Robin", lazadaSorteada: "Lazada Sorteada", shotsPerPackage: "Shots per package", shotsPerPackageHint: "How many shots one package brings. Each participant buys one or more packages when registering (the category fee is per package).", maxTeamRating: "Maximum team rating (optional)", maxTeamRatingHint: "Cap for the sum of the header's and heeler's ratings when building teams. Leave it empty for no cap.", rounds: "Rounds", roundsHint: "Total rounds (1 to 10), short-go included. Leave it empty if you haven't decided yet: the app uses 3.", shortGo: "Short-go in the last round", roundsWord: "rounds", shortGoWord: "short-go", addCategory: "+ Add category", description: "Description", cover: "Cover photo", saveDraft: "Save draft", publish: "Publish",
-      visibility: { title: "Who can see this event?", publicLabel: "Public", publicHint: "It appears in the listing and anyone can register.", privateLabel: "Private", privateHint: "It doesn't appear in the listing and can't be found by its address. Only people who are already registered can see it; for now you register people yourself from your panel.", cancel: "Cancel", confirm: "Publish" },
+      visibility: { title: "Who can see this event?", publicLabel: "Public", publicHint: "It appears in the listing and anyone can register.", privateLabel: "Private", privateHint: "It doesn't appear in the listing and can't be found by its address. Only the people you invite by email can see it: you add them afterwards in your panel.", cancel: "Cancel", confirm: "Publish" },
     },
     app: {
       title: "Connect your Rope Master app", blurb: "What you publish here reaches your app by itself: events and participants download when you're online, then you use them offline.",

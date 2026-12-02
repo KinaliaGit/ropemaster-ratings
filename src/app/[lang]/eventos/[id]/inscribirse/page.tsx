@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { notFound, redirect } from "next/navigation";
-import { getPublicEvent } from "@/lib/data/events";
+import { getEventForEnrollment } from "@/lib/data/events";
 import { listMyRegistrations, listMyWaitlist } from "@/lib/data/registrations";
 import { mxn, type Lang } from "@/lib/format";
 import { fmtDeadline, isNotOpenYet, isRegistrationOpen, statusByDate } from "@/lib/event-time";
@@ -21,7 +21,7 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/eventos/[id]/insc
   const { id } = await props.params;
   const sp = await props.searchParams;
   const t = getDictionary(lang);
-  const e = await getPublicEvent(id);
+  const e = await getEventForEnrollment(id); // KIN-753: un evento privado al que te invitaron también se abre aquí
   if (!e) notFound();
   const regOpen = statusByDate(e) === "publicado" && isRegistrationOpen({ opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed }); // fecha pasada = cerrado (KIN-656)
   const full = isFull(e.enrolled, e.capacity); // KIN-726: con el cupo lleno el mismo formulario entra a la lista de espera (la base lo vuelve a comprobar)

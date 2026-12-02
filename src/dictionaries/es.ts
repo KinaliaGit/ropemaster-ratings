@@ -90,6 +90,12 @@ export const es = {
     changed: "Cambiaste tu contraseña. Cerramos tus otras sesiones.",
   },
   notifications: {
+    invites: {
+      popupTitle: "Te invitaron a un evento privado", popupHint: "Si cierras este aviso, la invitación te espera en la campana.",
+      bellItem: "Te invitaron a {event}", section: "Invitaciones",
+      enroll: "Inscribirme al evento", view: "Ver evento", decline: "Rechazar", declining: "Rechazando…", close: "Cerrar",
+      errors: { unauthorized: "Inicia sesión para responder.", not_found: "Esta invitación ya no está disponible.", already_enrolled: "Ya estás inscrito en este evento.", failed: "No se pudo completar. Inténtalo de nuevo." },
+    },
     title: "Avisos", empty: "No tienes avisos.", markAll: "Marcar todo como leído", markRead: "Marcar como leído", new: "Nuevo", viewAll: "Ver todos los avisos", refundShort: "Reembolso pendiente", reason: "Motivo:", eventOn: "evento del",
     removedTitle: (e: string) => `Te sacaron del evento ${e}`, deletedTitle: (e: string) => `Se canceló el evento ${e}`,
     refund: "Tu pago ya estaba registrado. No hay reembolso automático: contacta al organizador para que te lo devuelva.",
@@ -98,7 +104,7 @@ export const es = {
   account: {
     createTitle: "Crea tu perfil de lazador", createText: "Tu cuenta es de organizador. Si también compites, crea tu perfil de lazador: tendrás tu rating, tu historial y podrás inscribirte a eventos. Si otro organizador ya te registró con tu correo, reclamas ese perfil.", createBtn: "Crear mi perfil de lazador", profileCreated: "¡Listo! Tu perfil de lazador está creado.", typeOrganizer: "Organizador · perfil de lazador",
     photo: { add: "Agregar foto", change: "Cambiar foto", remove: "Quitar", saving: "Guardando…", tooBig: `La foto pesa más de ${MAX_UPLOAD_MB} MB. Elige una más ligera.`, error: "No se pudo guardar la foto. Usa una imagen JPG, PNG o WebP." },
-    type: "Cuenta de participante", roleTitle: "Mi rol", roleUndefined: "Aún no has elegido con qué rol compites. Elígelo para que los organizadores lo vean; no te bloquea nada mientras tanto.", roleSave: "Guardar rol", roleCancel: "Cancelar", roleChoose: "+ Elegir rol", roleEdit: "Cambiar mi rol", roleSaved: "Listo, guardamos tu rol.", moreOptions: "Más opciones", noUpcoming: "No tienes próximos eventos.", seeEvents: "Ver eventos", refunded: "Reembolsado", upcoming: "Próximos eventos", ratingEvolution: "Evolución del rating", noRatingChanges: "Aún no hay cambios de rating. Aquí verás cómo evoluciona cuando cambie.", afterEvent: "tras", pendingTotal: "por pagar", pastEvents: "Eventos pasados", noPast: "Aún no tienes eventos pasados.", currentRating: "Rating actual", alreadyVerified: "Tu cuenta ya está verificada. Aquí está tu espacio.", notFoundTitle: "No encontramos esa página", notFoundText: "Puede que el enlace esté mal escrito o que ya no exista.", notFoundBack: "Volver al inicio", myRegistrations: "Mis inscripciones",
+    type: "Cuenta de participante", roleTitle: "Mi rol", roleUndefined: "Aún no has elegido con qué rol compites. Elígelo para que los organizadores lo vean; no te bloquea nada mientras tanto.", roleSave: "Guardar rol", roleCancel: "Cancelar", roleChoose: "+ Elegir rol", roleEdit: "Cambiar mi rol", roleSaved: "Listo, guardamos tu rol.", moreOptions: "Más opciones", noUpcoming: "No tienes próximos eventos.", seeEvents: "Ver eventos", refunded: "Reembolsado", upcoming: "Próximos eventos", ratingEvolution: "Evolución del rating", noRatingChanges: "Aún no hay cambios de rating. Aquí verás cómo evoluciona cuando cambie.", afterEvent: "tras", pendingTotal: "por pagar", pastEvents: "Eventos pasados", noPast: "Aún no tienes eventos pasados.", currentRating: "Rating actual", alreadyVerified: "Tu cuenta ya está verificada. Aquí está tu espacio.", notFoundTitle: "No encontramos esa página", notFoundText: "Puede que el enlace esté mal escrito o que ya no exista.", notFoundBack: "Volver al inicio", notFoundInvite: "¿Te invitaron a un evento privado? Inicia sesión con el correo al que llegó la invitación.", notFoundSignIn: "Iniciar sesión", myRegistrations: "Mis inscripciones",
     
     enrolledOk: "¡Listo! Tu lugar quedó apartado. Abajo ves cómo pagar.", regRole: "Rol en este evento:", changeRole: "Cambiar rol", cancelRegistration: "Cancelar inscripción", roleChanged: "Listo: cambiamos el rol de tu inscripción.",
       changeRoleTo: (role: string) => `Cambiar a ${role}`, changeRoleTitle: "¿Cambiar tu rol en este evento?",
@@ -107,6 +113,52 @@ export const es = {
     publicProfile: "Ver mi perfil público e historial", paid: "Pagado", pending: "Pago pendiente",
   },
   org: {
+    invites: {
+      visibility: {
+        title: "Quién puede ver el evento", public: "Público", private: "Privado",
+        publicHint: "Sale en el listado y cualquiera puede inscribirse.",
+        privateHint: "No sale en el listado ni se encuentra por su dirección. Solo lo ven las personas que invites con su correo.",
+        makePrivate: "Hacer privado", makePublic: "Hacer público",
+        privateTitle: "¿Hacer privado este evento?",
+        privateBody: "Dejará de salir en el listado y solo lo verán las personas que invites. Después agregas sus correos en «Invitaciones».",
+        inviteEnrolled: "Invitar también a las {n} personas que ya están inscritas o en espera",
+        inviteEnrolledHint: "Así no pierden el acceso. No se les manda correo.",
+        publicTitle: "¿Hacer público este evento?",
+        publicBody: "Volverá a salir en el listado y cualquiera podrá verlo e inscribirse. Las invitaciones se conservan por si lo vuelves a hacer privado.",
+        cancel: "Cancelar", confirm: "Confirmar", saving: "Guardando…",
+        errors: { unauthorized: "Tu sesión no puede hacer este cambio.", not_found: "No se encontró el evento.", finalized: "Un evento finalizado ya no cambia de visibilidad.", invalid_input: "Esa visibilidad no existe.", failed: "No se pudo cambiar la visibilidad. Inténtalo de nuevo." },
+      },
+      title: "Invitaciones",
+      intro: "Solo ven este evento y pueden inscribirse las personas invitadas: entran con la cuenta que tenga ese correo. No hace falta que acepten nada.",
+      counters: { invited: "Invitados", enrolled: "Inscritos", pending: "Sin responder", declined: "Rechazaron" },
+      form: {
+        label: "Correos a invitar", placeholder: "ana@correo.com, luis@correo.com",
+        hint: "Pega uno o varios correos, separados por coma, espacio o línea. Se les manda un correo con el enlace del evento. Hasta 200 invitados por evento y 50 por envío.",
+        submit: "Enviar invitaciones", sending: "Enviando…",
+      },
+      results: {
+        created: "Invitaciones enviadas: {n}.", already: "Ya estaban invitados: {n}.", invalid: "No parecen correos y se omitieron: {list}.",
+        overLimit: "Sin lugar por el tope de 200 invitados: {n}.", mailFailed: "No se pudo mandar el correo a {n}: usa «Reenviar» en su fila.",
+      },
+      table: { email: "Correo", state: "Estado", sent: "Enviada", actions: "Acciones", empty: "Todavía no invitas a nadie.", resend: "Reenviar", remove: "Quitar", resendWait: "Ya se envió hace poco: se puede reenviar una vez cada 24 horas." },
+      state: { inscrita: "Inscrita", en_espera: "En espera", sin_responder: "Sin responder", rechazo: "Rechazó" },
+      mail: { fallido: "Correo no enviado", pendiente: "Enviando correo…", omitido: "Sin correo (ya estaba inscrita)" },
+      resent: "Invitación reenviada.", resentNoMail: "Se reactivó la invitación, pero el correo no salió: vuelve a intentarlo con «Reenviar».",
+      removed: "Invitación quitada.", removedWithdrew: "Invitación quitada y se retiró su inscripción.",
+      removeDialog: {
+        title: "Quitar a {email}",
+        body: "Dejará de poder ver el evento.",
+        bodyEnrolled: "Está inscrita en este evento. Si la quitas de los invitados, deja de poder ver el evento y su inscripción se retira. Aparecerá en la lista de personas sacadas y se le avisa.",
+        cancel: "Cancelar", confirm: "Quitar", confirmEnrolled: "Quitar y retirar inscripción", working: "Quitando…",
+      },
+      errors: {
+        unauthorized: "Tu sesión no puede hacer este cambio.", not_found: "No se encontró el evento o la invitación.", not_private: "El evento tiene que ser privado para invitar.",
+        invalid_input: "Revisa los correos: son demasiados o no son válidos.", nothing: "Escribe al menos un correo válido.", too_many: "Máximo 50 correos por envío.",
+        too_soon: "Ya se envió hace poco: se puede reenviar una vez cada 24 horas.", already_enrolled: "Esa persona ya está inscrita, no hace falta reenviar.",
+        enrolled: "Esa persona está inscrita: confirma que quieres retirar su inscripción.", has_results: "No se puede quitar: ya tiene resultados en el evento.",
+        closed: "No se puede quitar: el evento ya está cerrado.", failed: "No se pudo completar. Inténtalo de nuevo.",
+      },
+    },
     panel: { hello: "Hola,", toCollect: "por cobrar", tabs: { proximos: "Próximos", pasados: "Pasados", borradores: "Borradores", series: "Series" }, seriesEvents: (n: number) => `${n} ${n === 1 ? "evento" : "eventos"}`, seriesOpen: (n: number) => `${n} ${n === 1 ? "abierto" : "abiertos"}`, tabEmpty: "No hay eventos en esta pestaña.", noEnrolled: "Sin inscripciones", paidOf: (a: number, b: number) => `${a} de ${b} pagados`, spots: (a: number, b: number) => `${a}/${b} lugares`, waiting: (n: number) => `${n} en espera` },
     overview: {
       title: "Resumen", nextSeries: "Próxima serie", nextEvent: "Siguiente evento", events: "eventos", enrolledInSeries: "inscritos en la serie", inDays: (n: number) => n === 0 ? "es hoy" : n === 1 ? "mañana" : `en ${n} días`,
@@ -238,7 +290,7 @@ export const es = {
       title: "Enlace para compartir", hint: "Cualquiera con este enlace puede ver el evento e inscribirse. Se abre en su idioma.", copy: "Copiar enlace", copied: "Copiado",
       whatsapp: "Compartir por WhatsApp", whatsappText: "Inscríbete a nuestro evento:", open: "Abrir",
       publishedTitle: "¡Tu evento está publicado!", publishedText: "Ya aparece en la web y tu app lo descargará al sincronizar. Comparte el enlace con tu gente:",
-      publishedPrivateText: "Es privado: no sale en el listado y solo lo ven quienes ya están inscritos. Por ahora las personas las inscribes tú desde tu panel. Tu app lo descargará al sincronizar. El enlace solo lo abre quien ya esté inscrito:",
+      publishedPrivateText: "Es privado: no sale en el listado y solo lo ven las personas que invites con su correo. Agrégalas en «Invitaciones», más abajo. Tu app lo descargará al sincronizar. El enlace solo lo abre quien esté invitado:",
       draftTitle: "Guardado como borrador", draftText: "Todavía no es visible para nadie. Publícalo cuando esté listo y aquí tendrás el enlace.", draftLink: "El enlace funcionará cuando publiques el evento.",
     },
     admin: {
@@ -263,7 +315,7 @@ export const es = {
       capSummary: "{h} cabeceros + {p} pialadores = cupo total de {t}", chipRating: "Rating máx.", chipTeam: "Equipo máx.", chipOpens: "Apertura programada", chipCloses: "Cierre programado",
       error: "Revisa los campos: faltan datos o hay valores inválidos.", title: "Nuevo evento individual", blurb: "Un evento suelto, que no pertenece a ninguna serie. Al publicarlo aparece en la web y tu app Rope Master lo descarga al sincronizar.", seriesHint: "¿Tienes varias fechas en la temporada?", seriesLink: "Crea una serie", name: "Nombre del evento", date: "Fecha", capacity: "Cupo", venue: "Sede", city: "Ciudad",
       disciplines: "Modalidades", categories: "Categorías y costo de inscripción", categoryName: "Nombre de la categoría", categoryNamePlaceholder: "Ej. Libre, Amateur", cost: "Costo de inscripción", costHint: "Lo que paga cada participante por esta categoría", maxRoperRating: "Rating máximo para inscribirse (opcional)", maxRoperRatingHint: "Quien tenga un rating mayor no podrá inscribirse. Déjalo vacío si no hay límite.", drawType: "Tipo de sorteo", drawTypeHint: "Cómo se arman las parejas. Una vez que haya inscritos o resultados ya no se puede cambiar.", drawLocked: "Ya hay inscritos o resultados: el tipo de sorteo y los tiros por paquete ya no se pueden cambiar.", roundRobin: "Round Robin", lazadaSorteada: "Lazada Sorteada", shotsPerPackage: "Tiros por paquete", shotsPerPackageHint: "Cuántos tiros trae un paquete. Cada participante compra uno o varios paquetes al inscribirse (el costo de la categoría es por paquete).", maxTeamRating: "Rating máximo por equipo (opcional)", maxTeamRatingHint: "Tope para la suma de los ratings de cabecero y pialador al armar equipos. Déjalo vacío si no hay tope.", rounds: "Rondas", roundsHint: "Total de rondas (1 a 10), con el short-go incluido. Vacío si aún no lo defines: la app usa 3.", shortGo: "Short-go en la última ronda", roundsWord: "rondas", shortGoWord: "short-go", addCategory: "+ Agregar categoría", description: "Descripción", cover: "Foto de portada", saveDraft: "Guardar borrador", publish: "Publicar",
-      visibility: { title: "¿Quién puede ver este evento?", publicLabel: "Público", publicHint: "Sale en el listado y cualquiera puede inscribirse.", privateLabel: "Privado", privateHint: "No sale en el listado ni se encuentra por su dirección. Solo lo ven quienes ya estén inscritos; por ahora las personas las inscribes tú desde tu panel.", cancel: "Cancelar", confirm: "Publicar" },
+      visibility: { title: "¿Quién puede ver este evento?", publicLabel: "Público", publicHint: "Sale en el listado y cualquiera puede inscribirse.", privateLabel: "Privado", privateHint: "No sale en el listado ni se encuentra por su dirección. Solo lo ven las personas que invites con su correo: las agregas después en tu panel.", cancel: "Cancelar", confirm: "Publicar" },
     },
     app: {
       title: "Conecta tu app Rope Master", blurb: "Lo que publiques aquí llega solo a tu app: eventos y participantes se descargan cuando tienes internet y después los usas sin conexión.",

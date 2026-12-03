@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { CopyLink } from "@/components/CopyLink";
 import { EventLinkCreate } from "@/components/EventLinkCreate";
-import { EventLinkRevoke } from "@/components/EventLinkRevoke";
+import { EventLinkActions } from "@/components/EventLinkActions";
 import { listEventConnections } from "@/lib/event-connections";
 import { EventInvitations } from "@/components/EventInvitations";
 import { EventVisibilityControl } from "@/components/EventVisibilityControl";
@@ -188,7 +188,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                             <h5 className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted">{ln.active}</h5>
                           <ul className="mt-2 divide-y divide-line">
                             {links.map((link) => (
-                              <li key={link.id} className="flex items-start justify-between gap-3 py-3">
+                              <li key={link.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                                 <div className="min-w-0">
                                   <p className="truncate font-medium">{link.label}</p>
                                   <p className="mt-0.5 text-sm text-muted">
@@ -198,7 +198,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                                       : `${ln.connected}: ${link.deviceName ?? ln.device}. ${ln.lastUsed}: ${link.lastUsedAt ? linkDay(link.lastUsedAt) : ln.neverUsed}. ${ln.expires} ${linkDay(link.expiresAt ?? link.inviteExpiresAt)}.`}
                                   </p>
                                 </div>
-                                <EventLinkRevoke id={link.id} l={{ revoke: ln.revoke, revokeConfirm: ln.revokeConfirm, revokeError: ln.revokeError }} />
+                                <EventLinkActions id={link.id} connected={link.state === "connected"} device={link.deviceName ?? ln.device} l={{ revoke: ln.revoke, revokeConfirm: ln.revokeConfirm, revokeError: ln.revokeError, regenerate: ln.regenerate, regenerating: ln.regenerating, regenerateInvited: ln.regenerateInvited, regenerateConnected: ln.regenerateConnected, code: ln.code, copy: ln.copy, copied: ln.copied, newCodeHint: ln.newCodeHint, done: ln.done, errors: ln.errors }} />
                               </li>
                             ))}
                           </ul>

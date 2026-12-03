@@ -2670,6 +2670,85 @@ console.log("— Enlace privado por evento (0059, KIN-783)");
   await as("anon", null, "select id from event_connections", "anónimo NO ve enlaces", "deny");
 }
 
+// ---- Regenerar el enlace de conexión de un evento (0070, KIN-843) ----
+console.log("\n— Regenerar el enlace de evento (0070, KIN-843)");
+{
+  const O3 = "f8430000-0000-0000-0000-0000000000a1", O4 = "f8430000-0000-0000-0000-0000000000b1";
+  const G = (n) => `e8430000-0000-0000-0000-00000000000${n}`;
+  await db.exec(`
+    insert into auth.users (id, email, email_confirmed_at) values ('${O3}','o3-843@x.com',now()), ('${O4}','o4-843@x.com',now());
+    insert into profiles (user_id, role, display_name, organizer_verified) values ('${O3}','organizador','Org 843 A',true), ('${O4}','organizador','Org 843 B',true);
+    insert into events (id, name, organizer_id, status, slug, event_date) values
+      ('${G(1)}','Regenerar uno','${O3}','publicado','e843-1', current_date + 10),
+      ('${G(2)}','Regenerar dos','${O3}','publicado','e843-2', current_date + 10),
+      ('${G(3)}','Regenerar tres','${O3}','publicado','e843-3', current_date + 10),
+      ('${G(4)}','Regenerar cuatro','${O3}','publicado','e843-4', current_date + 10),
+      ('${G(5)}','Regenerar cinco','${O3}','publicado','e843-5', current_date + 10);
+  `);
+  const svc = async (sql, params = []) => { await db.exec("reset role; set role service_role"); try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role"); } };
+  const fails = async (sql, params, code) => { try { await svc(sql, params); return false; } catch (e) { return String(e.message ?? e).includes(code); } };
+  const arr = (s) => `{${s.join(",")}}`;
+  const W = ["event:read", "results:write", "payments:write"];
+  const create = async (org, ev, hash, scopes = W, label = "Mesa 1") => (await svc("select public.create_event_connection($1, $2, $3, $4, $5::text[]) as id", [org, ev, hash, label, arr(scopes)]))[0].id;
+  const regen = async (org, old, hash, scopes = W, label = null) => (await svc("select public.regenerate_event_connection($1, $2, $3, $4, $5::text[]) as id", [org, old, hash, label, arr(scopes)]))[0].id;
+  const failRegen = (org, old, hash, code, scopes = W) => fails("select public.regenerate_event_connection($1, $2, $3, null, $4::text[])", [org, old, hash, arr(scopes)], code);
+  const redeem = (invite, token) => svc("select * from public.redeem_event_connection($1, $2, 'Laptop')", [invite, token]);
+  const verify = (hash) => svc("select * from public.verify_event_token($1)", [hash]);
+  const row = async (id) => (await db.query(`select revoked_at is not null as revoked, label, scopes, redeemed_at is not null as redeemed, (invite_expires_at - created_at) = interval '72 hours' as h72 from event_connections where id = '${id}'`)).rows[0];
+  const check = async (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+
+  // Invitación sin canjear: se reemplaza
+  const a1 = await create(O3, G(1), "inv-g1", W, "Mesa A");
+  const a2 = await regen(O3, a1, "inv-g2");
+  await check("regenerar una invitación sin canjear revoca la anterior y crea otra", (await row(a1)).revoked === true && (await row(a2)).revoked === false && a1 !== a2);
+  await check("la invitación anterior ya no se puede canjear", (await redeem("inv-g1", "tok-g1")).length === 0);
+  await check("la nueva sí se canjea (un solo uso) y conserva nombre, permisos y vigencia de 72 h", (await redeem("inv-g2", "tok-g2")).length === 1 && (await redeem("inv-g2", "tok-g2b")).length === 0 && (await row(a2)).label === "Mesa A" && (await row(a2)).scopes.length === 3 && (await row(a2)).h72 === true);
+
+  // Con la App conectada (token canjeado, escritor activo): crear uno nuevo fallaba; regenerar lo reemplaza
+  await check("sin regenerar, crear otro con el escritor conectado falla (writer_exists)", await fails("select public.create_event_connection($1, $2, 'inv-g3x', 'x', $3::text[])", [O3, G(1), arr(W)], "writer_exists"));
+  const a3 = await regen(O3, a2, "inv-g3", W, "Mesa nueva");
+  await check("regenerar con la App conectada revoca su token al instante y deja una invitación nueva", (await row(a2)).revoked === true && (await verify("tok-g2")).length === 0 && (await row(a3)).redeemed === false);
+  await check("el nombre se puede cambiar al regenerar", (await row(a3)).label === "Mesa nueva");
+  await check("un token ya canjeado no vuelve a servir como invitación", (await redeem("inv-g2", "tok-g2c")).length === 0);
+
+  // Quién puede
+  await check("otro organizador NO regenera un enlace ajeno (not_found) y el enlace queda intacto", await failRegen(O4, a3, "inv-gx", "not_found") && (await row(a3)).revoked === false);
+  await check("un enlace ya revocado no se regenera (el doble clic no crea dos)", await failRegen(O3, a1, "inv-gy", "not_found"));
+  await check("un enlace que no existe da not_found", await failRegen(O3, "00000000-0000-0000-0000-000000000000", "inv-gz", "not_found"));
+  await db.exec("reset role; set role authenticated");
+  let denied = false; try { await db.query(`select public.regenerate_event_connection('${O3}', '${a3}', 'inv-gw', null, '{event:read}')`); } catch { denied = true; }
+  await db.exec("reset role");
+  await check("solo el servidor (service_role) puede ejecutarla: un organizador con su sesión no", denied && (await row(a3)).revoked === false);
+
+  // Si algo falla, no se revoca nada
+  const r1 = await create(O3, G(2), "inv-g4", W, "Escritor");
+  const r2 = await create(O3, G(2), "inv-g5", ["event:read"], "Lector");
+  await check("si hay otro escritor activo y el nuevo enlace también escribe, falla (writer_exists) y el anterior NO se revoca", await failRegen(O3, r2, "inv-g6", "writer_exists") && (await row(r2)).revoked === false && (await row(r1)).revoked === false);
+  await check("regenerar el lector solo con lectura sí se puede mientras exista el escritor", !!(await regen(O3, r2, "inv-g7", ["event:read"])));
+  await check("sin permisos válidos falla (invalid_scopes) y no revoca", await failRegen(O3, r1, "inv-g8", "invalid_scopes", ["event:read", "admin"]) && (await row(r1)).revoked === false);
+  await db.exec(`update events set status = 'borrador' where id = '${G(2)}'`);
+  await check("con el evento vuelto a borrador falla (not_published) y no revoca", await failRegen(O3, r1, "inv-g9", "not_published") && (await row(r1)).revoked === false);
+  await db.exec(`update events set status = 'finalizado' where id = '${G(2)}'`);
+  await check("con el evento finalizado sí se puede regenerar", !!(await regen(O3, r1, "inv-g10")));
+
+  // Límite de frecuencia
+  let cur = await create(O3, G(3), "inv-h0", W, "Ciclo");
+  let ok = 0; let limited = false;
+  for (let i = 1; i <= 11; i++) {
+    try { cur = await regen(O3, cur, `inv-h${i}`); ok++; } catch (e) { limited = String(e.message ?? e).includes("rate_limited"); break; }
+  }
+  await check("regenerar sin freno se corta: 9 reemplazos pasan y el siguiente da rate_limited", ok === 9 && limited);
+  await check("al fallar por frecuencia el último enlace sigue activo", (await row(cur)).revoked === false);
+  await db.exec(`update event_connections set created_at = now() - interval '2 hours' where event_id = '${G(3)}'`);
+  await check("pasada la hora vuelve a funcionar", !!(await regen(O3, cur, "inv-h99")));
+  await check("el límite es por evento: otro evento no se ve afectado", !!(await regen(O3, await create(O3, G(4), "inv-i0"), "inv-i1")));
+
+  // Con 5 enlaces activos, regenerar uno no rompe el tope (se revoca uno y se crea uno)
+  const lectores = []; for (let i = 0; i < 5; i++) lectores.push(await create(O3, G(5), `inv-j${i}`, ["event:read"], `L${i}`));
+  await check("con 5 activos crear otro falla (limit), pero regenerar uno sí: queda en 5", await fails("select public.create_event_connection($1, $2, 'inv-jx', 'x', '{event:read}')", [O3, G(5)], "limit") && !!(await regen(O3, lectores[0], "inv-jy", ["event:read"])) && Number((await db.query(`select count(*) n from event_connections where event_id = '${G(5)}' and revoked_at is null`)).rows[0].n) === 5);
+}
+
+
 console.log("— Resultados en vivo (0063, KIN-787)");
 {
   const OL = "f6300000-0000-0000-0000-0000000000a1", OL2 = "f6300000-0000-0000-0000-0000000000b1";

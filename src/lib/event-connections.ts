@@ -11,8 +11,8 @@ function db() {
   return client;
 }
 
-export type CreateFailure = "not_found" | "not_published" | "invalid_scopes" | "limit" | "writer_exists";
-const KNOWN: CreateFailure[] = ["not_found", "not_published", "invalid_scopes", "limit", "writer_exists"];
+export type CreateFailure = "not_found" | "not_published" | "invalid_scopes" | "limit" | "writer_exists" | "rate_limited";
+const KNOWN: CreateFailure[] = ["not_found", "not_published", "invalid_scopes", "limit", "writer_exists", "rate_limited"];
 
 /** Crea la invitación de un evento del organizador. Devuelve la invitación en claro UNA vez, o el motivo por el que no se pudo. */
 export async function createEventInvite(organizer: string, eventId: string, label: string, scopes: Scope[]): Promise<{ invite: string; id: string } | { failure: CreateFailure }> {
@@ -25,6 +25,24 @@ export async function createEventInvite(organizer: string, eventId: string, labe
     const known = KNOWN.find((code) => (error.message ?? "").includes(code));
     if (known) return { failure: known };
     throw new Error(`No se pudo crear el enlace (${error.code ?? "error"})`);
+  }
+  return { invite, id: data as string };
+}
+
+/**
+ * Regenera un enlace (KIN-843, migración 0070): en UNA transacción revoca el enlace `oldId` (invitación sin canjear o App ya conectada: pierde el acceso al instante) y crea otra
+ * invitación con las reglas de siempre. Si algo falla no se revoca nada. Devuelve la invitación nueva en claro UNA vez, o el motivo (`not_found` incluye «ya estaba revocado»).
+ */
+export async function regenerateEventInvite(organizer: string, oldId: string, scopes: Scope[]): Promise<{ invite: string; id: string } | { failure: CreateFailure }> {
+  if (!isUuid(organizer) || !isUuid(oldId)) return { failure: "not_found" };
+  const invite = newInviteToken();
+  const { data, error } = await db().rpc("regenerate_event_connection", {
+    p_organizer: organizer, p_old: oldId, p_invite_hash: hashToken(invite), p_label: null, p_scopes: scopes,
+  });
+  if (error) {
+    const known = KNOWN.find((code) => (error.message ?? "").includes(code));
+    if (known) return { failure: known };
+    throw new Error(`No se pudo regenerar el enlace (${error.code ?? "error"})`);
   }
   return { invite, id: data as string };
 }

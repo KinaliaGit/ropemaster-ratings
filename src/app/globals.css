@@ -66,3 +66,22 @@ h1, h2, h3, .font-display { font-family: var(--font-inter), sans-serif; letter-s
 
 /* Etiqueta pequeña */
 .label { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; color: var(--muted); }
+
+/* Lista abierta de los <select> (componente Select) con el mismo estilo que los demás menús. Los navegadores sin `base-select` muestran la suya. */
+@supports (appearance: base-select) {
+  .rm-select, .rm-select::picker(select) { appearance: base-select; }
+  .rm-select { align-items: center; white-space: nowrap; }
+  .rm-select::picker-icon { display: none; }
+  .rm-select::picker(select) {
+    margin-block: 6px; padding: 6px; min-width: anchor-size(width); max-width: calc(100vw - 2rem); overflow-y: auto;
+    /* Siempre hacia abajo (el navegador por defecto lo voltea si no cabe): si falta alto, se acorta y se desplaza. */
+    position-area: block-end span-inline-end; position-try-order: normal; position-try-fallbacks: flip-inline; max-height: max(8rem, min(18rem, calc(100% - 12px)));
+    border: 1px solid var(--color-line); border-radius: 1rem; background: #fff; color: var(--color-ink);
+    box-shadow: 0 12px 32px -12px rgba(20, 19, 17, 0.25);
+  }
+  .rm-select option { min-height: 2.5rem; padding: 0.625rem 0.75rem; border-radius: 0.75rem; font-size: 0.875rem; cursor: pointer; outline: none; }
+  .rm-select option::checkmark { display: none; }
+  .rm-select option:hover, .rm-select option:focus-visible, .rm-select option:checked { background: var(--color-sand); }
+  .rm-select option:focus-visible { box-shadow: inset 0 0 0 2px var(--color-ink); }
+  .rm-select option:checked { font-weight: 500; }
+}

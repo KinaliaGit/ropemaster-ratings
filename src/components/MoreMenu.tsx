@@ -1,4 +1,5 @@
 "use client";
+import { MENU_SURFACE } from "@/components/menu-styles";
 import { useEffect, useId, useRef } from "react";
 
 // Menú «⋯». Usa `popover` nativo (se cierra al tocar fuera o con Escape) y se coloca bajo el botón, así no lo recorta una tabla con scroll.
@@ -23,7 +24,7 @@ export function MoreMenu({ label, children }: { label: string; children: React.R
   return (
     <>
       <button ref={button} type="button" popoverTarget={id} onClick={place} aria-label={label} title={label} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-sand text-lg leading-none hover:bg-line">⋯</button>
-      <div ref={panel} id={id} popover="auto" className="fixed inset-auto m-0 w-56 space-y-1 rounded-2xl border border-line bg-white p-1.5 text-ink shadow-[0_12px_32px_-12px_rgba(20,19,17,0.25)]">{children}</div>
+      <div ref={panel} id={id} popover="auto" className={`fixed inset-auto m-0 w-56 space-y-1 p-1.5 text-ink ${MENU_SURFACE}`}>{children}</div>
     </>
   );
 }

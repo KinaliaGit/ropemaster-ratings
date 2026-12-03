@@ -1,3 +1,4 @@
+import { MENU_SURFACE } from "@/components/menu-styles";
 import type { ArenaOption } from "@/lib/arena";
 
 type Labels = { label: string; placeholder: string; arena: string; allArenas: string; apply: string };
@@ -18,7 +19,7 @@ export function EventSearch({ action, query, arena, view, arenas, labels: l }: {
           <summary aria-label={l.arena} title={l.arena} className={`${icon} list-none [&::-webkit-details-marker]:hidden ${arena ? "bg-ink text-white" : "bg-sand hover:bg-line"}`}>
             <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 6h9M16 6h1M3 14h1M8 14h9" /><circle cx="14" cy="6" r="2" /><circle cx="6" cy="14" r="2" /></svg>
           </summary>
-          <div className="absolute inset-x-0 top-full z-20 mt-2 rounded-2xl border border-line bg-white p-3 shadow-[0_12px_32px_-12px_rgba(20,19,17,0.25)] sm:left-auto sm:w-72">
+          <div className={`absolute inset-x-0 top-full z-20 mt-2 p-3 sm:left-auto sm:w-72 ${MENU_SURFACE}`}>
             {/* Opciones a la vista en lugar del desplegable del navegador, que se veía distinto en cada equipo. Son radios: funcionan sin JavaScript. */}
             <fieldset>
               <legend className="text-sm font-medium">{l.arena}</legend>

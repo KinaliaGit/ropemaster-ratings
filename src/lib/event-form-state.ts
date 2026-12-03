@@ -73,7 +73,6 @@ const TARGETS: Record<string, ErrorTarget> = {
   invalidRounds: { field: "rounds", advanced: false },
   roundsRequired: { field: "rounds", advanced: false },
   roundsLocked: { field: "rounds", advanced: false },
-  shortGoMin: { field: "rounds", advanced: false },
   catInUse: { field: "catName", advanced: true },
   opensInvalid: opens,
   opensAfterEvent: opens,

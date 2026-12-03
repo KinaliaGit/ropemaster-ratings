@@ -12,7 +12,7 @@ import { PublishDialog, type VisibilityLabels } from "@/components/PublishDialog
 import { BASE, Segmented, Switch } from "@/components/form-controls";
 import { CapacityFields, useCapacity } from "@/components/capacity-fields";
 import { teamLimitApplies } from "@/lib/rating-limits";
-import { formatRounds, MAX_ROUNDS, MIN_ROUNDS_WITH_SHORT_GO } from "@/lib/event-rounds";
+import { formatRounds, maxRegularRounds, totalRoundsFor } from "@/lib/event-rounds";
 
 type Labels = {
   visibility: VisibilityLabels;
@@ -182,7 +182,8 @@ function EventFields({ l, disciplines, initial, arenas, arenaLabels, values, inv
   ];
   // KIN-777: las rondas son el TOTAL e incluyen el short-go (3 con short-go = 2 normales + 1 short-go); aquí se ve el resultado en palabras.
   const roundsNum = /^[0-9]+$/.test(roundsVal) ? Number(roundsVal) : 0;
-  const roundsSummary = roundsNum >= 1 && roundsNum <= MAX_ROUNDS ? formatRounds(roundsNum, shortGo, l.roundsWord, l.shortGoWord) : "";
+  // KIN-844: el campo son las rondas NORMALES; el resumen muestra lo que se va a correr («4 rondas + short-go»).
+  const roundsSummary = roundsNum >= 1 && roundsNum <= maxRegularRounds(shortGo) ? formatRounds(totalRoundsFor(roundsNum, shortGo), shortGo, l.roundsWord, l.shortGoWord) : "";
 
   return (
     <>
@@ -236,7 +237,7 @@ function EventFields({ l, disciplines, initial, arenas, arenaLabels, values, inv
         </label>
         <div>
           <label className="block text-sm font-medium">{l.rounds}{initial?.roundsOptional ? opt : req}
-            <input name="rounds" required={!initial?.roundsOptional} type="number" min={shortGo ? MIN_ROUNDS_WITH_SHORT_GO : 1} max={MAX_ROUNDS} step={1} inputMode="numeric" value={roundsVal} onChange={(e) => setRoundsVal(e.target.value)} {...a("rounds")} />
+            <input name="rounds" required={!initial?.roundsOptional} type="number" min={1} max={maxRegularRounds(shortGo)} step={1} inputMode="numeric" value={roundsVal} onChange={(e) => setRoundsVal(e.target.value)} {...a("rounds")} />
           </label>
           <div className="mt-2 flex items-center justify-between gap-3 text-sm"><span>{l.shortGo}</span><Switch on={shortGo} onChange={setShortGo} label={l.shortGo} /></div>
           <input type="hidden" name="shortGo" value={String(shortGo)} />

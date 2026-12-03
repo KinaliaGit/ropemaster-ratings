@@ -35,7 +35,7 @@ function ratingLimit(v: FormDataEntryValue | null): number | null | "invalid" {
 // y el tope por equipo (0 a 20, un decimal) es opcional. Devuelve "invalid" si algo no cumple. La base lo vuelve a comprobar y no deja cambiar
 // el tipo ni los tiros con inscritos o resultados.
 type DrawFields = { drawType: "round_robin" | "lazada_sorteada"; shots: number | null; teamLimit: number | null; rounds: number | null; shortGo: boolean };
-function drawFields(formData: FormData): DrawFields | "invalid" | "invalidShots" | "invalidTeamLimit" | "invalidRounds" | "shortGoMin" {
+function drawFields(formData: FormData): DrawFields | "invalid" | "invalidShots" | "invalidTeamLimit" | "invalidRounds" {
   const drawType = formData.get("drawType") === "lazada_sorteada" ? "lazada_sorteada" : formData.get("drawType") === "round_robin" ? "round_robin" : null;
   if (!drawType) return "invalid";
   // KIN-776: el tope por equipo solo existe en Lazada Sorteada. En otro tipo se ignora aunque llegue un valor (nunca limita ni se guarda).
@@ -46,7 +46,7 @@ function drawFields(formData: FormData): DrawFields | "invalid" | "invalidShots"
     if (!Number.isFinite(n) || n < 0 || n > 20) return "invalidTeamLimit";
     teamLimit = Math.round(n * 10) / 10;
   }
-  // Rondas (KIN-655, KIN-777): opcional; entero de 1 a 10, el TOTAL e incluye el short-go (3 con short-go = 2 normales + 1 short-go). Vacío = sin definir (la app usa su valor por defecto).
+  // Rondas (KIN-655, KIN-844): opcional; las rondas NORMALES (1 a 10, 9 con short-go) y el short-go se suma: se guarda el total (4 + short-go = 5). Vacío = sin definir (la app usa su valor por defecto).
   const parsed = parseRounds(formData.get("rounds"), formData.get("shortGo"));
   if (!parsed.ok) return parsed.error;
   const { rounds, shortGo } = parsed;

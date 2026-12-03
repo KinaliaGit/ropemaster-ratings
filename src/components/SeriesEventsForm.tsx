@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { addSeriesEvents } from "@/lib/series-actions";
 import { Switch } from "@/components/form-controls";
-import { MAX_ROUNDS, MIN_ROUNDS_WITH_SHORT_GO } from "@/lib/event-rounds";
+import { maxRegularRounds } from "@/lib/event-rounds";
 
 export type SeriesEventsLabels = {
   addTitle: string; addHint: string; name: string; date: string; opens: string; opensHint: string; addRow: string; removeRow: string; createDraft: string; createPublish: string; range: string; defaultName: string; rounds: string; roundsHint: string; shortGo: string;
@@ -53,7 +53,7 @@ export function SeriesEventsForm({ lang, slug, seriesName, startDate, endDate, e
       <p className="mt-2 text-xs text-muted">{l.range} {startDate} → {endDate}</p>
       <div className="mt-4 sm:max-w-xs">
         <label className="block text-xs font-medium text-muted">{l.rounds}<span aria-hidden className="ml-0.5 text-red-700">*</span>
-          <input required name="rounds" type="number" min={shortGo ? MIN_ROUNDS_WITH_SHORT_GO : 1} max={MAX_ROUNDS} step={1} inputMode="numeric" value={rounds} onChange={(e) => setRounds(e.target.value)} className={`${field} mt-1 text-ink`} />
+          <input required name="rounds" type="number" min={1} max={maxRegularRounds(shortGo)} step={1} inputMode="numeric" value={rounds} onChange={(e) => setRounds(e.target.value)} className={`${field} mt-1 text-ink`} />
         </label>
         <div className="mt-2 flex items-center justify-between gap-3 text-sm"><span>{l.shortGo}</span><Switch on={shortGo} onChange={setShortGo} label={l.shortGo} /></div>
         <input type="hidden" name="shortGo" value={String(shortGo)} />

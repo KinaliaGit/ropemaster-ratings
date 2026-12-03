@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { Inter } from "next/font/google";
 import "../globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { KeepScroll } from "@/components/KeepScroll";
 import { LangSwitch } from "@/components/LangSwitch";
 import { PhotoUploadToast } from "@/components/PhotoUploadToast";
 import { LOCALES, getDictionary, hasLocale } from "@/lib/i18n";
@@ -33,6 +35,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         <Footer t={t} lang={lang} />
         <LangSwitch lang={lang} label={t.nav.language} />
         <PhotoUploadToast labels={{ uploading: t.uploader.toastUploading, done: t.uploader.toastDone, failed: t.uploader.toastFailed, close: t.uploader.toastClose }} />
+        <Suspense fallback={null}><KeepScroll /></Suspense>
       </body>
     </html>
   );

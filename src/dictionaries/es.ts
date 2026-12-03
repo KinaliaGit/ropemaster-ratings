@@ -3,7 +3,7 @@ import { MAX_UPLOAD_MB } from "@/lib/limits";
 // Textos en español. `en.ts` debe tener exactamente la misma forma (lo verifica TypeScript).
 export const es = {
   meta: { title: "Rope Master Ratings", description: "El registro global de lazadores: rating, historial y resultados de cada evento." },
-  common: { brand: "Rope Master", ratings: "Ratings", loading: "Cargando…", back: "Volver", of: "de" },
+  common: { brand: "Rope Master", ratings: "Ratings", loading: "Cargando…", back: "Volver", of: "de", pager: { nav: "Paginación", prev: "Anterior", next: "Siguiente", range: "{from}–{to} de {total}" } },
   roles: { legend: "¿Con qué rol sueles competir?", header: "Cabecero", heeler: "Pialador", both: "Ambos", favoriteLegend: "¿Cuál es tu rol favorito, el que usas más?", favorite: "favorito", undefined: "Sin definir" },
   nav: { panel: "Mi panel", payments: "Pagos", series: "Series", arenas: "Arenas", myLazador: "Mi perfil de lazador", createLazador: "Crear mi perfil de lazador", events: "Eventos", participants: "Participantes", myPanel: "Mi panel de organizador", signInOrUp: "Entrar / Registro", signIn: "Entrar", menu: "Menú", localApp: "App local", myAccount: "Mi cuenta", signOut: "Salir", language: "Idioma" },
   promo: {
@@ -160,11 +160,6 @@ export const es = {
         closed: "No se puede quitar: el evento ya está cerrado.", failed: "No se pudo completar. Inténtalo de nuevo.",
       },
     },
-    activity: {
-      title: "Actividad", event: "Evento", type: "Tipo de acción", allEvents: "Todos los eventos", allTypes: "Todo", today: "hoy", yesterday: "ayer",
-      types: { inscripcion: "Inscripciones", pago: "Pagos", rol: "Cambios de rol", baja: "Bajas" }, badge: { inscripcion: "Inscripción", pago: "Pago", rol: "Cambio de rol", baja: "Baja" },
-      empty: "Todavía no hay actividad en tus eventos.", noMatch: "No hay actividad con ese filtro.", loadError: "No se pudo leer la actividad. Intenta de nuevo.",
-    },
     panel: { hello: "Hola,", toCollect: "por cobrar", tabs: { proximos: "Próximos", pasados: "Pasados", borradores: "Borradores", series: "Series" }, seriesEvents: (n: number) => `${n} ${n === 1 ? "evento" : "eventos"}`, seriesOpen: (n: number) => `${n} ${n === 1 ? "abierto" : "abiertos"}`, tabEmpty: "No hay eventos en esta pestaña.", noEnrolled: "Sin inscripciones", paidOf: (a: number, b: number) => `${a} de ${b} pagados`, spots: (a: number, b: number) => `${a}/${b} lugares`, waiting: (n: number) => `${n} en espera` },
     overview: {
       title: "Resumen", nextSeries: "Próxima serie", nextEvent: "Siguiente evento", events: "eventos", enrolledInSeries: "inscritos en la serie", inDays: (n: number) => n === 0 ? "es hoy" : n === 1 ? "mañana" : `en ${n} días`,
@@ -172,7 +167,6 @@ export const es = {
       header: "Cabecero", heeler: "Pialador", both: "Ambos", noRole: "Sin rol", roles: "Por rol",
       payments: "Pagos", pending: "Pendientes", paid: "Pagados", collected: "Cobrado", toCollect: "Por cobrar",
       states: "Estado de tus eventos", open: "Inscripciones abiertas", scheduled: "Programados", finished: "Finalizados", draft: "Borradores",
-      activity: "Actividad reciente", noActivity: "Aún no hay actividad.", enrolledAct: "se inscribió a", removedAct: "salió de",
       todo: "Pendientes", allClear: "Todo al día.", unpaid: (n: number) => `${n} pago(s) por confirmar`, noResults: "Ya pasó y no tiene resultados", noOpening: "Sin fecha de apertura de inscripciones",
       emptyTitle: "Aún no tienes series ni eventos", emptyText: "Crea tu primera serie para empezar; dentro de ella agregas los eventos.", createSeries: "Crear mi primera serie", createEvent: "Crear un evento individual",
       seePending: "Ver los pagos pendientes", seeEvents: "Ver mis eventos", seeSeries: "Ver la serie", manage: "Gestionar", loadError: "No pudimos cargar el resumen. Recarga la página.",
@@ -236,7 +230,7 @@ export const es = {
       registration: "Inscripciones", regOpen: "Abiertas", regClosed: "Cerradas", regNotYet: "Próximamente", opensAt: "Abren el", partOfSeries: "Parte de la serie", closesAt: "Cierran el", closesAtPast: "Cerraron el", noDeadline: "Sin fecha límite: abiertas hasta que las cierres.", closeNow: "Cerrar inscripciones", reopen: "Reabrir inscripciones", reopenHint: "Si ya pasó la fecha límite, al reabrir se quita; puedes poner otra al editar el evento.",
       role: "Rol", manualPackages: "Paquetes", manualRole: "Rol",
       remove: {
-        button: "Sacar del evento", buttonShort: "Sacar", title: "Sacar del evento", person: "Inscrito:", payment: "Pago:", reasonLabel: "Motivo (lo verá la persona)", reasonPlaceholder: "Escribe el motivo", presets: "Motivo frecuente", other: "Otro (escribe abajo)",
+        button: "Sacar del evento", title: "Sacar del evento", person: "Inscrito:", payment: "Pago:", reasonLabel: "Motivo (lo verá la persona)", reasonPlaceholder: "Escribe el motivo", presets: "Motivo frecuente", other: "Otro (escribe abajo)",
         presetList: ["No se recibió el pago", "Datos incorrectos o duplicado", "No cumple los requisitos de la categoría", "Conducta contraria al reglamento", "Se inscribió por error"],
         refundWarning: "Este lazador ya pagó. El reembolso se hace manualmente: quedará marcado como reembolso pendiente.", cancel: "Cancelar", confirm: "Sacar del evento", minChars: "Escribe al menos 3 caracteres.",
         removedTitle: "Sacados del evento", none: "Nadie ha sido sacado de este evento.", on: "El", by: "Pagó", refundPending: "Reembolso pendiente", refundDone: "Reembolsado", markRefunded: "Marcar reembolso hecho", undoRefund: "Deshacer",
@@ -270,7 +264,7 @@ export const es = {
       },
       danger: { title: "Eliminar serie", text: "Sus eventos no se borran: quedan como eventos sueltos, con sus inscritos y resultados.", confirm: "Eliminar la serie" },
     },
-    dir: { all: "Todos", verifiedPlural: "Verificados", unclaimedPlural: "Sin reclamar", search: "Buscar por nombre, correo o ID", refine: "Para ver a alguien más, busca por nombre o correo.", title: "Participantes", blurb: "Directorio global con datos de contacto, visible solo para organizadores. Úsalo para registrar participantes en tus eventos.", name: "Nombre", email: "Correo", rating: "Rating", events: "Eventos", wins: "Victorias", profile: "Perfil", verified: "Verificado", unclaimed: "Sin reclamar",
+    dir: { all: "Todos", verifiedPlural: "Verificados", unclaimedPlural: "Sin reclamar", search: "Buscar por nombre, correo o ID", title: "Participantes", blurb: "Directorio global con datos de contacto, visible solo para organizadores. Úsalo para registrar participantes en tus eventos.", name: "Nombre", email: "Correo", rating: "Rating", events: "Eventos", wins: "Victorias", profile: "Perfil", verified: "Verificado", unclaimed: "Sin reclamar",
       addTitle: "Agregar participante", addBlurb: "Regístralo con su correo para que aparezca en el directorio y pueda reclamar su perfil al crear su cuenta.", addName: "Nombre completo", addEmail: "Correo", addEmailHint: "Cuando la persona cree su cuenta con este correo, reclamará su perfil e historial.",
       addConsent: "Tengo autorización de esta persona para registrar su correo.", addBtn: "Agregar", added: "Agregado:", duplicate: "Ese correo ya está registrado a nombre de:",
       empty: "Aún no hay participantes en el directorio.", errors: { unauthorized: "Solo organizadores verificados pueden agregar participantes.", invalid_name: "Escribe el nombre completo (entre 2 y 80 caracteres).", invalid_email: "El correo no es válido.", consent: "Debes confirmar que tienes autorización de la persona.", failed: "No se pudo agregar. Intenta de nuevo." },
@@ -358,7 +352,7 @@ export const es = {
   live: {
     live: "En vivo", updated: "hace {a} s", final: "Finalizado", drawReady: "Sorteo listo", round: "Ronda {a} de {b}", shortGoRound: "Short-go (ronda {a} de {b})", teams: "van {a} de {b} equipos", notStarted: "Aún no empieza",
     tabNow: "Ahora", tabAverage: "Promedio", tabRound: "Ronda", tabDraw: "Sorteo", roundShort: "R{a}", shortGo: "Short-go",
-    justRoped: "Acaba de lazar", onDeck: "En turno", next: "Siguen", waiting: "La ronda todavía no empieza.", roundOver: "Terminó la ronda.", totalOn: "{total} en {n}", onCount: "en {n}", withAggregate: "Acumulado {a}", withPenalty: "con {a} de castigo", noAverage: "Sin promedio", placeInAverage: "{a}º del promedio",
+    justRoped: "Acaba de lazar", onDeck: "En turno", next: "Siguen", waiting: "La ronda todavía no empieza.", roundOver: "Terminó la ronda.", totalOn: "{total} {on}", onOne: "en 1 ronda", onCount: "en {n} rondas", withAggregate: "Acumulado {a}", withPenalty: "con {a} de castigo", noAverage: "Sin promedio", placeInAverage: "{a}º del promedio",
     toLead: "Para ir 1º necesita menos de", leadAny: "Con cualquier tiempo va 1º", leadOut: "Ya no alcanza el 1º del promedio", leadNone: "Ya no entra al promedio", leadFirst: "Abre la ronda", leadFirstHint: "Su tiempo será el primero a vencer",
     winRound: "Para ganar la ronda: menos de {a}", toTop3: "Para el top 3: menos de {a}", top3Any: "Con cualquier tiempo entra al top 3", top3Out: "Ya no alcanza el top 3",
     average: "Promedio", finalAverage: "Promedio final", totalTime: "Tiempo total", averagePartial: "Equipos que ya pasaron en esta ronda.", roundLeaders: "Mejores de la ronda", noTimes: "Todavía no hay tiempos.",

@@ -19,7 +19,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/participa
       {async (s) => {
         // Solo organizadores verificados (o admin) ven correos; la base devuelve vacío a cualquier otro.
         const canSee = s.verified || s.isAdmin;
-        const { rows, total } = canSee ? await listDirectory(lang, { verified: d.verified, unclaimed: d.unclaimed }, query) : { rows: [], total: 0 };
+        const { rows, total, page } = canSee ? await listDirectory(lang, { verified: d.verified, unclaimed: d.unclaimed }, query) : { rows: [], total: 0, page: 1 };
         return (
           <>
             <div className="page">
@@ -31,7 +31,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/participa
                     <AddParticipantForm l={{ title: d.addTitle, blurb: d.addBlurb, name: d.addName, email: d.addEmail, emailHint: d.addEmailHint, consent: d.addConsent, btn: d.addBtn, added: d.added, duplicate: d.duplicate, errors: d.errors }} />
                     {total === 0 && !query.q && !query.perfil
                       ? <p className="mt-6 rounded-2xl bg-sand p-6 text-center text-muted">{d.empty}</p>
-                      : <OrgParticipantsTable rows={rows} total={total} query={query} l={{ all: d.all, verified: d.verifiedPlural, unclaimed: d.unclaimedPlural, loadMore: t.people.loadMore, refine: d.refine,  search: d.search, noResults: t.people.noResults, name: d.name, email: d.email, ratingHeads: ACTIVE_DISCIPLINES.map((x) => t.disc[x.id].label), events: d.events, wins: d.wins, profile: d.profile }} />}
+                      : <OrgParticipantsTable rows={rows} total={total} query={{ ...query, page }} l={{ all: d.all, verified: d.verifiedPlural, unclaimed: d.unclaimedPlural, pager: t.common.pager, search: d.search, noResults: t.people.noResults, name: d.name, email: d.email, ratingHeads: ACTIVE_DISCIPLINES.map((x) => t.disc[x.id].label), events: d.events, wins: d.wins, profile: d.profile }} />}
                   </>}
             </div>
           </>

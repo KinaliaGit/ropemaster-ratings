@@ -2,24 +2,26 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { PARTICIPANTS_MAX, PARTICIPANTS_PAGE, type ParticipantsQuery } from "@/lib/participants-query";
+import { Pager, type PagerLabels } from "@/components/Pager";
+import { paginate } from "@/lib/pagination";
+import type { ParticipantsQuery } from "@/lib/participants-query";
 
 export type OrgRow = { id: string; href: string; name: string; email: string; ratings: string[]; events: number; wins: number; profile: string };
-type Labels = { search: string; noResults: string; name: string; email: string; ratingHeads: string[]; events: string; wins: string; profile: string; all: string; verified: string; unclaimed: string; loadMore: string; refine: string };
+type Labels = { search: string; noResults: string; name: string; email: string; ratingHeads: string[]; events: string; wins: string; profile: string; all: string; verified: string; unclaimed: string; pager: PagerLabels };
 
-// Directorio para organizadores. La búsqueda, el filtro y «Ver más» viajan en la URL y los resuelve el servidor (miles de lazadores).
+// Directorio para organizadores. La búsqueda, el filtro y la página viajan en la URL y los resuelve el servidor (miles de lazadores).
 export function OrgParticipantsTable({ rows, total, query, l }: { rows: OrgRow[]; total: number; query: ParticipantsQuery; l: Labels }) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, start] = useTransition();
   const [q, setQ] = useState(query.q);
-  const go = (next: { q?: string; perfil?: string; n?: number }) => {
+  const go = (next: { q?: string; perfil?: string; p?: number }) => {
     const params = new URLSearchParams();
     const text = (next.q ?? q).trim();
     const perfil = next.perfil ?? query.perfil;
     if (text) params.set("q", text);
     if (perfil) params.set("perfil", perfil);
-    if (next.n) params.set("n", String(next.n));
+    if (next.p && next.p > 1) params.set("p", String(next.p)); // sin `p`, buscar o filtrar vuelve a la primera
     start(() => router.replace(params.size ? `${pathname}?${params}` : pathname, { scroll: false }));
   };
 
@@ -80,9 +82,7 @@ export function OrgParticipantsTable({ rows, total, query, l }: { rows: OrgRow[]
           </tbody>
         </table>
       </div>
-      {total > rows.length && (query.shown < PARTICIPANTS_MAX
-        ? <div className="mt-4 text-center"><button type="button" disabled={pending} onClick={() => go({ n: query.shown + PARTICIPANTS_PAGE })} className="min-h-11 rounded-full border border-line bg-white px-6 text-sm font-medium hover:border-ink disabled:opacity-60">{l.loadMore}</button></div>
-        : <p className="mt-4 text-center text-sm text-muted">{l.refine}</p>)}
+      <Pager at={paginate(total, query.page)} l={l.pager} disabled={pending} onPage={(page) => go({ q: query.q, p: page })} />
     </>
   );
 }

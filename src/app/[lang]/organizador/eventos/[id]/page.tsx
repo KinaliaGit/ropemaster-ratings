@@ -115,11 +115,11 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   };
   const removeButton = (r: Reg) => (e.status !== "finalizado" && (
     <RemoveRegistrationDialog action={removeRegistration} lang={lang} slug={e.id} id={r.id} name={r.name} category={r.category} paymentLabel={payLabel(r)} paid={r.paymentStatus === "pagado"}
-      l={{ button: rm.button, buttonShort: rm.buttonShort, title: rm.title, person: rm.person, payment: rm.payment, reasonLabel: rm.reasonLabel, reasonPlaceholder: rm.reasonPlaceholder, presets: rm.presets, other: rm.other, presetList: rm.presetList, refundWarning: rm.refundWarning, cancel: rm.cancel, confirm: rm.confirm, minChars: rm.minChars }} />
+      l={{ button: rm.button, title: rm.title, person: rm.person, payment: rm.payment, reasonLabel: rm.reasonLabel, reasonPlaceholder: rm.reasonPlaceholder, presets: rm.presets, other: rm.other, presetList: rm.presetList, refundWarning: rm.refundWarning, cancel: rm.cancel, confirm: rm.confirm, minChars: rm.minChars }} />
   ));
   const manyCategories = e.categories.length > 1; // con una sola categoría repetirla en cada fila no dice nada
   const roleText = (r: Reg) => (r.role ? t.roles[r.role as "header" | "heeler"] : "");
-  const rowMenu = (r: Reg) => (e.status !== "finalizado" && <MoreMenu label={`${t.org.ev.more}: ${r.name}`}><div className="px-1.5 py-1">{removeButton(r)}</div></MoreMenu>);
+  const rowMenu = (r: Reg) => (e.status !== "finalizado" && <MoreMenu label={`${t.org.ev.more}: ${r.name}`}>{removeButton(r)}</MoreMenu>);
   const sync = e.uuid ? await getResultsSyncInfo(e.uuid) : { count: 0, lastSyncAt: null, closedAt: null };
   // KIN-834: a un evento que se creó sin algún dato hoy obligatorio se le avisa qué falta (con resultados ya no se pueden poner rondas: no se pide).
   const gaps = e.status === "finalizado" ? [] : missingForPublish({ city: e.city, venue: e.venue, categories: e.categories.length, rounds: e.rounds ?? (sync.count > 0 ? 0 : null) });
@@ -273,7 +273,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
               {e.status !== "borrador" && e.uuid && (visibility === "privado" ? (
                 <section aria-labelledby="visibility" className="card mt-4 p-6" data-testid="org-visibility">
                   <EventVisibilityControl eventId={e.uuid} visibility={visibility} enrolled={enrolledPeople} canChange={e.status !== "finalizado"} l={t.org.invites.visibility} />
-                  <EventInvitations eventId={e.uuid} lang={lang} l={t.org.invites} rows={invitations.map((i) => ({ ...i, sentLabel: fmtDate(i.lastSentAt.slice(0, 10), lang) }))} />
+                  <EventInvitations eventId={e.uuid} lang={lang} l={t.org.invites} pager={t.common.pager} rows={invitations.map((i) => ({ ...i, sentLabel: fmtDate(i.lastSentAt.slice(0, 10), lang) }))} />
                 </section>
               ) : (
                 <details className="card group mt-4" data-testid="org-visibility">
@@ -287,7 +287,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                 </details>
               ))}
               <RegistrationList show={rows.length > 1} rows={rows.map((r) => ({ id: r.id, search: `${r.name} ${r.email ?? ""}`, paid: r.paymentStatus === "pagado", role: r.role ?? "" }))}
-                l={{ ...t.org.ev.filter, paid: t.org.ev.paid, role: t.org.ev.manualRole, header: t.roles.header, heeler: t.roles.heeler }}>
+                l={{ ...t.org.ev.filter, pager: t.common.pager, paid: t.org.ev.paid, role: t.org.ev.manualRole, header: t.roles.header, heeler: t.roles.heeler }}>
               <div className="mt-3 space-y-3 md:hidden">
                 {rows.length === 0 && <p className="rounded-2xl bg-sand p-4 text-muted">{t.org.ev.noneEnrolled}</p>}
                 {rows.map((r) => (

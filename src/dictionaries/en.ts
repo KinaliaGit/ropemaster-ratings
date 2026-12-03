@@ -3,7 +3,7 @@ import { MAX_UPLOAD_MB } from "@/lib/limits";
 
 export const en: Dict = {
   meta: { title: "Rope Master Ratings", description: "The global registry of ropers: rating, history and results from every event." },
-  common: { brand: "Rope Master", ratings: "Ratings", loading: "Loading…", back: "Back", of: "of" },
+  common: { brand: "Rope Master", ratings: "Ratings", loading: "Loading…", back: "Back", of: "of", pager: { nav: "Pagination", prev: "Previous", next: "Next", range: "{from}–{to} of {total}" } },
   roles: { legend: "Which role do you usually compete in?", header: "Header", heeler: "Heeler", both: "Both", favoriteLegend: "Which is your favorite role, the one you use most?", favorite: "favorite", undefined: "Not set" },
   nav: { panel: "My dashboard", payments: "Payments", series: "Series", arenas: "Arenas", myLazador: "My roper profile", createLazador: "Create my roper profile", events: "Events", participants: "Participants", myPanel: "My organizer dashboard", signInOrUp: "Sign in / Sign up", signIn: "Sign in", menu: "Menu", localApp: "Local app", myAccount: "My account", signOut: "Sign out", language: "Language" },
   promo: {
@@ -160,11 +160,6 @@ export const en: Dict = {
         closed: "Can't remove: the event is already closed.", failed: "Couldn't complete. Try again.",
       },
     },
-    activity: {
-      title: "Activity", event: "Event", type: "Action type", allEvents: "All events", allTypes: "Everything", today: "today", yesterday: "yesterday",
-      types: { inscripcion: "Sign-ups", pago: "Payments", rol: "Role changes", baja: "Removals" }, badge: { inscripcion: "Sign-up", pago: "Payment", rol: "Role change", baja: "Removed" },
-      empty: "There is no activity in your events yet.", noMatch: "No activity matches that filter.", loadError: "Could not load the activity. Please try again.",
-    },
     panel: { hello: "Hi,", toCollect: "to collect", tabs: { proximos: "Upcoming", pasados: "Past", borradores: "Drafts", series: "Series" }, seriesEvents: (n: number) => `${n} ${n === 1 ? "event" : "events"}`, seriesOpen: (n: number) => `${n} open`, tabEmpty: "No events in this tab.", noEnrolled: "No registrations", paidOf: (a: number, b: number) => `${a} of ${b} paid`, spots: (a: number, b: number) => `${a}/${b} spots`, waiting: (n: number) => `${n} waiting` },
     overview: {
       title: "Overview", nextSeries: "Next series", nextEvent: "Next event", events: "events", enrolledInSeries: "registered in the series", inDays: (n: number) => n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`,
@@ -172,7 +167,6 @@ export const en: Dict = {
       header: "Header", heeler: "Heeler", both: "Both", noRole: "No role", roles: "By role",
       payments: "Payments", pending: "Pending", paid: "Paid", collected: "Collected", toCollect: "To collect",
       states: "Your events", open: "Registration open", scheduled: "Scheduled", finished: "Finished", draft: "Drafts",
-      activity: "Recent activity", noActivity: "No activity yet.", enrolledAct: "registered for", removedAct: "left",
       todo: "To do", allClear: "All caught up.", unpaid: (n: number) => `${n} payment(s) to confirm`, noResults: "It already happened and has no results", noOpening: "No registration opening date",
       emptyTitle: "You have no series or events yet", emptyText: "Create your first series to get started; you add the events inside it.", createSeries: "Create my first series", createEvent: "Create an individual event",
       seePending: "See pending payments", seeEvents: "See my events", seeSeries: "See series", manage: "Manage", loadError: "We couldn't load the overview. Reload the page.",
@@ -236,7 +230,7 @@ export const en: Dict = {
       registration: "Registration", regOpen: "Open", regClosed: "Closed", regNotYet: "Coming soon", opensAt: "Opens on", partOfSeries: "Part of the series", closesAt: "Closes on", closesAtPast: "Closed on", noDeadline: "No deadline: open until you close it.", closeNow: "Close registration", reopen: "Reopen registration", reopenHint: "If the deadline has passed, reopening removes it; you can set another by editing the event.",
       role: "Role", manualPackages: "Packages", manualRole: "Role",
       remove: {
-        button: "Remove from event", buttonShort: "Remove", title: "Remove from event", person: "Registrant:", payment: "Payment:", reasonLabel: "Reason (the person will see it)", reasonPlaceholder: "Write the reason", presets: "Common reason", other: "Other (write below)",
+        button: "Remove from event", title: "Remove from event", person: "Registrant:", payment: "Payment:", reasonLabel: "Reason (the person will see it)", reasonPlaceholder: "Write the reason", presets: "Common reason", other: "Other (write below)",
         presetList: ["Payment not received", "Wrong or duplicate details", "Does not meet the category requirements", "Conduct against the rules", "Registered by mistake"],
         refundWarning: "This roper has already paid. The refund is done manually: it will be marked as refund pending.", cancel: "Cancel", confirm: "Remove from event", minChars: "Write at least 3 characters.",
         removedTitle: "Removed from the event", none: "Nobody has been removed from this event.", on: "On", by: "Paid", refundPending: "Refund pending", refundDone: "Refunded", markRefunded: "Mark refund done", undoRefund: "Undo",
@@ -270,7 +264,7 @@ export const en: Dict = {
       },
       danger: { title: "Delete series", text: "Its events are not deleted: they stay as standalone events, with their registrations and results.", confirm: "Delete the series" },
     },
-    dir: { all: "All", verifiedPlural: "Verified", unclaimedPlural: "Unclaimed", search: "Search by name, email or ID", refine: "To find someone else, search by name or email.", title: "Participants", blurb: "Global directory with contact details, visible to organizers only. Use it to register participants in your events.", name: "Name", email: "Email", rating: "Rating", events: "Events", wins: "Wins", profile: "Profile", verified: "Verified", unclaimed: "Unclaimed",
+    dir: { all: "All", verifiedPlural: "Verified", unclaimedPlural: "Unclaimed", search: "Search by name, email or ID", title: "Participants", blurb: "Global directory with contact details, visible to organizers only. Use it to register participants in your events.", name: "Name", email: "Email", rating: "Rating", events: "Events", wins: "Wins", profile: "Profile", verified: "Verified", unclaimed: "Unclaimed",
       addTitle: "Add participant", addBlurb: "Register them with their email so they appear in the directory and can claim their profile when they create their account.", addName: "Full name", addEmail: "Email", addEmailHint: "When the person creates their account with this email, they will claim their profile and history.",
       addConsent: "I have this person's permission to register their email.", addBtn: "Add", added: "Added:", duplicate: "That email is already registered to:",
       empty: "There are no participants in the directory yet.", errors: { unauthorized: "Only verified organizers can add participants.", invalid_name: "Enter the full name (2 to 80 characters).", invalid_email: "The email isn't valid.", consent: "You must confirm you have the person's permission.", failed: "Couldn't add them. Please try again." },
@@ -358,7 +352,7 @@ export const en: Dict = {
   live: {
     live: "Live", updated: "{a}s ago", final: "Finished", drawReady: "Draw is ready", round: "Round {a} of {b}", shortGoRound: "Short Go (round {a} of {b})", teams: "{a} of {b} teams done", notStarted: "Not started yet",
     tabNow: "Now", tabAverage: "Average", tabRound: "Round", tabDraw: "Draw", roundShort: "R{a}", shortGo: "Short Go",
-    justRoped: "Just roped", onDeck: "Up now", next: "Coming up", waiting: "The round has not started yet.", roundOver: "The round is over.", totalOn: "{total} on {n}", onCount: "on {n}", withAggregate: "Total {a}", withPenalty: "incl. {a} penalty", noAverage: "No average", placeInAverage: "#{a} in the average",
+    justRoped: "Just roped", onDeck: "Up now", next: "Coming up", waiting: "The round has not started yet.", roundOver: "The round is over.", totalOn: "{total} {on}", onOne: "in 1 round", onCount: "in {n} rounds", withAggregate: "Total {a}", withPenalty: "incl. {a} penalty", noAverage: "No average", placeInAverage: "#{a} in the average",
     toLead: "To take the lead, beat", leadAny: "Any time takes the lead", leadOut: "Can no longer take the average lead", leadNone: "Out of the average", leadFirst: "Opens the round", leadFirstHint: "Their time will be the one to beat",
     winRound: "To win the round, beat {a}", toTop3: "To make the top 3, beat {a}", top3Any: "Any time makes the top 3", top3Out: "Can no longer make the top 3",
     average: "Average leaders", finalAverage: "Final average", totalTime: "Total time", averagePartial: "Teams that have already roped this round.", roundLeaders: "Round leaders", noTimes: "No times yet.",

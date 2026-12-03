@@ -195,7 +195,7 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
                   <span className="min-w-0 flex-1 break-words text-sm font-medium">{r.name}{r.sub && <span className="block text-xs font-normal text-muted">{r.sub}</span>}</span>
                   <span className="shrink-0 text-right">
                     <span className={`block font-semibold tabular-nums ${r.dq ? "text-sm text-muted" : "text-lg"}`}>{r.result}</span>
-                    {(r.penalty || r.count) && <span className="block text-xs tabular-nums text-muted">{[r.penalty, r.count].filter(Boolean).join(" · ")}</span>}
+                    {r.penalty && <span className="block text-xs tabular-nums text-muted">{r.penalty}</span>}
                   </span>
                   {opens && <svg aria-hidden viewBox="0 0 24 24" className={`size-4 shrink-0 text-muted transition motion-reduce:transition-none ${open === r.id ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 9 7 7 7-7" /></svg>}
                 </>
@@ -244,7 +244,7 @@ function Step({ r, first, open, onToggle }: { r: ResultItem; first: boolean; ope
         <span className="text-sm font-semibold text-brand-hot">{r.place}</span>
         <span className="mt-1 line-clamp-2 w-full break-words text-xs leading-snug">{r.name}</span>
         <span className={`mt-1.5 font-semibold tabular-nums ${r.dq ? "text-sm text-muted" : "text-lg sm:text-xl"}`}>{r.result}</span>
-        <span className="min-h-4 text-xs tabular-nums text-muted">{[r.penalty, r.count].filter(Boolean).join(" · ")}</span>
+        <span className="min-h-4 text-xs tabular-nums text-muted">{r.penalty}</span>
       </button>
     </li>
   );

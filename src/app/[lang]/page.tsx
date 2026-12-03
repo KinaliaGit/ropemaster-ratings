@@ -9,7 +9,8 @@ import { EventSearch } from "@/components/EventSearch";
 import { matchesEvent, parseSearch } from "@/lib/search";
 import { arenaKey, collectArenas, parseArenaParam } from "@/lib/arena";
 import { RopeMasterPromo } from "@/components/RopeMasterPromo";
-import { isLiveToday, statusByDate } from "@/lib/event-time";
+import { isLiveNow, statusByDate } from "@/lib/event-time";
+import { listLiveEventIds } from "@/lib/data/live";
 import type { Lang } from "@/lib/format";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 import type { Dict } from "@/dictionaries/es";
@@ -19,7 +20,7 @@ async function Events({ lang, t, searchParams }: { lang: Lang; t: Dict; searchPa
   // Los datos públicos se leen al atender la visita, no al compilar (así el build no necesita conectarse a la base).
   await connection();
   // KIN-846: a lo público se suman los privados que ESTA persona puede ver (su base lo decide con `can_view_event`); sin sesión no hay ninguno.
-  const [publicEvents, session] = await Promise.all([listPublicEvents(), getSession()]);
+  const [publicEvents, session, liveIds] = await Promise.all([listPublicEvents(), getSession(), listLiveEventIds().catch(() => new Set<string>())]);
   const privateEvents = session ? await listPrivateEventsForViewer() : [];
   const seen = new Set(publicEvents.map((e) => e.id));
   const everything = [...publicEvents, ...privateEvents.filter((e) => !seen.has(e.id))];
@@ -33,11 +34,12 @@ async function Events({ lang, t, searchParams }: { lang: Lang; t: Dict; searchPa
   // KIN-656: "Próximos" solo con fecha de hoy o futura y el más cercano primero; los que ya pasaron se van solos a "Finalizados" (los más recientes primero).
   const byDate = (a: { date: string }, b: { date: string }) => a.date.localeCompare(b.date);
   const isOpen = (e: (typeof all)[number]) => statusByDate(e) === "publicado";
-  // KIN-768: los de hoy salen aparte, en «En vivo», y ya no se mezclan con los próximos.
-  const live = all.filter((e) => isLiveToday(e)).sort(byDate);
-  const open = all.filter((e) => isOpen(e) && !isLiveToday(e)).sort(byDate);
+  // «En vivo» solo si la app está mandando resultados ahora (hay foto en vivo); el resto, aunque sea de hoy, sigue en «Próximos».
+  const isLive = (e: (typeof all)[number]) => isLiveNow(e, liveIds);
+  const live = all.filter(isLive).sort(byDate);
+  const open = all.filter((e) => isOpen(e) && !isLive(e)).sort(byDate);
   const past = all.filter((e) => !isOpen(e)).sort((a, b) => byDate(b, a));
-  // Pestañas (?ver=vivo|proximos|finalizados). «En vivo» solo existe si hay eventos hoy y entonces se abre primero. Sin elegir y sin nada hoy:
+  // Pestañas (?ver=vivo|proximos|finalizados). «En vivo» solo existe si la app está publicando algún evento y entonces se abre primero. Sin elegir y sin nada hoy:
   // próximos, salvo que no haya y sí finalizados (p. ej. al buscar un evento que ya pasó).
   const asked = params.ver === "vivo" || params.ver === "finalizados" || params.ver === "proximos" ? params.ver : "";
   const view = asked && (asked !== "vivo" || live.length > 0) ? asked : live.length > 0 ? "vivo" : open.length === 0 && past.length > 0 ? "finalizados" : "proximos";
@@ -63,7 +65,7 @@ async function Events({ lang, t, searchParams }: { lang: Lang; t: Dict; searchPa
       {shown.length === 0 ? (
         <p className="mt-6 rounded-2xl bg-sand p-6 text-center text-muted">{query && all.length === 0 ? t.home.searchEmpty(query) : arena && all.length === 0 ? t.org.arenas.filter.empty : everything.length === 0 ? t.home.empty : t.home.tabEmpty}</p>
       ) : (
-        <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-4">{shown.map((e, i) => <EventCard key={e.id} e={e} lang={lang} t={t} eager={i < 4} />)}</div>
+        <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-4">{shown.map((e, i) => <EventCard key={e.id} e={e} live={isLive(e)} lang={lang} t={t} eager={i < 4} />)}</div>
       )}
       <RopeMasterPromo lang={lang} t={t} />
     </>

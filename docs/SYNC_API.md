@@ -567,12 +567,19 @@ deja de ofrecer «Ver resultados en vivo». Mismos permisos que el envío (`resu
 
 Si la app no tiene internet al apagar, queda pendiente y lo reintenta sola. Al volver a encender manda la foto completa otra vez.
 
-### `GET /api/eventos/<event_id>/en-vivo` (público)
+### `GET /api/eventos/<event_id>/en-vivo` (público y, en eventos privados, con sesión)
 
 Sin autenticación. Devuelve la foto lista para la pantalla (`LiveSnapshot` de `src/lib/live.ts`): lo mismo que se mandó, más `name`, `venue` (arena y ciudad
 del evento) y `updatedAt` (cuándo cambió por última vez). Responde con `ETag` (la revisión); con `If-None-Match` igual contesta `304` sin cuerpo.
-`Cache-Control: public, s-maxage=5, stale-while-revalidate=10`, así que el costo no crece con los espectadores. `404` si el evento no tiene foto, es un
-borrador, es privado o no existe (no se distinguen). `src/components/LiveView.tsx` es el consumo de referencia: sondea cada 5 s mientras la pestaña está
+`Cache-Control: public, s-maxage=5, stale-while-revalidate=10` en eventos públicos, así que el costo no crece con los espectadores. `404` si el evento no tiene foto, es un
+borrador, no tienes permiso para verlo o no existe (no se distinguen; el `404` nunca se cachea).
+
+**Eventos privados (KIN-859, migración `0071`).** La app sube la foto y los resultados de un evento privado igual que los de uno público (mismos endpoints, sin
+cambios en el contrato: no sube `contract_version`). Lo que cambia es quién los lee: la foto y los resultados de un evento privado los ven **solo su
+organizador, sus inscritos, quienes están en lista de espera y los invitados** (la regla única `can_view_event`), con su sesión en la web. Para cualquier otra
+persona (sin sesión, otro lazador, otro organizador) responde `404`. La respuesta de un privado es `Cache-Control: private, no-store` (+ `Vary: Cookie`): nunca
+se comparte ni se guarda en la CDN. Un resultado privado **jamás se hace público como atajo**: si el organizador quiere que lo vea todo el mundo, cambia el
+evento a público. `src/components/LiveView.tsx` es el consumo de referencia: sondea cada 5 s mientras la pestaña está
 a la vista, conserva la última foto y avisa si se cae la conexión.
 
 La página `/{lang}/eventos/{evento}/en-vivo` está siempre encendida (ya no hay bandera `LIVE_ENABLED`): el botón de la ficha del evento sale en cuanto la app publica

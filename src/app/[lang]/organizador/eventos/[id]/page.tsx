@@ -411,7 +411,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                 </div>
                 {e.uuid && e.status !== "borrador" && sync.count > 0 ? (
                   <Suspense fallback={<EnrolledSkeleton />}>
-                    <EventResultsSection slug={e.id} uuid={e.uuid} disciplines={resultDisciplines} lang={lang} t={t} />
+                    <EventResultsSection slug={e.id} uuid={e.uuid} disciplines={resultDisciplines} lang={lang} t={t} viewer />
                   </Suspense>
                 ) : <p className="mt-3 text-muted">{e.status === "borrador" ? t.org.res.notPublic : t.org.res.empty}</p>}
               </section>

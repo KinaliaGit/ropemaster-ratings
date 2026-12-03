@@ -2762,6 +2762,9 @@ console.log("— Resultados en vivo (0063, KIN-787)");
       ('${EBOR}','En vivo borrador','${OL}','borrador','e63-3',null,null, current_date, 'publico'),
       ('${EAJ}','En vivo de otro','${OL2}','publicado','e63-4',null,null, current_date, 'publico'),
       ('${EFIN}','En vivo finalizado','${OL}','finalizado','e63-5',null,null, current_date - 3, 'publico');
+    -- KIN-859: una persona inscrita en el evento privado (C) y otra sin relación con él (P2).
+    insert into event_categories (id, event_id, name, fee_cents) values ('ca630000-0000-0000-0000-000000000002', '${EPRIV}', 'Libre', 0);
+    insert into registrations (event_id, roper_id, category_id, amount_cents) values ('${EPRIV}', (select id from ropers where user_id = '${C}'), 'ca630000-0000-0000-0000-000000000002', 0);
   `);
   const svc = async (sql, params = []) => { await db.exec("reset role; set role service_role"); try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role"); } };
   const put = async (org, ev, rev, snap = { round: 1, rounds: 3, total: 2, done: 1, current: null, pending: [], standings: [] }) =>
@@ -2785,11 +2788,11 @@ console.log("— Resultados en vivo (0063, KIN-787)");
   await check("un evento de otro organizador NO guarda foto (not_found)", (await put(OL, EAJ, 1)).outcome === "not_found");
   await check("un evento inexistente NO guarda foto (not_found)", (await put(OL, "e6300000-0000-0000-0000-0000000000ff", 1)).outcome === "not_found");
   await check("un evento finalizado sí guarda su última foto", (await put(OL, EFIN, 1)).outcome === "stored");
-  await check("un evento privado guarda foto, aunque nadie la lea en público", (await put(OL, EPRIV, 1)).outcome === "stored");
+  await check("un evento privado guarda foto (la leen solo quienes pueden ver el evento)", (await put(OL, EPRIV, 1)).outcome === "stored");
   await check("una revisión en cero se rechaza", await fails("select * from public.app_put_live_snapshot($1, $2, 0, '{}'::jsonb)", [OL, EP], "inválida"));
   await check("una foto que no es objeto se rechaza", await fails("select * from public.app_put_live_snapshot($1, $2, 9, '[]'::jsonb)", [OL, EP], "inválida"));
 
-  // --- leer: solo eventos públicos publicados o finalizados
+  // --- leer: lo público lo ve cualquiera; un privado, solo quien puede ver el evento (KIN-859)
   await as("anon", null, `select revision, snapshot, event_name, venue, city from public.get_live_snapshot('${EP}')`, "anónimo lee la foto de un evento público", "some");
   const read = (await svc("select * from public.get_live_snapshot($1)", [EP]))[0];
   await check("la lectura trae el nombre y la arena reales del evento", read.event_name === "En vivo público" && read.venue === "Arena Uno" && read.city === "Monterrey");
@@ -2797,6 +2800,22 @@ console.log("— Resultados en vivo (0063, KIN-787)");
   await as("anon", null, `select * from public.get_live_snapshot('${EFIN}')`, "anónimo lee la foto de un evento finalizado", "some");
   await as("anon", null, `select * from public.get_live_snapshot('${EPRIV}')`, "anónimo NO lee la foto de un evento privado", "deny");
   await as("authenticated", OL2, `select * from public.get_live_snapshot('${EPRIV}')`, "otro organizador NO lee la foto de un evento privado", "deny");
+  await as("authenticated", OL, `select * from public.get_live_snapshot('${EPRIV}')`, "el organizador dueño SÍ lee la foto de su evento privado (KIN-859)", "some");
+  await as("authenticated", C, `select * from public.get_live_snapshot('${EPRIV}')`, "una persona inscrita SÍ lee la foto de su evento privado (KIN-859)", "some");
+  await as("authenticated", P2, `select * from public.get_live_snapshot('${EPRIV}')`, "otro lazador sin relación con el evento NO lee la foto de un privado (KIN-859)", "deny");
+  await check("la llave de servicio (sin sesión de nadie) NO abre un privado: una llamada olvidada no lo hace público", (await svc("select * from public.get_live_snapshot($1)", [EPRIV])).length === 0);
+  await check("el inscrito ve la MISMA foto que se guardó (no otra)", await (async () => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${C}', false); set role authenticated`);
+    try { const r = (await db.query("select revision, event_name from public.get_live_snapshot($1)", [EPRIV])).rows[0]; return Number(r.revision) === 1 && r.event_name === "En vivo privado"; } finally { await db.exec("reset role"); }
+  })());
+  await db.exec(`update events set visibility = 'publico' where id = '${EPRIV}'`);
+  await as("anon", null, `select * from public.get_live_snapshot('${EPRIV}')`, "si el evento pasa de privado a público, cualquiera lo lee (KIN-859, caso especial)", "some");
+  await db.exec(`update events set visibility = 'privado' where id = '${EPRIV}'`);
+  await as("anon", null, `select * from public.get_live_snapshot('${EPRIV}')`, "y si vuelve a privado, el anónimo deja de verlo", "deny");
+  await db.exec(`update events set status = 'borrador' where id = '${EPRIV}'`);
+  await as("authenticated", C, `select * from public.get_live_snapshot('${EPRIV}')`, "un privado que vuelve a borrador deja de verse hasta para el inscrito", "deny");
+  await as("authenticated", OL, `select * from public.get_live_snapshot('${EPRIV}')`, "y para su propio dueño (la foto solo sirve publicada o finalizada)", "deny");
+  await db.exec(`update events set status = 'publicado' where id = '${EPRIV}'`);
   await as("anon", null, `select * from public.get_live_snapshot('${EBOR}')`, "anónimo NO lee la foto de un borrador", "deny");
   await as("anon", null, "select * from public.get_live_snapshot('e6300000-0000-0000-0000-0000000000ff')", "un evento sin foto o inexistente contesta vacío", "deny");
   await db.exec(`update events set status = 'borrador' where id = '${EP}'`);

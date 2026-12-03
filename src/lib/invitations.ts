@@ -50,3 +50,9 @@ export const inviteSubtitle = (parts: (string | null | undefined)[]): string => 
 export function nextPopup(items: InviteNotice[], dismissed: ReadonlySet<string>): InviteNotice | null {
   return items.find((i) => !i.seen && !dismissed.has(i.eventId)) ?? null;
 }
+
+/** «Entrar» como participante; si la dirección era la de un evento, con `next` para volver a él en el mismo idioma elegido. */
+export function signInHref(lang: "es" | "en", pathname: string | null): string {
+  const slug = /^\/(?:es|en)\/eventos\/([A-Za-z0-9-]+)\/?$/.exec(pathname ?? "")?.[1];
+  return `/${lang}/entrar?role=participante${slug ? `&next=${encodeURIComponent(`/${lang}/eventos/${slug}`)}` : ""}`;
+}

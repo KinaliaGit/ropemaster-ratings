@@ -37,6 +37,16 @@ body {
 h1, h2, h3, .font-display { font-family: var(--font-inter), sans-serif; letter-spacing: -0.03em; font-weight: 600; }
 .font-mono { font-variant-numeric: tabular-nums; }
 
+/* KIN-851: mano en todo lo que se puede tocar y «no disponible» en lo deshabilitado. Va en la capa base para que lo hereden los componentes nuevos
+   y una utilidad `cursor-*` pueda cambiarlo. Los enlaces ya lo traen del navegador. */
+@layer base {
+  button, summary, select, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], [role="option"],
+  input:is([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="reset"], [type="file"], [type="date"], [type="time"]),
+  label:has(input:is([type="checkbox"], [type="radio"], [type="file"])),
+  input::-webkit-calendar-picker-indicator, input::file-selector-button { cursor: pointer; }
+  :is(button, input, select, textarea):disabled, [aria-disabled="true"], label:has(input:disabled) { cursor: not-allowed; }
+}
+
 /* Superficie blanca con borde fino, sin sombras */
 .card { background: #fff; border: 1px solid var(--line); border-radius: 20px; }
 .card-link { transition: border-color 0.2s; }

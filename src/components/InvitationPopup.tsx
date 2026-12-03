@@ -1,14 +1,17 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { InvitationActions, type InviteLabels } from "@/components/InvitationActions";
 import { markInvitationSeenAction } from "@/lib/invitation-actions";
+import { isChoosingPassword } from "@/lib/password-reset";
 import { nextPopup, type InviteNotice } from "@/lib/invitations";
 
 // Aviso emergente al entrar con sesión (KIN-753): «Te invitaron a un evento privado» con Inscribirme, Ver evento y Rechazar. Sale una invitación a la vez y solo las que todavía no se
 // le mostraron. Cerrarlo (con la X, Escape o tocando afuera) la marca como vista: ya no vuelve a salir emergente, pero sigue en la campana hasta que responda.
 export function InvitationPopup({ lang, items, l }: { lang: string; items: InviteNotice[]; l: InviteLabels }) {
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
-  const current = nextPopup(items, dismissed);
+  const waiting = isChoosingPassword(usePathname()); // KIN-838: sale después de guardar la contraseña
+  const current = waiting ? null : nextPopup(items, dismissed);
   return current ? <Popup key={current.eventId} lang={lang} item={current} l={l} onClose={(id) => setDismissed((d) => new Set(d).add(id))} /> : null;
 }
 

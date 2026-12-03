@@ -84,7 +84,7 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
           <h2 id="mis-eventos" className="scroll-mt-24 text-xl font-semibold">{t.org.myEvents}</h2>
           {arenaOptions.length > 1 && (
-            <PickerMenu key={arena} testId="arena-filter" align="right" label={t.org.arenas.filter.label} value={arenaName} current={arena}
+            <PickerMenu key={arena} testId="arena-filter" search={{ placeholder: t.org.arenas.picker.search, none: t.org.arenas.picker.none }} align="right" label={t.org.arenas.filter.label} value={arenaName} current={arena}
               options={[{ key: "", name: t.org.arenas.filter.all }, ...arenaOptions].map((a) => ({ key: a.key, name: a.name, href: `/${lang}/organizador?${new URLSearchParams({ ...(a.key ? { arena: a.key } : {}), ...(asked ? { ver: asked } : {}) })}` }))} />
           )}
         </div>

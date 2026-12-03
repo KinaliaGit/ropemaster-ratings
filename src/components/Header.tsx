@@ -59,7 +59,7 @@ async function Account({ lang, t }: { lang: Lang; t: Dict }) {
   );
 }
 
-// Enlaces de la barra. El organizador ve su panel (ahí están sus eventos), los eventos públicos, el directorio de participantes y
+// Enlaces de la barra. El organizador ve su panel (ahí están sus eventos), «Eventos» (la portada), el directorio de participantes y
 // los pagos; los demás, las páginas públicas. Cada página vuelve a comprobar el permiso.
 const publicItems = (lang: Lang, t: Dict): NavItem[] => [
   { href: `/${lang}`, label: t.nav.events, exact: true },
@@ -71,7 +71,7 @@ function barItems(lang: Lang, t: Dict, organizer: boolean): NavItem[] {
   const base = `/${lang}/organizador`;
   return [
     { href: base, label: t.nav.panel, except: [`${base}/pagos`] },
-    { href: `/${lang}`, label: t.nav.publicEvents, exact: true }, // la portada pública de eventos
+    { href: `/${lang}`, label: t.nav.events, exact: true }, // la portada pública de eventos
     publicItems(lang, t)[1], // Participantes: el mismo directorio que ve todo el mundo, con la info de cada lazador
     { href: `${base}/pagos`, label: t.nav.payments },
   ];

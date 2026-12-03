@@ -1,8 +1,9 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { ensureProfile } from "@/lib/account";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { isRecoveryType, recoveryDestination } from "@/lib/password-reset";
+import { isRecoveryType, recoveryDestination, RECOVERY_COOKIE } from "@/lib/password-reset";
 
 // Enlace del correo de confirmación (y el de recuperar la contraseña, `type=recovery`). Acepta el formato con `token_hash` (plantilla de correo propia) y el de `code` (PKCE).
 // Confirma, deja la sesión iniciada, crea el perfil si hace falta y lleva a su espacio.
@@ -19,6 +20,9 @@ export async function GET(request: Request) {
     let verified = false;
     if (tokenHash) verified = !(await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash })).error;
     else if (code) verified = !(await supabase.auth.exchangeCodeForSession(code)).error;
+    // KIN-838: se anota que falta guardar la contraseña; mientras, la web no deja usar la sesión en otras páginas (ver proxy).
+    const userId = verified ? (await supabase.auth.getUser()).data.user?.id : undefined;
+    if (userId) (await cookies()).set(RECOVERY_COOKIE, userId, { httpOnly: true, sameSite: "lax", secure: url.protocol === "https:", path: "/", maxAge: 60 * 60 * 24 * 30 });
     redirect(recoveryDestination(lang, verified));
   }
   let ok = false;

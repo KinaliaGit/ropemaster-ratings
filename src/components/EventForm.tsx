@@ -105,6 +105,12 @@ export function EventForm({ lang, labels: l, disciplines, initial, arenas, arena
   );
 }
 
+// KIN-848: el campo de hora abre su selector al tocar cualquier parte, no solo el reloj. Un navegador sin selector (o que lo niegue) deja el campo como estaba.
+function openPicker(input: HTMLInputElement) {
+  if (input.disabled || input.readOnly) return;
+  try { input.showPicker?.(); } catch { /* se puede seguir escribiendo la hora */ }
+}
+
 function EventFields({ l, disciplines, initial, arenas, arenaLabels, values, invalid, pending, advOpen, setAdvOpen, photos, setPhotos, photoLabels, created }: {
   l: Labels; disciplines: Discipline[]; initial?: EventInitial; arenas: ArenaChoice[]; arenaLabels: ArenaLabels;
   values: FormValues | undefined; invalid: Invalid[]; pending: boolean; advOpen: boolean; setAdvOpen: (open: boolean) => void;
@@ -184,7 +190,7 @@ function EventFields({ l, disciplines, initial, arenas, arenaLabels, values, inv
       <label className="block text-sm font-medium">{l.name}{req}<input required name="name" maxLength={120} defaultValue={v("name", initial?.name)} {...a("name")} />{msg("name")}</label>
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <label className="block text-sm font-medium">{l.date}{req}<input required name="date" type="date" defaultValue={v("date", initial?.date)} {...a("date")} />{msg("date")}</label>
-        <label className="block text-sm font-medium">{l.eventTime}{opt}<input name="eventTime" type="time" value={eventTime} onChange={(e) => setEventTime(e.target.value)} {...a("eventTime")} />{msg("eventTime")}</label>
+        <label className="block text-sm font-medium">{l.eventTime}{opt}<input name="eventTime" type="time" value={eventTime} onChange={(e) => setEventTime(e.target.value)} onClick={(e) => openPicker(e.currentTarget)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPicker(e.currentTarget); } }} {...a("eventTime")} />{msg("eventTime")}</label>
       </div>
       <div>
         <ArenaFields arenas={arenas} labels={arenaLabels} initial={arenaInitial} invalid={bad("arena")} describedBy="err-arena" />

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { isNewer, NOTICES_CHANGED as CHANGED, seenKeyFor, showBanner, type Unread } from "@/lib/notices";
+import { isChoosingPassword } from "@/lib/password-reset";
 import { playChime, unlockSound } from "@/lib/chime";
 
 const POLL_MS = 30_000;
@@ -13,7 +14,8 @@ type Props = Unread & { userId: string; href: string; text: string; linkLabel: s
 // Además consulta cada rato si cayó uno nuevo: suena y se actualiza la página. Lo visto se recuerda en este navegador, por cuenta.
 export function NoticeWatcher({ userId, count, latest, href, text, linkLabel }: Props) {
   const router = useRouter();
-  const onNotices = usePathname() === href;
+  const pathname = usePathname();
+  const onNotices = pathname === href;
   const seenKey = seenKeyFor(userId);
   // En el servidor no se sabe qué se vio: `undefined` deja el texto oculto y así no parpadea al cargar.
   const seen = useSyncExternalStore(subscribe, () => localStorage.getItem(seenKey), () => undefined);
@@ -53,7 +55,7 @@ export function NoticeWatcher({ userId, count, latest, href, text, linkLabel }: 
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [router, receive]);
 
-  if (onNotices || seen === undefined || !showBanner({ count, latest }, seen)) return null;
+  if (onNotices || isChoosingPassword(pathname) || seen === undefined || !showBanner({ count, latest }, seen)) return null;
   return (
     <div role="status" className="bg-brand-soft px-5 py-2 text-center text-sm font-medium">
       {text} · <Link href={href} className="underline hover:text-brand-hot">{linkLabel}</Link>

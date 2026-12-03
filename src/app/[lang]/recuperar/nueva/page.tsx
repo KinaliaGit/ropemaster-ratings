@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import { setNewPassword } from "@/lib/auth-actions";
+import { cancelRecovery, setNewPassword } from "@/lib/auth-actions";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 import { MAX_PASSWORD, MIN_PASSWORD } from "@/lib/password-reset";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -28,6 +28,10 @@ async function Form({ props }: { props: PageProps<"/[lang]/recuperar/nueva"> }) 
         <label className="block text-sm font-medium">{r.newPassword}<input required type="password" name="password" autoComplete="new-password" minLength={MIN_PASSWORD} maxLength={MAX_PASSWORD} className={field} /></label>
         <label className="block text-sm font-medium">{r.confirmPassword}<input required type="password" name="confirm" autoComplete="new-password" minLength={MIN_PASSWORD} maxLength={MAX_PASSWORD} className={field} /></label>
         <button className="w-full rounded-full bg-ink py-3 text-sm font-medium text-white transition hover:bg-brand-hot">{r.save}</button>
+      </form>
+      <form action={cancelRecovery} className="mt-4 text-center">
+        <input type="hidden" name="lang" value={lang} />
+        <button className="inline-block py-2 text-sm font-medium text-brand-hot underline">{r.cancel}</button>
       </form>
     </div>
   );

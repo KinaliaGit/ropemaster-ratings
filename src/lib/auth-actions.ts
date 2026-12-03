@@ -1,12 +1,12 @@
 "use server";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { LEGAL } from "@/lib/legal";
 import { ensureProfile } from "@/lib/account";
 import { parseRatingInput } from "@/lib/rating-input";
 import { parseRoleChoice } from "@/lib/roles";
-import { isEmailShape, resetUpdateError, validateNewPassword } from "@/lib/password-reset";
+import { isEmailShape, RECOVERY_COOKIE, resetUpdateError, validateNewPassword } from "@/lib/password-reset";
 
 const lang = (v: FormDataEntryValue | null) => (v === "en" ? "en" : "es");
 const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -19,6 +19,7 @@ function safeNext(next: FormDataEntryValue | null, fallback: string) {
 // ---- Cuentas reales (organizadores y participantes) con correo y contraseña ----
 
 type Role = "organizador" | "participante";
+const endRecovery = async () => { (await cookies()).delete(RECOVERY_COOKIE); }; // KIN-838
 const roleOf = (v: FormDataEntryValue | null): Role => (v === "participante" ? "participante" : "organizador");
 const home = (l: string, role: Role) => `/${l}/${role === "organizador" ? "organizador" : "mi-cuenta"}`;
 
@@ -35,7 +36,8 @@ export async function signIn(formData: FormData) {
   const { data, error } = await supabase.auth.signInWithPassword({ email: str(formData.get("email"), 200), password: str(formData.get("password"), 100) });
   if (error || !data.user) return back(/confirm/i.test(error?.message ?? "") ? "unconfirmed" : "invalid");
   const profile = await ensureProfile(supabase, data.user);
-  if (!profile || (role === "organizador" && profile.role !== "organizador")) { await supabase.auth.signOut(); return back(profile ? "role" : "invalid"); }
+  if (!profile || (role === "organizador" && profile.role !== "organizador")) { await supabase.auth.signOut({ scope: "local" }); return back(profile ? "role" : "invalid"); }
+  await endRecovery();
   redirect(safeNext(next, home(l, role)));
 }
 
@@ -75,7 +77,7 @@ export async function registerAccount(formData: FormData) {
 
   const profile = await ensureProfile(supabase, data.user);
   if (!profile) {
-    await supabase.auth.signOut(); // no dejar una cuenta a medias (sin perfil, sin constancia o sin participante)
+    await supabase.auth.signOut({ scope: "local" }); // no dejar una cuenta a medias (sin perfil, sin constancia o sin participante)
     return fail("generic");
   }
   redirect(`${home(l, role)}?bienvenido=1`);
@@ -120,11 +122,20 @@ export async function setNewPassword(formData: FormData) {
   const { error } = await supabase.auth.updateUser({ password: str(formData.get("password"), 200) });
   if (error) redirect(`/${l}/recuperar/nueva?error=${resetUpdateError(error.message)}`);
   await supabase.auth.signOut({ scope: "others" });
+  await endRecovery();
   const profile = await ensureProfile(supabase, data.user);
   redirect(`${home(l, profile?.role === "organizador" ? "organizador" : "participante")}?contrasena=1`);
 }
 
+// KIN-838: salir de «elegir contraseña nueva» sin cambiarla. Solo cierra la sesión que abrió el enlace, no las de otros equipos.
+export async function cancelRecovery(formData: FormData) {
+  await (await createServerSupabase()).auth.signOut({ scope: "local" });
+  await endRecovery();
+  redirect(`/${lang(formData.get("lang"))}/entrar`);
+}
+
 export async function logout(formData: FormData) {
   await (await createServerSupabase()).auth.signOut();
+  await endRecovery();
   redirect(`/${lang(formData.get("lang"))}`);
 }

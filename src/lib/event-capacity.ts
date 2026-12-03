@@ -59,3 +59,13 @@ export const isFull = (enrolled: number, capacity: number | null | undefined): b
 
 /** "12/60" con límite, o solo "12" sin límite. */
 export const fmtEnrolled = (enrolled: number, capacity: number | null | undefined): string => (hasCapacityLimit(capacity) ? `${enrolled}/${capacity}` : String(enrolled));
+
+/**
+ * KIN-836: ¿por qué no cabe una inscripción más de este rol? "total" (evento lleno), "side" (su lado lleno) o null (sí cabe).
+ * Misma regla que `private.has_room` en la base, que es quien decide; esto solo evita ofrecer un botón que va a fallar.
+ */
+export function roomBlock(e: { capacity: number; capacityHeaders: number | null; capacityHeelers: number | null }, enrolledRoles: (string | null)[], role: string | null): "total" | "side" | null {
+  if (isFull(enrolledRoles.length, e.capacity)) return "total";
+  const cap = role === "header" ? e.capacityHeaders : role === "heeler" ? e.capacityHeelers : null;
+  return cap !== null && enrolledRoles.filter((r) => r === role).length >= cap ? "side" : null;
+}

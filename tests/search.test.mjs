@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchesEvent, matchesName, parseSearch } from "../src/lib/search.ts";
+import { matchesEvent, matchesName, parseSearch, withoutSearch } from "../src/lib/search.ts";
 
 const event = { name: "Las Tunas Thanksgiving", venue: "Lienzo San José", city: "Chihuahua", date: "2026-11-21" };
 
@@ -25,4 +25,10 @@ test("la búsqueda de la URL se recorta y se limita", () => {
   assert.equal(parseSearch("  ana  "), "ana");
   assert.equal(parseSearch("a".repeat(200)).length, 80);
   for (const bad of [undefined, null, ["a"], 3]) assert.equal(parseSearch(bad), "");
+});
+
+test("al vaciar la búsqueda se conservan los demás filtros (KIN-839)", () => {
+  assert.equal(withoutSearch("?ver=finalizados&q=ana&arena=la+loma"), "?ver=finalizados&arena=la+loma");
+  assert.equal(withoutSearch("?q=ana"), "");
+  assert.equal(parseSearch("   "), "");
 });

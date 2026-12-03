@@ -12,6 +12,14 @@ export function matchesName(name: string, query: string) {
 /** Lo que llega en la URL como búsqueda: texto recortado y con tope. */
 export const parseSearch = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : "");
 
+/** KIN-839: la misma dirección sin la búsqueda («?q=…»), conservando los demás filtros. */
+export function withoutSearch(search: string) {
+  const params = new URLSearchParams(search);
+  params.delete("q");
+  const rest = params.toString();
+  return rest ? `?${rest}` : "";
+}
+
 /** KIN-768: evento por nombre, arena, ciudad o fecha («noviembre», «dic 2026»), con las mismas reglas que las personas. */
 export function matchesEvent(e: { name: string; venue: string; city: string; date: string }, query: string) {
   const d = new Date(`${e.date}T00:00:00Z`);

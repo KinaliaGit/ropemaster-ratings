@@ -31,3 +31,9 @@ test("cualquier otro error de la base es un fallo al guardar", () => {
   assert.equal(dbErrorCode(null), "saveFailed");
   assert.equal(dbErrorCode(undefined), "saveFailed");
 });
+
+test("las rondas son obligatorias; se omiten solo si ya no se pueden poner (KIN-834)", () => {
+  assert.deepEqual(missingBasics({ ...ok, rounds: null }), ["roundsRequired"]);
+  assert.deepEqual(missingBasics({ ...ok, rounds: 3 }), []);
+  assert.deepEqual(missingBasics({ ...ok, rounds: undefined }), []);
+});

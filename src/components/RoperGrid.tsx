@@ -29,6 +29,10 @@ export function RoperGrid({ discipline, lang, initial, labels: l }: { discipline
   const key = query(discipline, settled, role).toString();
   const entry = data[key];
   const missing = entry === undefined;
+  // Mientras llega la búsqueda nueva se queda a la vista la anterior: quitarla hacía parpadear la pantalla.
+  const [previous, setPrevious] = useState(entry);
+  if (entry && entry !== previous) setPrevious(entry);
+  const view = entry ?? (failed === key ? undefined : previous);
 
   useEffect(() => {
     if (!missing || failed === key) return;
@@ -77,14 +81,14 @@ export function RoperGrid({ discipline, lang, initial, labels: l }: { discipline
       </div>
 
       <div className="mt-4" aria-live="polite" aria-busy={missing && failed !== key}>
-        {missing && failed !== key && (
+        {!view && failed !== key && (
           <div className="grid animate-pulse grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6" aria-hidden>{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="card h-36 bg-sand/60" />)}</div>
         )}
         {missing && failed === key && <p className="text-muted">{l.loadError}{" "}<button type="button" onClick={() => setFailed(null)} className="underline">{l.retry}</button></p>}
-        {entry && entry.rows.length === 0 && <p className="rounded-2xl bg-sand p-6 text-center text-muted">{l.noResults}</p>}
-        {entry && entry.rows.length > 0 && (
+        {view && view.rows.length === 0 && <p className="rounded-2xl bg-sand p-6 text-center text-muted">{l.noResults}</p>}
+        {view && view.rows.length > 0 && (
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6">
-            {entry.rows.map((r) => (
+            {view.rows.map((r) => (
               <li key={r.id} className="min-w-0">
                 <Link href={`/${lang}/participantes/${r.id}`} className="card card-link group flex h-full flex-col items-center px-1.5 pb-3 pt-4 text-center">
                   <span className="relative">

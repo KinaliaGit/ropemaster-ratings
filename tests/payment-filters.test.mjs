@@ -30,3 +30,7 @@ test("la consulta que vuelve del formulario solo conserva parámetros conocidos"
 test("si falló el cambio se marca el error", () => {
   assert.equal(sanitizePaymentsQuery("estado=pendiente", true), "estado=pendiente&pagoError=1");
 });
+
+test("una búsqueda con solo espacios cuenta como vacía (KIN-839)", () => {
+  assert.equal(parsePaymentFilters(from({ q: "   " })).q, "");
+});

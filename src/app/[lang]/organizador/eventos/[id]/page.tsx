@@ -118,7 +118,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const removeButton = (r: Reg, scope = false) => (e.status !== "finalizado" && (
     <RemoveRegistrationDialog action={removeRegistration} lang={lang} slug={e.id} id={r.id} name={r.name} category={scope ? [roleText(r), r.category].filter(Boolean).join(" · ") : r.category} paymentLabel={payLabel(r)} paid={r.paymentStatus === "pagado"}
       buttonLabel={scope && (r.role === "header" || r.role === "heeler") ? t.org.ev.removeAs[r.role] : undefined}
-      l={{ button: rm.button, buttonShort: rm.buttonShort, title: rm.title, person: rm.person, payment: rm.payment, reasonLabel: rm.reasonLabel, reasonPlaceholder: rm.reasonPlaceholder, presets: rm.presets, other: rm.other, presetList: rm.presetList, refundWarning: rm.refundWarning, cancel: rm.cancel, confirm: rm.confirm, minChars: rm.minChars }} />
+      l={{ button: rm.button, title: rm.title, person: rm.person, payment: rm.payment, reasonLabel: rm.reasonLabel, reasonPlaceholder: rm.reasonPlaceholder, presets: rm.presets, other: rm.other, presetList: rm.presetList, refundWarning: rm.refundWarning, cancel: rm.cancel, confirm: rm.confirm, minChars: rm.minChars }} />
   ));
   const manyCategories = e.categories.length > 1; // con una sola categoría repetirla en cada fila no dice nada
   const roleText = (r: Reg) => (r.role ? t.roles[r.role as "header" | "heeler"] : "");
@@ -126,9 +126,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   // cada acción (pagar, sacar) sigue siendo de UNA inscripción y dice de cuál rol es.
   const groups = groupRegistrations(rows);
   const groupMenu = (g: RegistrationGroup<Reg>) => (e.status !== "finalizado" && (
-    <MoreMenu label={`${t.org.ev.more}: ${g.regs[0].name}`}>
-      <div className="flex flex-col gap-1 px-1.5 py-1">{g.regs.map((r) => <div key={r.id}>{removeButton(r, g.regs.length > 1)}</div>)}</div>
-    </MoreMenu>
+    <MoreMenu label={`${t.org.ev.more}: ${g.regs[0].name}`}>{g.regs.map((r) => <div key={r.id}>{removeButton(r, g.regs.length > 1)}</div>)}</MoreMenu>
   ));
   const groupRoleText = (g: RegistrationGroup<Reg>) => (g.role === "both" ? t.roles.both : g.role ? t.roles[g.role] : "");
   const groupPayText = (g: RegistrationGroup<Reg>) => (g.paidCents > 0 ? t.org.ev.groupPaid(mxn(g.paidCents / 100, lang), mxn(g.totalCents / 100, lang)) : t.org.ev.groupPending(mxn(g.totalCents / 100, lang)));
@@ -286,7 +284,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
               {e.status !== "borrador" && e.uuid && (visibility === "privado" ? (
                 <section aria-labelledby="visibility" className="card mt-4 p-6" data-testid="org-visibility">
                   <EventVisibilityControl eventId={e.uuid} visibility={visibility} enrolled={enrolledPeople} canChange={e.status !== "finalizado"} l={t.org.invites.visibility} />
-                  <EventInvitations eventId={e.uuid} lang={lang} l={t.org.invites} rows={invitations.map((i) => ({ ...i, sentLabel: fmtDate(i.lastSentAt.slice(0, 10), lang) }))} />
+                  <EventInvitations eventId={e.uuid} lang={lang} l={t.org.invites} pager={t.common.pager} rows={invitations.map((i) => ({ ...i, sentLabel: fmtDate(i.lastSentAt.slice(0, 10), lang) }))} />
                 </section>
               ) : (
                 <details className="card group mt-4" data-testid="org-visibility">
@@ -300,7 +298,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                 </details>
               ))}
               <RegistrationList show={groups.length > 1} rows={groups.map((g) => ({ id: g.key, search: `${g.regs[0].name} ${g.regs[0].email ?? ""}`, paid: g.paid, role: g.role ?? "" }))}
-                l={{ ...t.org.ev.filter, paid: t.org.ev.paid, role: t.org.ev.manualRole, header: t.roles.header, heeler: t.roles.heeler }}>
+                l={{ ...t.org.ev.filter, pager: t.common.pager, paid: t.org.ev.paid, role: t.org.ev.manualRole, header: t.roles.header, heeler: t.roles.heeler }}>
               <div className="mt-3 space-y-3 md:hidden">
                 {rows.length === 0 && <p className="rounded-2xl bg-sand p-4 text-muted">{t.org.ev.noneEnrolled}</p>}
                 {groups.map((g) => {

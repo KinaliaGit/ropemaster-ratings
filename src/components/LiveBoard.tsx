@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { LiveSnapshot, LiveTeam } from "@/lib/live";
-import { aggregateAt, filterTurns, goalFor, headCount, isInTeam, phaseOf, placeOf, ropersOf, roundBest, roundsWithTurns, teamKey, turnsOf, type LivePhase, type Turn } from "@/lib/live-board";
+import { aggregateAt, filterTurns, goalFor, headCount, isInTeam, phaseOf, placeOf, ropersOf, roundBest, roundsWithTurns, teamKey, teamRounds, turnsOf, type LivePhase, type Turn } from "@/lib/live-board";
 import { fmtTime, initials } from "@/lib/people";
+import { onRounds } from "@/lib/rounds-count";
 import { matchesName } from "@/lib/search";
 import type { Dict } from "@/dictionaries/es";
 
@@ -103,7 +104,7 @@ function Now({ data, me, labels: l }: { data: LiveSnapshot; me: string; labels: 
               <p className="min-w-0 flex-1 break-words font-semibold leading-snug sm:text-lg"><Names team={current} me={me} labels={l} /></p>
               {current.totalMs !== null && (
                 <p className="shrink-0 text-right"><span className="block font-semibold tabular-nums sm:text-lg">{fmtTime(current.totalMs)}</span>
-                  <span className="text-xs text-muted">{headCount(data, current) > 0 ? fill(headCount(data, current) === 1 ? l.statTotalOnOne : l.statTotalOnMany, { n: headCount(data, current) }) : l.statTotal}</span></p>
+                  <span className="text-xs text-muted">{headCount(data, current) > 0 ? fill(l.statTotalOn, { n: headCount(data, current) }) : l.statTotal}</span></p>
               )}
             </div>
             <Target data={data} team={current} labels={l} />
@@ -142,6 +143,11 @@ function Target({ data, team, labels: l }: { data: LiveSnapshot; team: LiveTeam;
 function Average({ data, phase, me, labels: l }: { data: LiveSnapshot; phase: LivePhase; me: string; labels: Labels }) {
   const [first, second, third] = data.standings;
   const [all, setAll] = useState(false);
+  // La lista dice el resultado; los tiempos por ronda salen al tocar un equipo.
+  const [open, setOpen] = useState("");
+  const toggle = (key: string) => setOpen((v) => (v === key ? "" : key));
+  const keyOf = (team: LiveTeam) => `${team.n}-${teamKey(team)}`;
+  const shown = data.standings.find((team) => keyOf(team) === open);
   const final = phase === "final";
   const limit = final && !all ? TOP : undefined;
   // Con short-go no todos llegan a la última ronda: al ver todos los resultados también salen esos equipos.
@@ -158,17 +164,24 @@ function Average({ data, phase, me, labels: l }: { data: LiveSnapshot; phase: Li
       {!first ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{l.noTimes}</p> : (
         <>
           <ol className="mt-3 grid grid-cols-[1fr_1.15fr_1fr] items-end gap-2">
-            <Step data={data} team={second} place={2} me={me} labels={l} />
-            <Step data={data} team={first} place={1} me={me} labels={l} />
-            <Step data={data} team={third} place={3} me={me} labels={l} />
+            <Step data={data} team={second} place={2} me={me} labels={l} open={open} onToggle={toggle} />
+            <Step data={data} team={first} place={1} me={me} labels={l} open={open} onToggle={toggle} />
+            <Step data={data} team={third} place={3} me={me} labels={l} open={open} onToggle={toggle} />
           </ol>
+          {shown && data.standings.indexOf(shown) < 3 && (
+            <div className="card mt-2 px-4 py-2">
+              <p className="py-1 text-sm font-semibold"><Names team={shown} me={me} labels={l} /></p>
+              <TeamRounds data={data} team={shown} labels={l} />
+            </div>
+          )}
           {data.standings.length > 3 && (
             <ol start={4} className="card mt-3 overflow-hidden">
               {data.standings.slice(3, limit).map((t, i) => (
-                <Row key={`${t.n}-${teamKey(t)}`} team={t} me={me} labels={l} place={t.totalMs === null ? "–" : i + 4} end={
-                  <><span className="block font-semibold tabular-nums">{t.totalMs === null ? l.noAverage : fmtTime(t.totalMs)}</span>
-                    {headCount(data, t) > 0 && <span className="text-xs text-muted">{fill(headCount(data, t) === 1 ? l.onCountOne : l.onCountMany, { n: headCount(data, t) })}</span>}</>
-                } />
+                <Row key={keyOf(t)} team={t} me={me} labels={l} place={t.totalMs === null ? "–" : i + 4}
+                  end={<span className="block font-semibold tabular-nums">{t.totalMs === null ? l.noAverage : fmtTime(t.totalMs)}</span>}
+                  open={open === keyOf(t)} onToggle={teamRounds(data, t).length > 0 ? () => toggle(keyOf(t)) : undefined}>
+                  <TeamRounds data={data} team={t} labels={l} />
+                </Row>
               ))}
             </ol>
           )}
@@ -399,7 +412,7 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 
 function TotalStat({ data, team, ms, labels: l }: { data: LiveSnapshot; team: Pair; ms: number; labels: Labels }) {
   const n = headCount(data, team);
-  return <Stat label={n > 0 ? fill(n === 1 ? l.statTotalOnOne : l.statTotalOnMany, { n }) : l.statTotal}>{fmtTime(ms)}</Stat>;
+  return <Stat label={n > 0 ? fill(l.statTotalOn, { n }) : l.statTotal}>{fmtTime(ms)}</Stat>;
 }
 
 // Un turno que ya pasó: lo que hizo en la ronda, cuánto acumula y en qué lugar va.
@@ -434,19 +447,28 @@ function PendingStats({ data, team, labels: l }: { data: LiveSnapshot; team: Liv
 }
 
 
-// «24.80 en 3 rondas»; sin los tiempos por ronda, solo el total.
+// «24.80 en 3»; sin los tiempos por ronda, solo el total.
 function total(data: LiveSnapshot, team: Pair, ms: number, l: Labels) {
   const count = headCount(data, team);
-  return count > 0 ? fill(count === 1 ? l.totalOnOne : l.totalOnMany, { total: fmtTime(ms), n: count }) : fmtTime(ms);
+  return count > 0 ? fill(l.totalOn, { total: fmtTime(ms), on: onRounds(l, count) }) : fmtTime(ms);
 }
 
-function Row({ team, me, labels: l, place, sub, end }: { team: Pair & { n: number }; me: string; labels: Labels; place?: number | string; sub?: React.ReactNode; end?: React.ReactNode }) {
-  return (
-    <li className="flex items-center gap-3 border-t border-line px-4 py-2.5 text-sm first:border-0">
+function Row({ team, me, labels: l, place, sub, end, open, onToggle, children }: { team: Pair & { n: number }; me: string; labels: Labels; place?: number | string; sub?: React.ReactNode; end?: React.ReactNode; open?: boolean; onToggle?: () => void; children?: React.ReactNode }) {
+  const body = (
+    <>
       {place !== undefined && <span className="w-5 shrink-0 font-semibold tabular-nums text-brand-hot">{place}</span>}
       <Turn n={team.n} label={l.turn} />
       <span className="min-w-0 flex-1 break-words"><Names team={team} me={me} labels={l} inline />{sub && <span className="block text-xs">{sub}</span>}</span>
       {end && <span className="shrink-0 text-right">{end}</span>}
+    </>
+  );
+  const line = "flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm";
+  return (
+    <li className="border-t border-line first:border-0">
+      {onToggle
+        ? <button type="button" onClick={onToggle} aria-expanded={open} className={`${line} hover:bg-sand/40`}>{body}<svg aria-hidden viewBox="0 0 24 24" className={`size-4 shrink-0 text-muted transition motion-reduce:transition-none ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 9 7 7 7-7" /></svg></button>
+        : <div className={line}>{body}</div>}
+      {open && <div className="border-t border-line bg-sand/40 px-4 py-1">{children}</div>}
     </li>
   );
 }
@@ -482,16 +504,38 @@ function RoundPills({ data, rounds, round, onPick, labels: l }: { data: LiveSnap
   return <div className="flex flex-wrap gap-2">{rounds.map((r) => <Pill key={r} on={r === round} onClick={() => onPick(r)}>{isShortGo(r) ? l.shortGo : fill(l.roundShort, { a: r })}</Pill>)}</div>;
 }
 
-// Un escalón del podio. El primero va en medio y más alto; el orden visual no cambia el que se lee (cada uno dice su lugar).
-function Step({ data, team, place, me, labels: l }: { data: LiveSnapshot; team: LiveTeam | undefined; place: number; me: string; labels: Labels }) {
-  if (!team) return <li aria-hidden />;
-  const count = headCount(data, team);
+// Una ronda por renglón, como en los resultados publicados.
+function TeamRounds({ data, team, labels: l }: { data: LiveSnapshot; team: Pair; labels: Labels }) {
   return (
-    <li value={place} className={`min-w-0 list-none rounded-2xl border px-2 text-center ${place === 1 ? "border-brand/30 bg-brand-soft py-5" : "border-line bg-white py-3"}`}>
+    <ul className="text-sm">
+      {teamRounds(data, team).map(({ round, run }) => (
+        <li key={round} className="flex items-baseline justify-between gap-3 border-t border-line py-2 first:border-0">
+          <span className="text-muted">{fill(l.roundShort, { a: round })}</span>
+          <span className="text-right font-semibold"><Time ms={run.timeMs} status={run.status} penaltyMs={run.penaltyMs} labels={l} /></span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Un escalón del podio. El primero va en medio y más alto; el orden visual no cambia el que se lee (cada uno dice su lugar).
+function Step({ data, team, place, me, labels: l, open, onToggle }: { data: LiveSnapshot; team: LiveTeam | undefined; place: number; me: string; labels: Labels; open: string; onToggle: (key: string) => void }) {
+  if (!team) return <li aria-hidden />;
+  const key = `${team.n}-${teamKey(team)}`;
+  const body = (
+    <>
       <span className="block text-sm font-semibold text-brand-hot">{place}</span>
       <span className="mt-1 block break-words text-xs leading-snug"><Names team={team} me={me} labels={l} /></span>
       <span className="mt-1.5 block text-base font-semibold tabular-nums">{team.totalMs === null ? l.noAverage : fmtTime(team.totalMs)}</span>
-      <span className="block text-xs text-muted">#{team.n}{count > 0 && ` · ${fill(count === 1 ? l.onCountOne : l.onCountMany, { n: count })}`}</span>
+      <span className="block text-xs text-muted">#{team.n}</span>
+    </>
+  );
+  const box = `block w-full rounded-2xl border px-2 text-center ${open === key ? "border-ink" : place === 1 ? "border-brand/30" : "border-line"} ${place === 1 ? "bg-brand-soft py-5" : "bg-white py-3"}`;
+  return (
+    <li value={place} className="min-w-0 list-none">
+      {teamRounds(data, team).length > 0
+        ? <button type="button" onClick={() => onToggle(key)} aria-expanded={open === key} className={`${box} hover:border-ink`}>{body}</button>
+        : <div className={box}>{body}</div>}
     </li>
   );
 }

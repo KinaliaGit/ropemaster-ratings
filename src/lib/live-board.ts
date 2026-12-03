@@ -61,6 +61,13 @@ export function headCount(s: LiveSnapshot, team: Pair): number {
   return perRound.filter(([run]) => run?.status === "ok").length;
 }
 
+/** El tiempo de un equipo en cada ronda que corrió. Vacío si la foto no los trae o la misma pareja corre más de una vez en una ronda. */
+export function teamRounds(s: LiveSnapshot, team: Pair): { round: number; run: LiveRun }[] {
+  const perRound = (s.results ?? []).map((r) => ({ round: r.round, runs: r.runs.filter((run) => teamKey(run) === teamKey(team)) }));
+  if (perRound.some(({ runs }) => runs.length > 1)) return [];
+  return perRound.flatMap(({ round, runs: [run] }) => (run ? [{ round, run }] : [])).sort((a, b) => a.round - b.round);
+}
+
 /**
  * Lo que un equipo acumula al terminar la ronda `round`. `ms` null: no tiene promedio (le falta una res o tuvo No Time o descalificación).
  * Devuelve null si no hay que mostrarlo: primera ronda (es el mismo tiempo), foto sin los tiempos por ronda, o la misma pareja dos veces.

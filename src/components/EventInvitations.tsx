@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Pager, type PagerLabels } from "@/components/Pager";
+import { paginate } from "@/lib/pagination";
 import { inviteToEventAction, removeInvitationAction, resendInvitationAction, suggestInviteEmailsAction } from "@/lib/invitation-actions";
 import type { InvitationRow } from "@/lib/data/invitations";
 import { activeToken, applySuggestion, SUGGEST_MIN_CHARS, visibleSuggestions, type InviteState, type Suggestion } from "@/lib/invitations";
@@ -19,7 +21,9 @@ const BADGE: Record<InviteState, string> = {
 
 // Tarjeta de invitaciones del organizador (KIN-753): pega correos, mira el estado de cada invitación, reenvía o quita. Estar invitado ya da acceso, sin aceptar nada. La base valida
 // todo (que el evento sea suyo y privado, los topes, el reenvío cada 24 h); aquí solo se muestra lo que contesta.
-export function EventInvitations({ eventId, lang, rows, l }: { eventId: string; lang: string; rows: InvitationItem[]; l: InvitationsLabels }) {
+export function EventInvitations({ eventId, lang, rows, l, pager }: { eventId: string; lang: string; rows: InvitationItem[]; l: InvitationsLabels; pager: PagerLabels }) {
+  const [page, setPage] = useState(1);
+  const at = paginate(rows.length, page);
   const router = useRouter();
   const removeDialog = useRef<HTMLDialogElement>(null);
   const [raw, setRaw] = useState("");
@@ -166,7 +170,7 @@ export function EventInvitations({ eventId, lang, rows, l }: { eventId: string; 
           <table className="w-full text-left text-sm" data-testid="invite-table">
             <thead><tr className="text-xs uppercase tracking-wider text-muted"><th className="py-2 pr-3 font-semibold">{l.table.email}</th><th className="py-2 pr-3 font-semibold">{l.table.state}</th><th className="py-2 pr-3 font-semibold">{l.table.sent}</th><th className="py-2 text-right font-semibold">{l.table.actions}</th></tr></thead>
             <tbody>
-              {rows.map((r) => (
+              {rows.slice(at.start, at.end).map((r) => (
                 <tr key={r.email} data-testid={`invite-row-${r.email}`} className="border-t border-line">
                   <td className="py-3 pr-3 break-all font-medium">{r.email}</td>
                   <td className="py-3 pr-3">
@@ -189,6 +193,7 @@ export function EventInvitations({ eventId, lang, rows, l }: { eventId: string; 
           </table>
         )}
       </div>
+      <Pager at={at} l={pager} onPage={setPage} />
 
       <dialog ref={removeDialog} aria-labelledby="invite-remove-title" data-testid="invite-remove-dialog"
         onClick={(e) => { if (e.target === removeDialog.current && !rowBusy) removeDialog.current?.close(); }}

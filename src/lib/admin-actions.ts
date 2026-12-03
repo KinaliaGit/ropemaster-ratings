@@ -1,4 +1,5 @@
 "use server";
+import { parsePage } from "@/lib/pagination";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -14,5 +15,9 @@ export async function setOrganizerVerified(formData: FormData) {
   if (!s?.isAdmin || typeof target !== "string" || !UUID.test(target)) redirect(`/${lang}/organizador`);
   const value = formData.get("value") === "true";
   const { error } = await (await createServerSupabase()).rpc("admin_set_organizer_verified", { target, value });
-  redirect(`/${lang}/organizador/admin${error ? "?error=1" : ""}`);
+  // KIN-847: se vuelve a las mismas páginas de las tablas; solo se aceptan sus dos números.
+  const asked = new URLSearchParams(String(formData.get("query") ?? ""));
+  const back = new URLSearchParams(["pend", "ver"].filter((k) => parsePage(asked.get(k) ?? "") > 1).map((k) => [k, asked.get(k)!]));
+  if (error) back.set("error", "1");
+  redirect(`/${lang}/organizador/admin${back.size ? `?${back}` : ""}`);
 }

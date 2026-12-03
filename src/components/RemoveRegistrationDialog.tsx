@@ -9,8 +9,10 @@ export type RemoveLabels = {
 
 // "Sacar del evento": diálogo de confirmación con el nombre, la categoría, el estado de pago y el motivo (obligatorio).
 // La página ya sabe quién puede verlo; la base vuelve a validar todo al enviar.
-export function RemoveRegistrationDialog({ action, lang, slug, id, name, category, paymentLabel, paid, l }: {
+export function RemoveRegistrationDialog({ action, lang, slug, id, name, category, paymentLabel, paid, l, buttonLabel }: {
   action: (formData: FormData) => void | Promise<void>; lang: string; slug: string; id: string; name: string; category: string; paymentLabel: string; paid: boolean; l: RemoveLabels;
+  /** KIN-842: con quien tiene dos inscripciones (Ambos) cada botón dice de cuál rol saca («Sacar como cabecero»). */
+  buttonLabel?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState("");
@@ -18,7 +20,7 @@ export function RemoveRegistrationDialog({ action, lang, slug, id, name, categor
   const ok = reason.trim().length >= 3;
   return (
     <>
-      <button type="button" onClick={() => ref.current?.showModal()} aria-label={`${l.button}: ${name}`} className="min-h-9 whitespace-nowrap rounded-full border border-line px-3 text-xs font-medium text-red-700 hover:border-red-700">{l.buttonShort}</button>
+      <button type="button" onClick={() => ref.current?.showModal()} aria-label={`${buttonLabel ?? l.button}: ${name}`} className="min-h-9 whitespace-nowrap rounded-full border border-line px-3 text-xs font-medium text-red-700 hover:border-red-700">{buttonLabel ?? l.buttonShort}</button>
       <dialog ref={ref} aria-labelledby={`rm-${id}`} className="m-auto w-[min(92vw,28rem)] rounded-2xl p-0 backdrop:bg-black/40">
         <form action={action} className="p-6">
           <h3 id={`rm-${id}`} className="text-lg font-semibold">{l.title}</h3>

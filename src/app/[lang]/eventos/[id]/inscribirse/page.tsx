@@ -4,7 +4,9 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { notFound, redirect } from "next/navigation";
 import { getEventForEnrollment } from "@/lib/data/events";
-import { listMyRegistrations, listMyWaitlist } from "@/lib/data/registrations";
+import { isEnrolledOrWaiting } from "@/lib/data/registrations";
+import { getSession } from "@/lib/session";
+import { EnrollSubmit } from "@/components/EnrollSubmit";
 import { mxn, type Lang } from "@/lib/format";
 import { fmtDeadline, isNotOpenYet, isRegistrationOpen, statusByDate } from "@/lib/event-time";
 import { Gate } from "@/components/Gate";
@@ -21,7 +23,8 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/eventos/[id]/insc
   const { id } = await props.params;
   const sp = await props.searchParams;
   const t = getDictionary(lang);
-  const e = await getEventForEnrollment(id); // KIN-753: un evento privado al que te invitaron también se abre aquí
+  // KIN-841: el evento y la sesión no dependen uno del otro y se leen juntos (getSession está en caché por visita: Gate recibe el mismo resultado).
+  const [e] = await Promise.all([getEventForEnrollment(id), getSession()]); // KIN-753: un evento privado al que te invitaron también se abre aquí
   if (!e) notFound();
   const regOpen = statusByDate(e) === "publicado" && isRegistrationOpen({ opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed }); // fecha pasada = cerrado (KIN-656)
   const full = isFull(e.enrolled, e.capacity); // KIN-726: con el cupo lleno el mismo formulario entra a la lista de espera (la base lo vuelve a comprobar)
@@ -31,8 +34,7 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/eventos/[id]/insc
       {async (s) => {
         // Quien ya está inscrito (o en la lista de espera) de este evento no vuelve a inscribirse: se le lleva a la página del evento, donde ve su rol y puede cambiarlo.
         if (s.roperId && e.uuid) {
-          const [mine, waiting] = await Promise.all([listMyRegistrations(s.roperId), listMyWaitlist()]);
-          if (mine.some((r) => r.event?.uuid === e.uuid) || waiting.some((w) => w.event?.slug === e.id)) redirect(`/${lang}/eventos/${e.id}`);
+          if (await isEnrolledOrWaiting(e.uuid, s.roperId)) redirect(`/${lang}/eventos/${e.id}`);
         }
         // KIN-793: en Lazada Sorteada TODOS eligen su rol y sus paquetes juntos, sea cual sea el rol de su perfil (viene marcado el del perfil, o el
         // favorito si es "Ambos"): con un solo rol, un número de paquetes; con "los dos", los paquetes de cada lado por separado.
@@ -86,7 +88,7 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/eventos/[id]/insc
               </label>
             )}
             {e.maxRoperRating !== null && <p className="text-xs text-muted">{t.event.maxRating}: <span className="tabular-nums">{e.maxRoperRating.toFixed(1)}</span></p>}
-            <button className="w-full rounded-full bg-brand py-3 font-semibold text-white hover:bg-brand-hot">{full ? t.enroll.joinWaitlist : t.enroll.submit}</button>
+            <EnrollSubmit label={full ? t.enroll.joinWaitlist : t.enroll.submit} pending={t.enroll.sending} />
             {!full && <p className="text-center text-xs text-muted">{STRIPE_ENABLED ? t.enroll.pendingNote : t.enroll.pendingNoteOffline}</p>}
           </form>}
         </div>

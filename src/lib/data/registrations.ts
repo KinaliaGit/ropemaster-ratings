@@ -81,6 +81,19 @@ export async function listMyRegistrations(roperId: string): Promise<MyRegistrati
   }));
 }
 
+// KIN-841: ¿esta persona ya está inscrita (o en la lista de espera) de ESTE evento? Dos lecturas mínimas y en paralelo, sin los datos de pago ni el detalle
+// del evento que traen listMyRegistrations y listMyWaitlist (la página de inscribirse solo necesita un sí o no). Se filtra por mi perfil de lazador porque al
+// organizador de un evento las reglas también le dejan leer las filas de todos sus inscritos. Si una lectura falla se trata como «no», y la base vuelve a
+// rechazar la repetición al inscribir (register_for_event: «already»).
+export async function isEnrolledOrWaiting(eventUuid: string, roperId: string): Promise<boolean> {
+  const supabase = await createServerSupabase();
+  const [reg, wait] = await Promise.all([
+    supabase.from("registrations").select("id").eq("event_id", eventUuid).eq("roper_id", roperId).limit(1),
+    supabase.from("event_waitlist").select("id").eq("event_id", eventUuid).eq("roper_id", roperId).limit(1),
+  ]);
+  return (reg.data?.length ?? 0) > 0 || (wait.data?.length ?? 0) > 0;
+}
+
 // ¿Cabe una inscripción más en cada lado (cabecero y pialador)? Solo sí o no por lado, nunca cuántos hay (0066, `events_role_room`): sirve para ofrecer «Cambiar rol» solo si el lado
 // de destino tiene lugar. Un evento que no se puede ver (borrador, privado ajeno) no aparece en el resultado. Hasta 50 eventos por llamada. Si la consulta falla, no se bloquea
 // nada: devuelve un mapa vacío y quien llama decide (la base vuelve a comprobar el cupo al cambiar).

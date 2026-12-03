@@ -19,10 +19,10 @@ async function enrollmentInput(formData: FormData) {
   const slug = String(formData.get("event") ?? "");
   const category = String(formData.get("category") ?? "");
   const back = (error: string) => redirect(`/${l}/eventos/${encodeURIComponent(slug)}/inscribirse?error=${error}`);
-  const s = await getSession();
+  // KIN-841: la sesión y el evento no dependen uno del otro y se leen juntos (las comprobaciones siguen en el mismo orden).
+  const [s, event] = await Promise.all([getSession(), getEventForEnrollment(slug)]);
   if (!s) redirect(`/${l}/entrar?role=participante&next=${encodeURIComponent(`/${l}/eventos/${slug}/inscribirse`)}`);
   if (!s.hasRoper) redirect(`/${l}/mi-cuenta?perfil=1`); // aún no tiene perfil de lazador: lo crea en Mi cuenta
-  const event = await getEventForEnrollment(slug);
   if (!event?.uuid || !UUID.test(category)) return back("invalid_category");
   if (statusByDate(event) !== "publicado") return back("registration_closed"); // fecha pasada (KIN-656); la base lo vuelve a validar
   // Quien tiene el rol "Ambos" elige con cuál entra a este evento (cabecero, pialador o los dos): son dos inscripciones si elige los dos.

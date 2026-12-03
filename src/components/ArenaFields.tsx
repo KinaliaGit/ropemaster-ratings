@@ -13,12 +13,14 @@ export function ArenaFields({ arenas, labels: l, initial, invalid = false, descr
   const [sel, setSel] = useState(initial?.arenaId && arenas.some((a) => a.id === initial.arenaId) ? initial.arenaId : "");
   const chosen = arenas.find((a) => a.id === sel);
   // KIN-774: el formulario de eventos marca la arena con borde rojo cuando el servidor la rechaza.
+  // KIN-834: la arena es obligatoria; la misma marca que los demás campos obligatorios del formulario.
+  const req = <span aria-hidden className="ml-0.5 text-red-700">*</span>;
   const input = invalid ? base.replace("border-line", "border-red-600") : base;
   const a11y = { "aria-invalid": invalid || undefined, "aria-describedby": invalid ? describedBy : undefined };
   return (
     <div className="space-y-4" data-testid="arena-fields">
       {arenas.length > 0 && (
-        <label className="block text-sm font-medium">{l.pick}
+        <label className="block text-sm font-medium">{l.pick}{req}
           <Select name="arenaId" value={sel} onChange={(e) => setSel(e.target.value)} wrapperClassName="mt-1" {...a11y}>
             <option value="">{l.newArena}</option>
             {arenas.map((a) => <option key={a.id} value={a.id}>{a.name}{a.city ? ` · ${a.city}` : ""}</option>)}
@@ -29,7 +31,7 @@ export function ArenaFields({ arenas, labels: l, initial, invalid = false, descr
         <>
           <input type="hidden" name="venue" value={chosen.name} />
           {chosen.city ? <input type="hidden" name="city" value={chosen.city} /> : (
-            <label className="block text-sm font-medium">{l.city}
+            <label className="block text-sm font-medium">{l.city}{req}
               <input required name="city" maxLength={80} defaultValue={initial?.city} className={input} {...a11y} />
               <span className="mt-1 block text-xs font-normal text-muted">{l.cityMissing}</span>
             </label>
@@ -37,8 +39,8 @@ export function ArenaFields({ arenas, labels: l, initial, invalid = false, descr
         </>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium">{l.name}<input required name="venue" maxLength={120} defaultValue={initial?.venue} className={input} {...a11y} /></label>
-          <label className="block text-sm font-medium">{l.city}<input required name="city" maxLength={80} defaultValue={initial?.city} className={input} {...a11y} /></label>
+          <label className="block text-sm font-medium">{l.name}{req}<input required name="venue" maxLength={120} defaultValue={initial?.venue} className={input} {...a11y} /></label>
+          <label className="block text-sm font-medium">{l.city}{req}<input required name="city" maxLength={80} defaultValue={initial?.city} className={input} {...a11y} /></label>
         </div>
       )}
     </div>

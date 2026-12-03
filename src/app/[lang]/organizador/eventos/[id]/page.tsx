@@ -17,7 +17,7 @@ import { RegistrationFilter } from "@/components/RegistrationFilter";
 import { ButtonDialog } from "@/components/ButtonDialog";
 import { MENU_ITEM } from "@/components/menu-styles";
 import { PaidStatus } from "@/components/PaidStatus";
-import { parseMissing, type MissingField } from "@/lib/event-publish";
+import { missingForPublish, parseMissing, type MissingField } from "@/lib/event-publish";
 import { deleteEvent, setEventStatus, setRegistrationOpen } from "@/lib/event-actions";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { promoteWaitlistEntry, removeRegistration, removeWaitlistEntry, setRemovalReenroll, setRemovalRefunded } from "@/lib/registration-actions";
@@ -36,7 +36,7 @@ import type { Dict } from "@/dictionaries/es";
 import type { Lang } from "@/lib/format";
 import { fmtDate, mxn } from "@/lib/format";
 import { formatRounds } from "@/lib/event-rounds";
-import { fmtEnrolled } from "@/lib/event-capacity";
+import { fmtEnrolled, hasCapacityLimit, roomBlock } from "@/lib/event-capacity";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 
 type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string>; tab: "inscritos" | "resultados" };
@@ -98,7 +98,13 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const rm = t.org.ev.remove;
   const wl = t.org.ev.waitlist;
   const espMsg = espera ? (wl.msg as Record<string, string>)[espera] ?? wl.msg.failed : null;
-  const room = e.capacity > 0 ? Math.max(0, e.capacity - rows.length) : 0; // lugares libres hoy: cuenta inscripciones, no a quienes esperan
+  const room = hasCapacityLimit(e.capacity) ? Math.max(0, e.capacity - rows.length) : null; // lugares libres hoy (null = sin límite): cuenta inscripciones, no a quienes esperan
+  const enrolledRoles = rows.map((r) => r.role);
+  // KIN-836: por qué esa persona no puede pasar todavía (según el cupo total y el de su lado).
+  const blockedText = (role: string | null) => {
+    const block = roomBlock(e, enrolledRoles, role);
+    return block === "total" ? wl.full : block === "side" ? wl.sideFull[role as "header" | "heeler"] : null;
+  };
   const sacadoMsg = sacado ? (rm.msg as Record<string, string>)[sacado] ?? rm.msg.failed : null;
   const payLabel = (r: Reg) => (r.paymentStatus === "pagado" ? `${t.org.ev.paidAmount} ${mxn(r.amountCents / 100, lang)} · ${t.pay.method[(r.paymentMethod ?? "efectivo") as "efectivo" | "transferencia" | "stripe"]}` : t.org.ev.pending);
   // KIN-749: en Lazada Sorteada cada inscripción es un rol con sus propios paquetes.
@@ -115,6 +121,8 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const roleText = (r: Reg) => (r.role ? t.roles[r.role as "header" | "heeler"] : "");
   const rowMenu = (r: Reg) => (e.status !== "finalizado" && <MoreMenu label={`${t.org.ev.more}: ${r.name}`}><div className="px-1.5 py-1">{removeButton(r)}</div></MoreMenu>);
   const sync = e.uuid ? await getResultsSyncInfo(e.uuid) : { count: 0, lastSyncAt: null, closedAt: null };
+  // KIN-834: a un evento que se creó sin algún dato hoy obligatorio se le avisa qué falta (con resultados ya no se pueden poner rondas: no se pide).
+  const gaps = e.status === "finalizado" ? [] : missingForPublish({ city: e.city, venue: e.venue, categories: e.categories.length, rounds: e.rounds ?? (sync.count > 0 ? 0 : null) });
   // KIN-753: visibilidad e invitaciones. Un borrador siempre nace público y no se invita; solo un evento privado tiene lista de invitados.
   const visibility = e.uuid && e.status !== "borrador" ? await getEventVisibility(e.uuid) : "publico";
   const invitations = e.uuid && visibility === "privado" ? await listEventInvitations(e.uuid) : [];
@@ -230,6 +238,13 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="mt-2 inline-block font-medium underline">{t.org.form.edit} →</Link>
                 </div>
               )}
+              {missing.length === 0 && gaps.length > 0 && (
+                <div data-testid="event-gaps" className="mt-6 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+                  <p className="font-medium">{t.org.ev.incompleteEvent}</p>
+                  <ul className="mt-1 list-disc pl-5">{gaps.map((m) => <li key={m}>{t.org.ev.missingField[m]}</li>)}</ul>
+                  <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="mt-2 inline-block font-medium underline">{t.org.form.edit} →</Link>
+                </div>
+              )}
               {pagoError && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{t.pay.error}</p>}
               {sacadoMsg && <p role="status" className={`mt-6 rounded-2xl p-4 text-sm ${["ok", "reenroll", "refund"].includes(sacado!) ? "bg-brand-soft font-medium" : "bg-red-50 text-red-800"}`}>{sacadoMsg}</p>}
               {justEdited && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{t.org.form.saved}</p>}
@@ -318,10 +333,12 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                 <section aria-labelledby="waitlist" className="mt-10" data-testid="org-waitlist">
                   <h2 id="waitlist" className="text-xl font-semibold">{wl.title} <span className="font-normal text-muted tabular-nums">({waitlist.length})</span></h2>
                   <p className="mt-1 text-sm text-muted">{wl.hint}</p>
-                  {waitlist.length > 0 && <p className="mt-2 text-sm font-medium" data-testid="waitlist-room">{room > 0 ? wl.room(room) : wl.full}</p>}
+                  {waitlist.length > 0 && room !== null && <p className="mt-2 text-sm font-medium" data-testid="waitlist-room">{room > 0 ? wl.room(room) : wl.full}</p>}
                   {espMsg && <p role="status" className={`mt-3 rounded-xl p-3 text-sm ${["ok", "removed"].includes(espera!) ? "bg-brand-soft font-medium" : "bg-red-50 text-red-800"}`}>{espMsg}</p>}
                   <div className="card mt-3 divide-y divide-line">
-                    {waitlist.map((w) => (
+                    {waitlist.map((w) => {
+                      const blocked = blockedText(w.role);
+                      return (
                       <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                         <div className="min-w-[14rem] flex-1">
                           <p><span className="mr-2 rounded-full bg-sand px-2 py-0.5 text-xs font-medium tabular-nums" title={wl.place}>#{w.place}</span><Link href={`/${lang}/participantes/${w.roperId}`} className="-my-1.5 inline-block py-1.5 font-semibold hover:text-brand-hot">{w.name}</Link></p>
@@ -331,7 +348,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                           <div className="flex items-center gap-2">
                             <form action={promoteWaitlistEntry}>
                               <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={e.id} /><input type="hidden" name="id" value={w.id} />
-                              <button disabled={room === 0} title={room === 0 ? wl.full : undefined} className="rounded-full bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-brand-hot disabled:cursor-not-allowed disabled:opacity-40">{wl.promote}</button>
+                              <button disabled={blocked !== null} aria-describedby={blocked ? `wl-${w.id}` : undefined} className="rounded-full bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-brand-hot disabled:cursor-not-allowed disabled:opacity-40">{wl.promote}</button>
                             </form>
                             <form action={removeWaitlistEntry}>
                               <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={e.id} /><input type="hidden" name="id" value={w.id} />
@@ -339,8 +356,10 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                             </form>
                           </div>
                         )}
+                        {e.status === "publicado" && blocked && <p id={`wl-${w.id}`} className="w-full text-xs text-amber-900" data-testid="waitlist-blocked">{blocked}</p>}
                       </div>
-                    ))}
+                      );
+                    })}
                     {waitlist.length === 0 && <p className="p-4 text-muted">{wl.empty}</p>}
                   </div>
                 </section>

@@ -1,4 +1,5 @@
 import { BackLink } from "@/components/BackLink";
+import { SearchInput } from "@/components/SearchInput";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -73,7 +74,9 @@ async function Content({ organizerId, lang, t, f, pagoError, done, shown, arena 
   const search = (
     <form method="get" action={home} className="mt-3 flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink" role="search" aria-label={p.filters}>
       {detail && <input type="hidden" name="estado" value={f.status} />}{!detail && <input type="hidden" name="estado" value="todos" />}{f.event && <input type="hidden" name="evento" value={f.event} />}
-      <input key={`q:${f.q}`} name="q" type="search" maxLength={80} defaultValue={f.q} placeholder={p.search} aria-label={p.search} className="min-h-10 min-w-0 flex-1 bg-transparent pl-3 text-sm outline-none" />
+      {/* Arena y pestaña viajan con la búsqueda para volver a ellas al vaciarla. */}
+      {arena && <input type="hidden" name="arena" value={arena} />}{done && <input type="hidden" name="cobro" value="completos" />}
+      <SearchInput applied={f.q} maxLength={80} placeholder={p.search} aria-label={p.search} className="min-h-10 min-w-0 flex-1 bg-transparent pl-3 text-sm outline-none" />
       <button className="min-h-10 rounded-full bg-brand px-4 text-sm font-medium text-white hover:bg-brand-hot">{p.apply}</button>
     </form>
   );

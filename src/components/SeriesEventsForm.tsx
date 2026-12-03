@@ -1,9 +1,11 @@
 "use client";
 import { useState } from "react";
 import { addSeriesEvents } from "@/lib/series-actions";
+import { Switch } from "@/components/form-controls";
+import { MAX_ROUNDS, MIN_ROUNDS_WITH_SHORT_GO } from "@/lib/event-rounds";
 
 export type SeriesEventsLabels = {
-  addTitle: string; addHint: string; name: string; date: string; opens: string; opensHint: string; addRow: string; removeRow: string; createDraft: string; createPublish: string; range: string; defaultName: string;
+  addTitle: string; addHint: string; name: string; date: string; opens: string; opensHint: string; addRow: string; removeRow: string; createDraft: string; createPublish: string; range: string; defaultName: string; rounds: string; roundsHint: string; shortGo: string;
 };
 type Row = { name: string; date: string; opens: string };
 
@@ -21,6 +23,8 @@ export function SeriesEventsForm({ lang, slug, seriesName, startDate, endDate, e
 }) {
   const label = (n: number) => `${seriesName} · ${l.defaultName} ${n}`.slice(0, 120);
   const [rows, setRows] = useState<Row[]>([{ name: label(existing + 1), date: startDate, opens: "" }]);
+  const [rounds, setRounds] = useState("");
+  const [shortGo, setShortGo] = useState(true);
   const set = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const add = () => {
     const prev = rows[rows.length - 1];
@@ -47,6 +51,14 @@ export function SeriesEventsForm({ lang, slug, seriesName, startDate, endDate, e
       </div>
       <button type="button" onClick={add} disabled={rows.length >= 30 - existing} className="mt-3 min-h-10 text-sm font-medium text-brand-hot disabled:opacity-40">{l.addRow}</button>
       <p className="mt-2 text-xs text-muted">{l.range} {startDate} → {endDate}</p>
+      <div className="mt-4 sm:max-w-xs">
+        <label className="block text-xs font-medium text-muted">{l.rounds}<span aria-hidden className="ml-0.5 text-red-700">*</span>
+          <input required name="rounds" type="number" min={shortGo ? MIN_ROUNDS_WITH_SHORT_GO : 1} max={MAX_ROUNDS} step={1} inputMode="numeric" value={rounds} onChange={(e) => setRounds(e.target.value)} className={`${field} mt-1 text-ink`} />
+        </label>
+        <div className="mt-2 flex items-center justify-between gap-3 text-sm"><span>{l.shortGo}</span><Switch on={shortGo} onChange={setShortGo} label={l.shortGo} /></div>
+        <input type="hidden" name="shortGo" value={String(shortGo)} />
+        <p className="mt-1 text-xs text-muted">{l.roundsHint}</p>
+      </div>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <button name="intent" value="draft" className="flex-1 rounded-full bg-sand py-3 text-sm font-medium transition hover:bg-line">{l.createDraft}</button>
         <button name="intent" value="publish" className="flex-1 rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-brand-hot">{l.createPublish}</button>

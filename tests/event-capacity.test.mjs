@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fmtEnrolled, hasCapacityLimit, isFull, parseCapacity, parseCapacityFields, MAX_CAPACITY } from "../src/lib/event-capacity.ts";
+import { fmtEnrolled, hasCapacityLimit, isFull, parseCapacity, parseCapacityFields, MAX_CAPACITY, roomBlock } from "../src/lib/event-capacity.ts";
 
 const form = (fields) => (name) => fields[name];
 
@@ -62,4 +62,14 @@ test("un evento sin límite (cupo 0 en la capa de datos) nunca se llena y se mue
   assert.equal(isFull(61, 60), true);
   assert.equal(fmtEnrolled(12, 0), "12");
   assert.equal(fmtEnrolled(12, 60), "12/60");
+});
+
+test("lista de espera: solo se puede pasar a alguien si cabe en total y en su lado (KIN-836)", () => {
+  const e = { capacity: 4, capacityHeaders: 2, capacityHeelers: 2 };
+  assert.equal(roomBlock(e, ["header", "header"], "header"), "side");
+  assert.equal(roomBlock(e, ["header", "header"], "heeler"), null);
+  assert.equal(roomBlock(e, ["header", "header", "heeler", "heeler"], "heeler"), "total");
+  assert.equal(roomBlock({ capacity: 2, capacityHeaders: null, capacityHeelers: null }, ["header"], "header"), null);
+  assert.equal(roomBlock({ capacity: 0, capacityHeaders: null, capacityHeelers: null }, ["header", null], "header"), null);
+  assert.equal(roomBlock({ capacity: 3, capacityHeaders: 0, capacityHeelers: 3 }, [], "header"), "side");
 });

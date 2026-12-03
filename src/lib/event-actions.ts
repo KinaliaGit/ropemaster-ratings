@@ -119,7 +119,7 @@ export async function createEvent(prev: EventFormState, formData: FormData): Pro
   const draw = drawFields(formData);
   if (typeof draw === "string") return back(draw === "invalid" ? "drawType" : draw);
   // Lo obligatorio se revisa junto y se devuelve TODO lo que falta o está mal, cada cosa con su mensaje.
-  const missing = missingBasics({ name, date, city, venue, categories: categories.length, disciplines: disciplines.length });
+  const missing = missingBasics({ name, date, city, venue, categories: categories.length, disciplines: disciplines.length, rounds: draw.rounds });
   if (missing.length) return back(missing);
   const eventTime = parseEventTime(formData.get("eventTime"));
   if (eventTime === "invalid") return back("eventTimeInvalid");
@@ -188,7 +188,7 @@ export async function updateEvent(prev: EventFormState, formData: FormData): Pro
   };
 
   const supabase = await createServerSupabase();
-  const { data: ev } = await supabase.from("events").select("id, status, timezone, event_series(slug)").eq("slug", eventSlug).eq("organizer_id", session.id).maybeSingle();
+  const { data: ev } = await supabase.from("events").select("id, status, timezone, rounds, event_series(slug)").eq("slug", eventSlug).eq("organizer_id", session.id).maybeSingle();
   if (!ev || ev.status === "finalizado") redirect(`/${l}/organizador`);
 
   const name = text(formData.get("name"), 120);
@@ -207,7 +207,9 @@ export async function updateEvent(prev: EventFormState, formData: FormData): Pro
   if (limit === "invalid") return back("ratingLimit");
   const draw = drawFields(formData);
   if (typeof draw === "string") return back(draw === "invalid" ? "drawType" : draw);
-  const missing = missingBasics({ name, date, city, venue, categories: rows.length, disciplines: disciplines.length });
+  // KIN-834: las rondas son obligatorias también al editar, salvo en un evento con resultados que nunca las tuvo: la base ya no deja ponerlas.
+  const { count: results } = await supabase.from("event_results").select("event_id", { count: "exact", head: true }).eq("event_id", ev.id);
+  const missing = missingBasics({ name, date, city, venue, categories: rows.length, disciplines: disciplines.length, rounds: results && ev.rounds === null ? undefined : draw.rounds });
   if (missing.length) return back(missing);
   const eventTime = parseEventTime(formData.get("eventTime"));
   if (eventTime === "invalid") return back("eventTimeInvalid");
@@ -260,14 +262,14 @@ export async function setEventStatus(formData: FormData) {
   if (session?.role !== "organizador" || !eventSlug) redirect(`/${l}/organizador`);
 
   const supabase = await createServerSupabase();
-  const { data: current } = await supabase.from("events").select("id, status, city, venue, capacity").eq("slug", eventSlug).eq("organizer_id", session.id).maybeSingle();
+  const { data: current } = await supabase.from("events").select("id, status, city, venue, rounds").eq("slug", eventSlug).eq("organizer_id", session.id).maybeSingle();
   if (!current || current.status === "finalizado") redirect(`/${l}/organizador`);
 
   const next = current.status === "borrador" ? "publicado" : "borrador";
   if (next === "publicado") {
     // Un borrador subido desde la app llega sin ciudad ni cupo: no se publica hasta completarlo (KIN-659).
     const { count } = await supabase.from("event_categories").select("id", { count: "exact", head: true }).eq("event_id", current.id);
-    const missing = missingForPublish({ city: current.city, venue: current.venue, categories: count ?? 0 });
+    const missing = missingForPublish({ city: current.city, venue: current.venue, categories: count ?? 0, rounds: current.rounds });
     if (missing.length) redirect(`/${l}/organizador/eventos/${eventSlug}?faltan=${missing.join(",")}`);
   }
   await supabase.from("events").update({ status: next }).eq("id", current.id);

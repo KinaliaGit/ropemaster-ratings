@@ -11,6 +11,7 @@ import { dbErrorCode } from "@/lib/event-required";
 import { missingSeriesBasics } from "@/lib/series-required";
 import { slugify } from "@/lib/slug";
 import { missingForPublish } from "@/lib/event-publish";
+import { parseRounds } from "@/lib/event-rounds";
 import { resolveArena } from "@/lib/arena-resolve";
 
 const lang = (v: FormDataEntryValue | null) => (v === "en" ? "en" : "es");
@@ -164,8 +165,16 @@ export async function addSeriesEvents(formData: FormData) {
     }
     items.push({ id: crypto.randomUUID(), slug: slugify(r.name), name: r.name, date: r.date, opens_at: opensAt });
   }
-  const { error } = await supabase.rpc("add_series_events", { p_series: s.id, p_events: items, p_publish: formData.get("intent") === "publish" });
+  // KIN-834: las rondas son obligatorias. La función de la base no las recibe: se crean como borrador, se les ponen las rondas y solo entonces se publican,
+  // así ningún evento queda publicado sin ellas.
+  const rounds = parseRounds(formData.get("rounds"), formData.get("shortGo"));
+  if (!rounds.ok) return back(rounds.error);
+  if (rounds.rounds === null) return back("roundsRequired");
+  const { error } = await supabase.rpc("add_series_events", { p_series: s.id, p_events: items, p_publish: false });
   if (error) return back(codeOf(error.message));
+  const ids = items.map((i) => i.id);
+  const { error: roundsError } = await supabase.from("events").update({ rounds: rounds.rounds, short_go: rounds.shortGo }).in("id", ids);
+  if (!roundsError && formData.get("intent") === "publish") await supabase.from("events").update({ status: "publicado" }).in("id", ids);
   updateTag("events");
   redirect(`/${l}/organizador/series/${seriesSlug}?agregados=${items.length}#eventos`);
 }
@@ -191,8 +200,8 @@ export async function publishSeriesDrafts(formData: FormData) {
   const s = await ownSeries(supabase, seriesSlug, session.id);
   if (!s) redirect(`/${l}/organizador?ver=series`);
   // Solo se publican los borradores completos (KIN-659): los subidos desde la app llegan sin ciudad ni cupo y se completan a mano.
-  const { data: drafts } = await supabase.from("events").select("id, city, venue, capacity, event_categories(id)").eq("series_id", s.id).eq("status", "borrador").eq("organizer_id", session.id);
-  const ready = (drafts ?? []).filter((d) => missingForPublish({ city: d.city, venue: d.venue, categories: d.event_categories?.length ?? 0 }).length === 0);
+  const { data: drafts } = await supabase.from("events").select("id, city, venue, rounds, event_categories(id)").eq("series_id", s.id).eq("status", "borrador").eq("organizer_id", session.id);
+  const ready = (drafts ?? []).filter((d) => missingForPublish({ city: d.city, venue: d.venue, categories: d.event_categories?.length ?? 0, rounds: d.rounds }).length === 0);
   const incomplete = (drafts ?? []).length - ready.length;
   if (ready.length) await supabase.from("events").update({ status: "publicado" }).in("id", ready.map((d) => d.id)).eq("organizer_id", session.id);
   updateTag("events");

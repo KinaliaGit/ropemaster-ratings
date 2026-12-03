@@ -11,7 +11,7 @@ export function parsePaymentFilters(get: (key: string) => string | null | undefi
   return {
     event: SLUG.test(event) ? event : null,
     status: status === "pagado" || status === "todos" ? status : "pendiente",
-    q: (get("q") ?? "").slice(0, 80),
+    q: (get("q") ?? "").trim().slice(0, 80),
   };
 }
 

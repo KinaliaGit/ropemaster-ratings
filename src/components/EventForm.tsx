@@ -24,7 +24,7 @@ type Labels = {
   chipCapNone: string; chipRatingNone: string; chipTeamNone: string; chipOpensNone: string; chipClosesNone: string; chipCloseAt: string; closesAtStart: string; chipCap: string; chipCapEach: string; chipCapSides: string;
   capTotal: string; capEach: string; capHeaders: string; capHeelers: string; capModeTotal: string; capModeEach: string; capModePer: string; capSummary: string; /* textos con marcadores {n} {h} {p} {t}: un componente de servidor no puede pasar funciones a uno de cliente */ chipRating: string; chipTeam: string; chipOpens: string; chipCloses: string; chipCloseEvent: string;
 };
-export type EventInitial = { arenaId?: string | null; slug: string; name: string; date: string; capacity: number; capacityHeaders: number | null; capacityHeelers: number | null; venue: string; city: string; description: string; paymentInfo: string; eventTime: string; opensMode: "publish" | "day"; opensOn: string; closeMode: CloseMode; closesOn: string; disciplines: string[]; maxRoperRating: number | null; drawType: "round_robin" | "lazada_sorteada"; shotsPerPackage: number | null; maxTeamRating: number | null; rounds: number | null; shortGo: boolean; drawLocked: boolean; cats: { id: string; name: string; fee: number }[] };
+export type EventInitial = { arenaId?: string | null; slug: string; name: string; date: string; capacity: number; capacityHeaders: number | null; capacityHeelers: number | null; venue: string; city: string; description: string; paymentInfo: string; eventTime: string; opensMode: "publish" | "day"; opensOn: string; closeMode: CloseMode; closesOn: string; disciplines: string[]; maxRoperRating: number | null; drawType: "round_robin" | "lazada_sorteada"; shotsPerPackage: number | null; maxTeamRating: number | null; rounds: number | null; shortGo: boolean; drawLocked: boolean; roundsOptional?: boolean; cats: { id: string; name: string; fee: number }[] };
 
 type Cat = { id: string; name: string; fee: number };
 type DrawType = "round_robin" | "lazada_sorteada";
@@ -229,8 +229,8 @@ function EventFields({ l, disciplines, initial, arenas, arenaLabels, values, inv
           {msg("catFee")}
         </label>
         <div>
-          <label className="block text-sm font-medium">{l.rounds}{opt}
-            <input name="rounds" type="number" min={shortGo ? MIN_ROUNDS_WITH_SHORT_GO : 1} max={MAX_ROUNDS} step={1} inputMode="numeric" value={roundsVal} onChange={(e) => setRoundsVal(e.target.value)} {...a("rounds")} />
+          <label className="block text-sm font-medium">{l.rounds}{initial?.roundsOptional ? opt : req}
+            <input name="rounds" required={!initial?.roundsOptional} type="number" min={shortGo ? MIN_ROUNDS_WITH_SHORT_GO : 1} max={MAX_ROUNDS} step={1} inputMode="numeric" value={roundsVal} onChange={(e) => setRoundsVal(e.target.value)} {...a("rounds")} />
           </label>
           <div className="mt-2 flex items-center justify-between gap-3 text-sm"><span>{l.shortGo}</span><Switch on={shortGo} onChange={setShortGo} label={l.shortGo} /></div>
           <input type="hidden" name="shortGo" value={String(shortGo)} />

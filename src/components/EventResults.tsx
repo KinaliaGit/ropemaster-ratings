@@ -49,7 +49,14 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
     return () => controller.abort();
   }, [pending, key, slug, current, lang, query]);
   const searching = q.trim() !== "";
-  const shown = searching ? found[key] ?? [] : entry?.rows ?? [];
+  // Mientras llega la respuesta se queda a la vista lo anterior (la búsqueda de antes o la lista completa): vaciarla hacía parpadear la pantalla.
+  const [previous, setPrevious] = useState<{ set: string; rows: ResultItem[] } | null>(null);
+  const answer = searching ? found[key] : undefined;
+  if (answer && answer !== previous?.rows) setPrevious({ set: current, rows: answer });
+  if (!searching && previous) setPrevious(null);
+  const matches = searching ? answer ?? (previous?.set === current ? previous.rows : undefined) : undefined;
+  const filtering = matches !== undefined;
+  const shown = matches ?? entry?.rows ?? [];
   const showAll = () => { setQ(""); setQuery(""); setOpen(null); };
 
   // Para ver todos los resultados, o decir quién fue mejor en una ronda, hacen falta todos: se piden las páginas que falten.
@@ -101,8 +108,8 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
   }
 
   // Podio: los tres primeros de la modalidad (no al buscar a alguien).
-  const podium = !searching && shown.length > 1 ? shown.slice(0, 3) : [];
-  const listed = shown.slice(podium.length, searching || all ? undefined : TOP);
+  const podium = !filtering && shown.length > 1 ? shown.slice(0, 3) : [];
+  const listed = shown.slice(podium.length, filtering || all ? undefined : TOP);
   const roundList = [...new Map((entry?.rows ?? []).flatMap((r) => r.rounds).map((x) => [x.key, x.label])).entries()].sort(([a], [b]) => Number(a[0] === "f") - Number(b[0] === "f") || Number(a.slice(1)) - Number(b.slice(1)));
   const roundKey = pickedRound && roundList.some(([k]) => k === pickedRound) ? pickedRound : roundList.at(-1)?.[0];
   const inRound = (entry?.rows ?? []).flatMap((r) => { const x = r.rounds.find((y) => y.key === roundKey); return x ? [{ r, x }] : []; })
@@ -156,7 +163,7 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
         </section>
       )}
       <div className={showRound ? "hidden" : "mt-4"} aria-live="polite" aria-busy={searching && (pending || q.trim() !== query)}>
-        {!searching && (
+        {!filtering && (
           <div className="flex items-baseline justify-between gap-3">
             <h3 className="text-lg font-semibold">{labels.finalAverage}</h3>
             <span className="text-xs text-muted">{labels.totalTime}</span>
@@ -175,7 +182,6 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
             <Detail r={r} full={full} state={rounds[r.id]} labels={labels} onShots={() => showShots(r.id)} onRetry={() => void loadRounds(r.id)} />
           </div>
         ))}
-        {searching && (pending || q.trim() !== query) && shown.length === 0 && <div className="mt-4 h-5 w-48 animate-pulse rounded bg-sand" aria-hidden />}
         {searching && searchFailed === key && <p className="mt-4 text-muted">{labels.loadError}{" "}<button type="button" onClick={() => setSearchFailed(null)} className="underline">{labels.retry}</button></p>}
         {searching && q.trim() === query && found[key]?.length === 0 && <p className="mt-4 rounded-2xl bg-sand p-4 text-muted">{labels.noRoper}</p>}
         {listed.length > 0 && (

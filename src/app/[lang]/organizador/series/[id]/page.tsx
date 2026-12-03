@@ -117,7 +117,7 @@ async function Manage({ s, id, lang, t, flags, shareUrl }: { s: Session; id: str
           {events.length < 30 && (
             <SeriesEventsForm
               lang={lang} slug={x.id} seriesName={x.name} startDate={x.startDate} endDate={x.endDate} existing={events.length} error={addError ?? undefined}
-              labels={{ addTitle: ev.addTitle, addHint: ev.addHint, name: ev.name, date: ev.date, opens: ev.opens, opensHint: ev.opensHint, addRow: ev.addRow, removeRow: ev.removeRow, createDraft: ev.createDraft, createPublish: ev.createPublish, range: ev.range, defaultName: ev.defaultName }}
+              labels={{ addTitle: ev.addTitle, addHint: ev.addHint, name: ev.name, date: ev.date, opens: ev.opens, opensHint: ev.opensHint, addRow: ev.addRow, removeRow: ev.removeRow, createDraft: ev.createDraft, createPublish: ev.createPublish, range: ev.range, defaultName: ev.defaultName, rounds: t.org.form.rounds, roundsHint: t.org.form.roundsHint, shortGo: t.org.form.shortGo }}
             />
           )}
         </div>

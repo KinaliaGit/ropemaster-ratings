@@ -7,8 +7,7 @@ import { countedRounds, type Round } from "@/lib/results-history";
 // (primera tanda) y el endpoint de "ver más", para que todo se vea igual venga de donde venga.
 export type ResultItem = {
   id: string; href: string | null; name: string; initials: string; photo: string | null; place: string;
-  sub: string | null; result: string; penalty: string | null; dq: boolean; hasRounds: boolean;
-  count: string | null; rounds: ResultRound[];
+  sub: string | null; result: string; penalty: string | null; dq: boolean; hasRounds: boolean; rounds: ResultRound[];
 };
 // Una ronda tal como sale en la tarjeta: «R2 · 9.80 · Acumulado 18.20» (el acumulado, desde la segunda).
 export type ResultRound = { key: string; label: string; value: string; timed: boolean; penalty: string | null; sum: string | null };
@@ -39,6 +38,5 @@ export function toResultItem(r: EventResultRow, lang: string, t: Dict, detail: R
     place: r.place != null ? String(r.place) : "–", sub: parts.length ? parts.join(" · ") : null,
     result: r.disqualified ? p.dq : fmtTime(r.timeMs), penalty: !r.disqualified && r.penaltyMs > 0 ? `+${fmtTime(r.penaltyMs)}` : null,
     dq: r.disqualified, hasRounds: r.hasRounds, rounds,
-    count: !r.disqualified && r.completedRuns ? fill(t.live.onCount, { n: r.completedRuns }) : null,
   };
 }

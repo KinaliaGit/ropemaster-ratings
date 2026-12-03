@@ -1,22 +1,37 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Pager, type PagerLabels } from "@/components/Pager";
 import { Select } from "@/components/Select";
+import { paginate } from "@/lib/pagination";
 import { matchesRegistration, type RegistrationQuery, type RegistrationRow } from "@/lib/registration-filter";
 
-export type RegistrationFilterLabels = { search: string; all: string; pending: string; paid: string; role: string; allRoles: string; header: string; heeler: string; none: string; clear: string };
+export type RegistrationFilterLabels = { search: string; all: string; pending: string; paid: string; role: string; allRoles: string; header: string; heeler: string; none: string; clear: string; pager: PagerLabels };
 
 const EMPTY: RegistrationQuery = { q: "", pago: "", rol: "" };
+// KIN-837: una acción que regresa con un aviso en la dirección vuelve a montar la página; aquí viaja el filtro de una a otra.
+let carry: { path: string; query: RegistrationQuery; page: number; at: number } | null = null;
 
 // Búsqueda y filtros sobre la lista ya dibujada por el servidor: oculta los `[data-row]` que no coinciden. Filtra en el navegador para que
-// la búsqueda no se pierda al marcar un pago (la página se vuelve a pedir, pero este estado se conserva).
+// la búsqueda no se pierda al marcar un pago ni al hacer otra acción de la página.
 export function RegistrationFilter({ rows, l, children }: { rows: (RegistrationRow & { id: string })[]; l: RegistrationFilterLabels; children: React.ReactNode }) {
-  const [query, setQuery] = useState(EMPTY);
+  const carried = () => (carry && carry.path === window.location.pathname && Date.now() - carry.at < 20_000 ? carry : null);
+  const [query, setFilter] = useState(() => carried()?.query ?? EMPTY);
+  const [page, setPage] = useState(() => carried()?.page ?? 1);
+  const setQuery = (next: RegistrationQuery) => { setFilter(next); setPage(1); }; // KIN-847: otro filtro, otra vez la primera página
   const list = useRef<HTMLDivElement>(null);
-  const shown = new Set(rows.filter((r) => matchesRegistration(r, query)).map((r) => r.id));
+  const matching = rows.filter((r) => matchesRegistration(r, query));
+  const at = paginate(matching.length, page);
+  const shown = new Set(matching.slice(at.start, at.end).map((r) => r.id));
 
   useEffect(() => { // en cada dibujo: las filas pueden haber cambiado
     list.current?.querySelectorAll<HTMLElement>("[data-row]").forEach((el) => { el.hidden = !shown.has(el.dataset.row!); });
   });
+
+  useEffect(() => {
+    const remember = () => { carry = { path: window.location.pathname, query, page, at: Date.now() }; };
+    document.addEventListener("submit", remember, true);
+    return () => document.removeEventListener("submit", remember, true);
+  }, [query, page]);
 
   const paid = rows.filter((r) => r.paid).length;
   const chips = [["", l.all, rows.length], ["pendiente", l.pending, rows.length - paid], ["pagado", l.paid, paid]] as const;
@@ -42,6 +57,7 @@ export function RegistrationFilter({ rows, l, children }: { rows: (RegistrationR
         <p role="status" className="mt-3 rounded-2xl bg-sand p-4 text-sm text-muted">{l.none} <button type="button" onClick={() => setQuery(EMPTY)} className="font-medium text-ink underline">{l.clear}</button></p>
       )}
       <div ref={list} hidden={shown.size === 0}>{children}</div>
+      <Pager at={at} l={l.pager} onPage={setPage} />
     </>
   );
 }

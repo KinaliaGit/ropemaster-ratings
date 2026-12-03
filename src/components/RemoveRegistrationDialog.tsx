@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Select } from "@/components/Select";
 
 export type RemoveLabels = {
-  button: string; buttonShort: string; title: string; person: string; payment: string; reasonLabel: string; reasonPlaceholder: string; presets: string; other: string;
+  button: string; title: string; person: string; payment: string; reasonLabel: string; reasonPlaceholder: string; presets: string; other: string;
   presetList: string[]; refundWarning: string; cancel: string; confirm: string; minChars: string;
 };
 
@@ -18,8 +18,11 @@ export function RemoveRegistrationDialog({ action, lang, slug, id, name, categor
   const ok = reason.trim().length >= 3;
   return (
     <>
-      <button type="button" onClick={() => ref.current?.showModal()} aria-label={`${l.button}: ${name}`} className="min-h-9 whitespace-nowrap rounded-full border border-line px-3 text-xs font-medium text-red-700 hover:border-red-700">{l.buttonShort}</button>
-      <dialog ref={ref} aria-labelledby={`rm-${id}`} className="m-auto w-[min(92vw,28rem)] rounded-2xl p-0 backdrop:bg-black/40">
+      <button type="button" onClick={() => ref.current?.showModal()} aria-label={`${l.button}: ${name}`} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-medium text-red-700 hover:bg-red-50">
+        <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 11h5" /></svg>
+        {l.button}
+      </button>
+      <dialog ref={ref} onClose={() => ref.current?.closest<HTMLElement>("[popover]")?.hidePopover()} aria-labelledby={`rm-${id}`} className="m-auto w-[min(92vw,28rem)] rounded-2xl p-0 text-left text-ink backdrop:bg-black/40">
         <form action={action} className="p-6">
           <h3 id={`rm-${id}`} className="text-lg font-semibold">{l.title}</h3>
           <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={slug} /><input type="hidden" name="id" value={id} />

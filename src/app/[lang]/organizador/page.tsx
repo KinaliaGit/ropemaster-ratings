@@ -109,11 +109,9 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
           <div className="mt-4 text-center"><Link href={href({ n: String(shownCount + ORG_PAGE_SIZE) })} scroll={false} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-6 text-sm font-medium hover:border-ink">{t.people.loadMore}</Link></div>
         )}
 
-        {/* Lo que se consulta de vez en cuando va como enlace al final (KIN-747 y KIN-761). Cada página vuelve a comprobar el permiso. */}
-        <div className="mt-6 flex flex-wrap gap-x-6">
-          {([["actividad", t.org.activity.title], ["app", t.nav.localApp]] as const).map(([path, label]) => (
-            <Link key={path} href={`/${lang}/organizador/${path}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-ink">{label}<span aria-hidden>›</span></Link>
-          ))}
+        {/* La app local se consulta de vez en cuando: va como enlace al final (KIN-761). Su página vuelve a comprobar el permiso. */}
+        <div className="mt-6">
+          <Link href={`/${lang}/organizador/app`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-ink">{t.nav.localApp}<span aria-hidden>›</span></Link>
         </div>
         {s.verified && s.license === "valid" && s.licenseUntil && <p className="mt-1 text-xs text-muted">{t.org.license.validUntil} {fmtDate(s.licenseUntil.slice(0, 10), lang)}</p>}
       </div>

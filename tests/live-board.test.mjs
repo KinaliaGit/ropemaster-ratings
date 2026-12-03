@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aggregateAt, goalFor, headCount, phaseOf, placeOf, ropersOf, roundBest, roundsWithTurns, teamKey, turnsOf } from "../src/lib/live-board.ts";
+import { aggregateAt, goalFor, headCount, phaseOf, placeOf, ropersOf, roundBest, roundsWithTurns, teamKey, teamRounds, turnsOf } from "../src/lib/live-board.ts";
 import { demoSnapshot } from "../src/lib/live-demo.ts";
 
 const team = (n, header, heeler, totalMs = null) => ({ n, header, heeler, totalMs });
@@ -71,4 +71,11 @@ test("el ejemplo no repite equipos, así que cada quien cuenta solo sus reses", 
   const s = demoSnapshot(24, 0);
   assert.equal(new Set(turnsOf(s, 2).map(teamKey)).size, s.total);
   assert.equal(headCount(s, s.standings[0]), 2);
+});
+
+test("KIN-849: los tiempos por ronda de un equipo; nada si la pareja corre dos veces en una ronda", () => {
+  assert.deepEqual(teamRounds(live, live.standings[0]).map((x) => [x.round, x.run.timeMs]), [[1, 17000], [2, 7800]]);
+  assert.deepEqual(teamRounds({ ...live, results: undefined }, live.standings[0]), []);
+  const twice = { ...live, results: [{ round: 1, runs: [run(1, ...A, 17000), run(9, ...A, 16000)] }] };
+  assert.deepEqual(teamRounds(twice, live.standings[0]), []);
 });

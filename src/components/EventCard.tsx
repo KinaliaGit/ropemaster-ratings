@@ -47,6 +47,7 @@ export function EventCard({ e, lang, t, eager = false }: { e: EventItem; lang: L
         {live
           ? <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700"><span aria-hidden className="size-1.5 animate-pulse rounded-full bg-red-600 motion-reduce:animate-none" />{t.home.live}</span>
           : <span className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${phase === "finished" ? "bg-ink text-white" : muted ? "bg-sand text-muted" : "bg-brand-soft text-brand-hot"}`}>{t.home.phase[phase]}</span>}
+        {e.visibility === "privado" && <span className="ml-1.5 mt-1.5 inline-block rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-muted">{t.home.privateBadge}</span>}
       </div>
     </Link>
   );

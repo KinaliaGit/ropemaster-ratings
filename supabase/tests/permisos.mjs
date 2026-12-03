@@ -3071,6 +3071,59 @@ console.log("- Cupo por lado en la plantilla de las series (0064, KIN-798)");
   await asSuper(`delete from registrations where event_id::text like 'e7530000%'; delete from events where id::text like 'e7530000%'; delete from auth.users where id = '${UE}'`);
 }
 
+// ---- Listado de eventos privados para quien puede verlos (KIN-846) ----
+// La web arma «Eventos» y «Mis próximos eventos» con la sesión de quien visita: la base decide con `can_view_event` (la misma regla del detalle). Aquí se prueba
+// la consulta exacta del listado y los conteos para cada tipo de persona.
+{
+  console.log("\n— Listado de eventos privados (KIN-846)");
+  const verify = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+  const tryAs = async (role, uid, sql) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ""}', false); set role ${role}`);
+    try { return { rows: (await db.query(sql)).rows, err: null }; } catch (e) { return { rows: [], err: e.message }; } finally { await db.exec("reset role"); }
+  };
+  const asSuper = async (sql) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false)`);
+    if (sql.trim().replace(/;\s*$/, '').includes(';')) { await db.exec(sql); return { rows: [] }; }
+    return db.query(sql);
+  };
+  const L = (n) => `e8460000-0000-0000-0000-00000000000${n}`;
+  const LCAT = "ca846000-0000-0000-0000-000000000001";
+  // Lo mismo que pide `listPrivateEventsForViewer`: privados publicados o finalizados.
+  const listing = async (role, uid) => (await tryAs(role, uid, `select slug from events where visibility = 'privado' and status in ('publicado', 'finalizado') and slug like 'l846-%' order by slug`)).rows.map((r) => r.slug.replace("l846-", ""));
+  const counted = async (role, uid) => (await tryAs(role, uid, `select event_id from public.event_registration_counts()`)).rows.map((r) => r.event_id);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  await asSuper(`
+    insert into events (id, name, organizer_id, status, slug, event_date, capacity, visibility) values
+      ('${L(1)}', 'L846 privado', '${A}', 'publicado', 'l846-priv', '2099-12-01', 50, 'privado'),
+      ('${L(2)}', 'L846 publico', '${A}', 'publicado', 'l846-pub', '2099-12-02', 50, 'publico'),
+      ('${L(3)}', 'L846 borrador', '${A}', 'borrador', 'l846-draft', '2099-12-03', 50, 'privado'),
+      ('${L(4)}', 'L846 finalizado', '${A}', 'finalizado', 'l846-fin', '2020-01-01', 50, 'privado'),
+      ('${L(5)}', 'L846 de B', '${B}', 'publicado', 'l846-b', '2099-12-05', 50, 'privado');
+    insert into event_categories (id, event_id, name, fee_cents) values ('${LCAT}', '${L(1)}', 'Libre', 0);
+    insert into event_invitations (event_id, email) values ('${L(1)}', 'c@x.com'), ('${L(4)}', 'c@x.com');
+  `);
+
+  verify("sin sesión no aparece ningún privado", same(await listing("anon", null), []));
+  verify("un lazador sin invitación ni inscripción no ve ninguno", same(await listing("authenticated", D), []));
+  verify("otro organizador solo ve el suyo, no el de A", same(await listing("authenticated", B), ["b"]));
+  verify("el invitado (aún sin inscribirse) ve los privados publicados y finalizados a los que lo invitaron, no el borrador ni los ajenos", same(await listing("authenticated", C), ["fin", "priv"]));
+  verify("el dueño conserva su acceso: ve los suyos publicados y finalizados (el borrador no sale en listados)", same(await listing("authenticated", A), ["fin", "priv"]));
+
+  // Inscrito: sigue viéndolo y cuenta sus inscritos
+  verify("el invitado se inscribe", (await tryAs("authenticated", C, `select public.register_for_event('${L(1)}', '${LCAT}', 'header', 1)`)).err === null);
+  verify("ya inscrito lo sigue viendo en el listado", same(await listing("authenticated", C), ["fin", "priv"]));
+  verify("los conteos de inscritos del privado los ve el inscrito y no el resto", (await counted("authenticated", C)).includes(L(1)) && !(await counted("anon", null)).includes(L(1)) && !(await counted("authenticated", D)).includes(L(1)));
+
+  // Rechazar o que el organizador lo saque: deja de aparecer
+  await asSuper(`update event_invitations set status = 'rechazada' where event_id = '${L(4)}' and email = 'c@x.com'`);
+  verify("si la persona rechaza la invitación, ese evento deja de aparecer (el otro sigue)", same(await listing("authenticated", C), ["priv"]));
+  verify("el organizador la saca (quitar invitación): el evento deja de aparecer", (await tryAs("authenticated", A, `select public.remove_event_invitation('${L(1)}', 'c@x.com')`)).err === null && same(await listing("authenticated", C), []));
+
+  await asSuper(`delete from registrations where event_id = '${L(1)}'; delete from event_invitations where event_id in ('${L(1)}', '${L(4)}'); delete from events where id in ('${L(1)}', '${L(2)}', '${L(3)}', '${L(4)}', '${L(5)}')`);
+}
+
+
 // ---- Historial de cambios de rol (KIN-747, migración 0068) ----
 {
   console.log("\n— Historial de cambios de rol (KIN-747)");

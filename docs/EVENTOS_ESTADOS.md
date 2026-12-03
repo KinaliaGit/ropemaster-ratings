@@ -28,6 +28,11 @@ Para quien no puede ver un evento privado, el evento **no existe**: no sale en l
 «es privado» (así no se revela que existe). Los resultados, las categorías, las fotos, la serie, los conteos y las listas de inscritos siguen al evento: se ven si el
 evento se ve.
 
+**Listado «Eventos» y «Mis próximos eventos» (KIN-846).** Para quien SÍ puede ver un privado (su organizador, inscritos, en espera e invitados con acceso) el evento sale en
+«Eventos» con la marca «Privado», y en «Mis próximos eventos» quien solo está invitado lo ve como «Invitado · Privado». No hay un filtro propio del listado: la web lee los
+privados con la sesión de quien visita (`listPrivateEventsForViewer`) y los suma a lo público; la base decide con `can_view_event`, igual que el detalle. Si el organizador quita la
+invitación o la persona la rechaza, el evento deja de salir. Quien se da de baja de la inscripción sigue invitado (la invitación se conserva) y por eso lo sigue viendo.
+
 ## Fases y finalización automática
 
 - **Transiciones válidas del estado** (lo que hoy permiten la web y la App; `canTransition` en `event-visibility.ts`):

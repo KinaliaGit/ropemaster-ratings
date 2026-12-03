@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
-import { listPublicEvents } from "@/lib/data/events";
+import { listPrivateEventsForViewer, listPublicEvents } from "@/lib/data/events";
+import { getSession } from "@/lib/session";
 import { EventCard } from "@/components/EventCard";
 import { EventsSkeleton } from "@/components/ListSkeletons";
 import { EventSearch } from "@/components/EventSearch";
@@ -17,7 +18,11 @@ import type { Dict } from "@/dictionaries/es";
 async function Events({ lang, t, searchParams }: { lang: Lang; t: Dict; searchParams: PageProps<"/[lang]">["searchParams"] }) {
   // Los datos públicos se leen al atender la visita, no al compilar (así el build no necesita conectarse a la base).
   await connection();
-  const everything = await listPublicEvents();
+  // KIN-846: a lo público se suman los privados que ESTA persona puede ver (su base lo decide con `can_view_event`); sin sesión no hay ninguno.
+  const [publicEvents, session] = await Promise.all([listPublicEvents(), getSession()]);
+  const privateEvents = session ? await listPrivateEventsForViewer() : [];
+  const seen = new Set(publicEvents.map((e) => e.id));
+  const everything = [...publicEvents, ...privateEvents.filter((e) => !seen.has(e.id))];
   // KIN-751: filtro por arena (?arena=<llave>); las opciones salen de TODOS los eventos para poder cambiar de arena sin perderlas.
   // KIN-768: además, búsqueda por texto (?q=): nombre, arena, ciudad o fecha. Solo sobre eventos públicos.
   const params = await searchParams;

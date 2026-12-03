@@ -32,3 +32,13 @@ test("pasados: no repite los que ya tienen resultado ni adivina lo que está en 
   assert.deepEqual(pastWithoutResults(regs, results, true).map((x) => x.event.slug), ["nuevo"]);
   assert.equal(pastWithoutResults(regs, [], false).length, 3);
 });
+
+test("KIN-846: las invitaciones a eventos privados salen con lo demás, por fecha, y al final si la fecha coincide", () => {
+  const list = mergeUpcoming([at("r", "2026-12-10")], [at("w", "2026-12-05")], [at("i1", "2026-12-05"), at("i2", "2026-12-01"), at("sin", null)]);
+  assert.deepEqual(ids(list), ["i:i2", "w:w", "i:i1", "r:r", "i:sin"]);
+});
+
+test("KIN-846: sin invitaciones (tercer argumento omitido) todo sigue igual", () => {
+  assert.deepEqual(ids(mergeUpcoming([at("a", "2026-12-01")], [at("w", "2026-12-02")])), ["r:a", "w:w"]);
+  assert.deepEqual(mergeUpcoming([], [], []), []);
+});

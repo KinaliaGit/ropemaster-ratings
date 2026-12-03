@@ -27,6 +27,7 @@ export const en: Dict = {
   },
   status: { open: "Registration open", full: "Full", finished: "Finished", draft: "Draft", published: "Published", paid: "Paid", pending: "Pending" },
   home: {
+    privateBadge: "Private",
     phase: { draft: "Draft", upcoming: "Upcoming", open: "Open", full: "Full", closed: "Closed", finished: "Finished" }, tabEmpty: "No events in this tab.", live: "Live", searchLabel: "Search events", searchPlaceholder: "Name, arena, city or month", searchBtn: "Search", searchEmpty: (q: string) => `No events match “${q}”. Try another name, the city or the month.`,
     empty: "There are no published events yet.",
     title: "Events", subtitle: "Find your next event, register and follow your rating.",
@@ -110,7 +111,7 @@ export const en: Dict = {
     enrolledOk: "Done! Your spot is reserved. Below you can see how to pay.", regRole: "Role in this event:", changeRole: "Change role", cancelRegistration: "Cancel registration", roleChanged: "Done: we changed your registration role.",
       changeRoleTo: (role: string) => `Switch to ${role}`, changeRoleTitle: "Change your role in this event?",
       changeRoleBody: (event: string, from: string, to: string) => `In “${event}” you will go from ${from} to ${to}. If that side fills up, you may not be able to switch back.`,
-      changeRoleConfirm: "Yes, switch", changeRoleCancel: "Cancel", noRole: "Not set", canceledOk: "Registration canceled.", waitlistTitle: "On the waitlist", waitlistPlace: (n: number) => `Place ${n} in line`, waitlistHint: "You take no spot and pay nothing. If one opens, the organizer moves you to registered and we let you know.", waitlistLeave: "Leave the waitlist", waitlistJoined: "You are on the waitlist. We will let you know if a spot opens.", waitlistLeft: "You left the waitlist.", removedTitle: "Events you were removed from", removedOn: "Removed on", removedReason: "Reason:", removedRefund: "You had already paid: the organizer will refund you manually (refund pending).", removedRefundDone: "The organizer marked your refund as done.", removedCanReturn: "The organizer allows you to register again.", removedBlocked: "To register again, ask the organizer.", cancel: "Cancel",
+      changeRoleConfirm: "Yes, switch", changeRoleCancel: "Cancel", noRole: "Not set", canceledOk: "Registration canceled.", waitlistTitle: "On the waitlist", invitedPill: "Invited · Private", privatePill: "Private", waitlistPlace: (n: number) => `Place ${n} in line`, waitlistHint: "You take no spot and pay nothing. If one opens, the organizer moves you to registered and we let you know.", waitlistLeave: "Leave the waitlist", waitlistJoined: "You are on the waitlist. We will let you know if a spot opens.", waitlistLeft: "You left the waitlist.", removedTitle: "Events you were removed from", removedOn: "Removed on", removedReason: "Reason:", removedRefund: "You had already paid: the organizer will refund you manually (refund pending).", removedRefundDone: "The organizer marked your refund as done.", removedCanReturn: "The organizer allows you to register again.", removedBlocked: "To register again, ask the organizer.", cancel: "Cancel",
     publicProfile: "View my public profile and history", paid: "Paid", pending: "Payment pending",
   },
   org: {

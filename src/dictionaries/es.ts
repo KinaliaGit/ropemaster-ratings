@@ -137,6 +137,7 @@ export const es = {
         label: "Correos a invitar", placeholder: "ana@correo.com, luis@correo.com",
         hint: "Pega uno o varios correos, separados por coma, espacio o línea. Se les manda un correo con el enlace del evento. Hasta 200 invitados por evento y 50 por envío.",
         submit: "Enviar invitaciones", sending: "Enviando…",
+        suggest: { label: "Sugerencias de correo", enrolled: "Inscrito en tus eventos", invited: "Ya invitado antes", rateLimited: "Demasiadas búsquedas seguidas. Espera un momento o escribe el correo completo.", failed: "No se pudieron cargar las sugerencias. Puedes escribir el correo completo.", hint: "Al escribir 3 letras del nombre o del correo salen sugerencias de personas de tus eventos y de tus invitaciones anteriores. También puedes escribir cualquier otro correo." },
       },
       results: {
         created: "Invitaciones enviadas: {n}.", already: "Ya estaban invitados: {n}.", invalid: "No parecen correos y se omitieron: {list}.",
@@ -155,7 +156,7 @@ export const es = {
       },
       errors: {
         unauthorized: "Tu sesión no puede hacer este cambio.", not_found: "No se encontró el evento o la invitación.", not_private: "El evento tiene que ser privado para invitar.",
-        invalid_input: "Revisa los correos: son demasiados o no son válidos.", nothing: "Escribe al menos un correo válido.", too_many: "Máximo 50 correos por envío.",
+        invalid_input: "Revisa los correos: son demasiados o no son válidos.", nothing: "Escribe al menos un correo válido.", too_many: "Máximo 50 correos por envío.", rate_limited: "Demasiadas búsquedas seguidas. Espera un momento.",
         too_soon: "Ya se envió hace poco: se puede reenviar una vez cada 24 horas.", already_enrolled: "Esa persona ya está inscrita, no hace falta reenviar.",
         enrolled: "Esa persona está inscrita: confirma que quieres retirar su inscripción.", has_results: "No se puede quitar: ya tiene resultados en el evento.",
         closed: "No se puede quitar: el evento ya está cerrado.", failed: "No se pudo completar. Inténtalo de nuevo.",

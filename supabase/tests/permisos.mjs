@@ -3155,5 +3155,82 @@ console.log("- Cupo por lado en la plantilla de las series (0064, KIN-798)");
   await db.exec(`delete from events where id = '${EV}'`);
 }
 
+
+// ---- Sugerencias de correo al invitar (KIN-845, migración 0069) ----
+{
+  console.log("\n— Sugerencias de correo al invitar (KIN-845)");
+  const verify = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+  const tryAs = async (role, uid, sql) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ""}', false); set role ${role}`);
+    try { return { rows: (await db.query(sql)).rows, err: null }; } catch (e) { return { rows: [], err: e.message }; } finally { await db.exec("reset role"); }
+  };
+  const asSuper = async (sql) => { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false)`); await db.exec(sql); };
+  const S = (n) => `e8450000-0000-0000-0000-00000000000${n}`;
+  const U = (n) => `u8450000-0000-0000-0000-0000000000${String(n).padStart(2, "0")}`.replace("u", "a");
+  const R = (n) => `b8450000-0000-0000-0000-0000000000${String(n).padStart(2, "0")}`;
+  const CAT = (n) => `c8450000-0000-0000-0000-00000000000${n}`;
+  const sug = (uid, ev, q) => tryAs("authenticated", uid, `select * from public.suggest_invitee_emails('${ev}', '${q}')`);
+  const mails = (r) => r.rows.map((x) => x.email).sort();
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  // Personas con cuenta y perfil de lazador: 1 inscrito en un evento público de A, 2 en espera de A, 3 solo en un evento de B, 4 sin relación con nadie
+  const people = [[1, "zq845-uno@x.com", "Zq Arturo"], [2, "zq845-dos@x.com", "Zq Beatriz"], [3, "zq845-tres@x.com", "Zq Carlos"], [4, "zq845-cuatro@x.com", "Zq Daniela"]];
+  await asSuper(`
+    insert into auth.users (id, email, email_confirmed_at) values ${people.map(([n, e]) => `('${U(n)}', '${e}', now())`).join(", ")};
+    insert into ropers (id, full_name, user_id) values ${people.map(([n, , name]) => `('${R(n)}', '${name}', '${U(n)}')`).join(", ")};
+    insert into events (id, name, organizer_id, status, slug, event_date, capacity, visibility) values
+      ('${S(1)}', 'S845 privado de A', '${A}', 'publicado', 's845-priv', '2099-12-01', 50, 'privado'),
+      ('${S(2)}', 'S845 publico de A', '${A}', 'publicado', 's845-pub', '2099-12-02', 50, 'publico'),
+      ('${S(3)}', 'S845 de B', '${B}', 'publicado', 's845-b', '2099-12-03', 50, 'publico');
+    insert into event_categories (id, event_id, name, fee_cents) values ('${CAT(2)}', '${S(2)}', 'Libre', 0), ('${CAT(3)}', '${S(3)}', 'Libre', 0);
+    insert into registrations (event_id, roper_id, category_id) values ('${S(2)}', '${R(1)}', '${CAT(2)}'), ('${S(3)}', '${R(3)}', '${CAT(3)}');
+    insert into event_waitlist (event_id, roper_id, category_id) values ('${S(2)}', '${R(2)}', '${CAT(2)}');
+  `);
+  // Un correo que A ya invitó antes (sin cuenta) a otro evento privado suyo
+  await asSuper(`
+    insert into events (id, name, organizer_id, status, slug, event_date, capacity, visibility) values ('${S(4)}', 'S845 otro privado de A', '${A}', 'publicado', 's845-priv2', '2099-12-04', 50, 'privado');
+    insert into event_invitations (event_id, email, invited_by) values ('${S(4)}', 'zq845-invitado@x.com', '${A}');
+  `);
+
+  // Fuentes: solo lo que el organizador ya conoce
+  const forA = await sug(A, S(1), "zq845");
+  verify("A recibe a sus inscritos, a quien espera en su evento y al correo que ya invitó antes", forA.err === null && same(mails(forA), ["zq845-dos@x.com", "zq845-invitado@x.com", "zq845-uno@x.com"]));
+  verify("NO recibe a quien solo está inscrito en eventos de OTRO organizador ni a una cuenta sin relación", !mails(forA).includes("zq845-tres@x.com") && !mails(forA).includes("zq845-cuatro@x.com"));
+  verify("cada sugerencia dice de dónde sale: inscrito o invitado antes", forA.rows.find((x) => x.email === "zq845-uno@x.com")?.source === "inscrito" && forA.rows.find((x) => x.email === "zq845-invitado@x.com")?.source === "invitado");
+  const forB = await sug(B, S(3), "zq845");
+  verify("B ve solo lo suyo: a su inscrito, no a los de A", forB.err === null && same(mails(forB), ["zq845-tres@x.com"]));
+  verify("coincide por prefijo del nombre (cualquier palabra): «beatr» encuentra a Zq Beatriz", same(mails(await sug(A, S(1), "beatr")), ["zq845-dos@x.com"]));
+  verify("y por prefijo del correo, con mayúsculas y espacios de más", same(mails(await sug(A, S(1), "  ZQ845-DOS ")), ["zq845-dos@x.com"]));
+  verify("no es «contiene»: la mitad del correo no encuentra nada", (await sug(A, S(1), "845-dos")).rows.length === 0);
+
+  // No se puede enumerar
+  verify("con menos de 3 caracteres no hay sugerencias", (await sug(A, S(1), "zq")).rows.length === 0 && (await sug(A, S(1), "")).rows.length === 0 && (await sug(A, S(1), null)).rows.length === 0);
+  verify("los comodines no se interpretan: «%%%» y «zq8_5» no devuelven nada", (await sug(A, S(1), "%%%")).rows.length === 0 && (await sug(A, S(1), "zq8_5")).rows.length === 0);
+  await asSuper(`
+    insert into auth.users (id, email, email_confirmed_at) select ('a8450000-0000-0000-0000-0000000001' || lpad(g::text, 2, '0'))::uuid, 'lim845-' || g || '@x.com', now() from generate_series(1, 12) g;
+    insert into ropers (id, full_name, user_id) select ('b8450000-0000-0000-0000-0000000001' || lpad(g::text, 2, '0'))::uuid, 'Lim ' || g, ('a8450000-0000-0000-0000-0000000001' || lpad(g::text, 2, '0'))::uuid from generate_series(1, 12) g;
+    insert into registrations (event_id, roper_id, category_id) select '${S(2)}', ('b8450000-0000-0000-0000-0000000001' || lpad(g::text, 2, '0'))::uuid, '${CAT(2)}' from generate_series(1, 12) g;
+  `);
+  verify("un máximo de 8 resultados aunque haya 12 coincidencias", (await sug(A, S(1), "lim845")).rows.length === 8);
+
+  // Quién puede preguntar
+  verify("otro organizador NO consulta con un evento ajeno (not_found)", /not_found/.test((await sug(B, S(1), "zq845")).err ?? ""));
+  verify("un participante (ni organizador) NO consulta", /not_found/.test((await sug(C, S(1), "zq845")).err ?? ""));
+  verify("sin sesión no se puede ni llamar la función", (await tryAs("anon", null, `select * from public.suggest_invitee_emails('${S(1)}', 'zq845')`)).err !== null);
+  verify("la tabla del límite no se lee ni se escribe desde fuera", (await tryAs("authenticated", A, `select * from private.invite_suggest_hits`)).err !== null && (await tryAs("anon", null, `select * from private.invite_suggest_hits`)).err !== null);
+
+  // Quien ya está invitado a ESE evento no se vuelve a sugerir
+  await tryAs("authenticated", A, `select * from public.invite_to_event('${S(1)}', array['zq845-uno@x.com'])`);
+  verify("al invitarlo a ese evento deja de sugerirse para ese evento (pero sigue para otros)", !mails(await sug(A, S(1), "zq845")).includes("zq845-uno@x.com") && mails(await sug(A, S(4), "zq845")).includes("zq845-uno@x.com"));
+
+  // Límite de frecuencia por organizador
+  await asSuper(`delete from private.invite_suggest_hits`);
+  const results = [];
+  for (let i = 0; i < 33; i++) results.push((await sug(A, S(1), "zq845")).err);
+  verify("a la consulta 31 en un minuto se rechaza (rate_limited) y las 30 anteriores pasan", results.slice(0, 30).every((e) => e === null) && results.slice(30).every((e) => /rate_limited/.test(e ?? "")));
+  verify("el límite es por organizador: B sigue pudiendo consultar", (await sug(B, S(3), "zq845")).err === null);
+  verify("pasado el minuto vuelve a funcionar", (await asSuper(`update private.invite_suggest_hits set hit_at = now() - interval '2 minutes'`), (await sug(A, S(1), "zq845")).err === null));
+}
+
 console.log(failures ? `\n${failures} comprobación(es) FALLARON` : "\nTodas las comprobaciones de permisos pasan");
 process.exit(failures ? 1 : 0);

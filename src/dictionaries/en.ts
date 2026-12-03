@@ -137,6 +137,7 @@ export const en: Dict = {
         label: "Emails to invite", placeholder: "ana@email.com, luis@email.com",
         hint: "Paste one or more emails, separated by comma, space or line. They get an email with the event link. Up to 200 guests per event and 50 per batch.",
         submit: "Send invitations", sending: "Sending…",
+        suggest: { label: "Email suggestions", enrolled: "Enrolled in your events", invited: "Invited before", rateLimited: "Too many searches in a row. Wait a moment or type the full email.", failed: "Suggestions could not be loaded. You can type the full email.", hint: "Type 3 letters of a name or email to see people from your events and your earlier invitations. You can also type any other email." },
       },
       results: {
         created: "Invitations sent: {n}.", already: "Already invited: {n}.", invalid: "These don't look like emails and were skipped: {list}.",
@@ -155,7 +156,7 @@ export const en: Dict = {
       },
       errors: {
         unauthorized: "Your session can't make this change.", not_found: "Event or invitation not found.", not_private: "The event has to be private to invite.",
-        invalid_input: "Check the emails: there are too many or they aren't valid.", nothing: "Enter at least one valid email.", too_many: "At most 50 emails per batch.",
+        invalid_input: "Check the emails: there are too many or they aren't valid.", nothing: "Enter at least one valid email.", too_many: "At most 50 emails per batch.", rate_limited: "Too many searches in a row. Wait a moment.",
         too_soon: "It was sent recently: you can resend once every 24 hours.", already_enrolled: "That person is already registered, no need to resend.",
         enrolled: "That person is registered: confirm that you want to withdraw their registration.", has_results: "Can't remove: they already have results in the event.",
         closed: "Can't remove: the event is already closed.", failed: "Couldn't complete. Try again.",

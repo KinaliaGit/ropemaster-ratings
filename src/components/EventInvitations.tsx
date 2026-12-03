@@ -1,9 +1,9 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { inviteToEventAction, removeInvitationAction, resendInvitationAction } from "@/lib/invitation-actions";
+import { inviteToEventAction, removeInvitationAction, resendInvitationAction, suggestInviteEmailsAction } from "@/lib/invitation-actions";
 import type { InvitationRow } from "@/lib/data/invitations";
-import type { InviteState } from "@/lib/invitations";
+import { activeToken, applySuggestion, SUGGEST_MIN_CHARS, visibleSuggestions, type InviteState, type Suggestion } from "@/lib/invitations";
 import type { Dict } from "@/dictionaries/es";
 
 export type InvitationsLabels = Dict["org"]["invites"];
@@ -28,13 +28,56 @@ export function EventInvitations({ eventId, lang, rows, l }: { eventId: string; 
   const [messages, setMessages] = useState<Message[]>([]);
   const [target, setTarget] = useState<InvitationItem | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  // Sugerencias de correo (KIN-845): al escribir 3 letras de un nombre o correo, la base ofrece personas de MIS eventos y mis invitaciones anteriores. Siempre se puede escribir otro correo.
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  const listId = useId();
+  const ticket = useRef(0);
+  const [options, setOptions] = useState<Suggestion[]>([]);
+  const [active, setActive] = useState(-1);
+  const [suggestNote, setSuggestNote] = useState<string | null>(null);
+  useEffect(() => () => { ticket.current++; }, []);
 
   const count = (s: InviteState) => rows.filter((r) => r.state === s).length;
   const err = (code: string) => l.errors[code as keyof typeof l.errors] ?? l.errors.failed;
   const isEnrolled = (r: InvitationItem) => r.state === "inscrita" || r.state === "en_espera";
 
+  function closeSuggestions() { ticket.current++; setOptions([]); setActive(-1); }
+
+  function onType(value: string, caret: number) {
+    setRaw(value);
+    const mine = ++ticket.current;
+    setSuggestNote(null);
+    const { token } = activeToken(value, caret);
+    if (token.length < SUGGEST_MIN_CHARS) { setOptions([]); setActive(-1); return; }
+    window.setTimeout(async () => {
+      if (mine !== ticket.current) return;
+      const res = await suggestInviteEmailsAction(eventId, token).catch((): { ok: false; error: "failed" } => ({ ok: false, error: "failed" }));
+      if (mine !== ticket.current) return;
+      if (!res.ok) { setOptions([]); setActive(-1); setSuggestNote(res.error === "rate_limited" ? l.form.suggest.rateLimited : l.form.suggest.failed); return; }
+      setOptions(visibleSuggestions(res.items, rows.map((r) => r.email), value));
+      setActive(-1);
+    }, 250);
+  }
+
+  function pick(s: Suggestion) {
+    const t = activeToken(raw, areaRef.current?.selectionStart ?? raw.length);
+    const next = applySuggestion(raw, t.start, t.end, s.email);
+    setRaw(next.text);
+    closeSuggestions();
+    requestAnimationFrame(() => { areaRef.current?.focus(); areaRef.current?.setSelectionRange(next.caret, next.caret); });
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (options.length === 0) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => (a + 1) % options.length); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (a <= 0 ? options.length - 1 : a - 1)); }
+    else if ((e.key === "Enter" || e.key === "Tab") && active >= 0) { e.preventDefault(); pick(options[active]); }
+    else if (e.key === "Escape") { e.preventDefault(); closeSuggestions(); }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    closeSuggestions();
     setBusy(true); setMessages([]);
     const res = await inviteToEventAction(eventId, lang, raw).catch((): { ok: false; error: "failed" } => ({ ok: false, error: "failed" }));
     setBusy(false);
@@ -87,10 +130,27 @@ export function EventInvitations({ eventId, lang, rows, l }: { eventId: string; 
 
       <form onSubmit={submit} className="mt-5" data-testid="invite-form">
         <label htmlFor="invite-emails" className="text-sm font-medium">{l.form.label}</label>
-        <textarea id="invite-emails" value={raw} onChange={(e) => setRaw(e.target.value)} rows={2} placeholder={l.form.placeholder} maxLength={10000}
-          className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-ink" />
+        <div className="relative">
+          <textarea id="invite-emails" ref={areaRef} value={raw} onChange={(e) => onType(e.target.value, e.target.selectionStart)} onKeyDown={onKeyDown} onBlur={closeSuggestions} rows={2} placeholder={l.form.placeholder} maxLength={10000}
+            role="combobox" aria-autocomplete="list" aria-expanded={options.length > 0} aria-controls={listId} aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined} autoComplete="off" spellCheck={false}
+            className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-ink" />
+          {options.length > 0 && (
+            <ul id={listId} role="listbox" aria-label={l.form.suggest.label} data-testid="invite-suggestions"
+              className="absolute inset-x-0 top-full z-10 mt-1 max-h-72 overflow-auto rounded-xl border border-line bg-white py-1 shadow-[0_12px_32px_-12px_rgba(20,19,17,0.35)]">
+              {options.map((o, i) => (
+                <li key={o.email} id={`${listId}-${i}`} role="option" aria-selected={i === active} data-testid={`invite-suggestion-${o.email}`}
+                  onMouseDown={(e) => { e.preventDefault(); pick(o); }} onMouseEnter={() => setActive(i)}
+                  className={`cursor-pointer px-3 py-2 ${i === active ? "bg-brand-soft" : ""}`}>
+                  <span className="block break-all text-sm font-medium">{o.email}</span>
+                  <span className="block text-xs text-muted">{[o.name, o.source === "inscrito" ? l.form.suggest.enrolled : l.form.suggest.invited].filter(Boolean).join(" · ")}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {suggestNote && <p role="status" className="mt-1 text-xs text-muted" data-testid="invite-suggest-note">{suggestNote}</p>}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-xl text-xs text-muted">{l.form.hint}</p>
+          <p className="max-w-xl text-xs text-muted">{l.form.hint} {l.form.suggest.hint}</p>
           <button disabled={busy || raw.trim() === ""} data-testid="invite-submit" className="min-h-10 rounded-full bg-ink px-5 text-sm font-medium text-white transition hover:bg-brand-hot disabled:opacity-60">{busy ? l.form.sending : l.form.submit}</button>
         </div>
       </form>

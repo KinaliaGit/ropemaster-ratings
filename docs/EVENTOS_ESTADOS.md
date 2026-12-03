@@ -143,3 +143,8 @@ Decidido con Edgar el 2026-12-01. **Entregas A, B y C**: base de datos y regla d
 `npm run test:db`, bloque «Estado y visibilidad de los eventos»: cada estado y visibilidad contra cada tipo de persona (sin sesión, otro organizador, otro participante, inscrito, en lista
 de espera y dueño) en eventos, categorías, fotos y resultados; las cinco funciones públicas; la guarda de escritura (con sesión, sin sesión, por función y directa); que la
 visibilidad solo se escriba al crear (no se actualiza desde la web, no se crea a nombre de otro organizador) y que solo acepte `publico` o `privado`; y `event_phase` contra `statusByDate`. Unitarias: `tests/event-visibility.test.mjs`.
+
+**Sugerencias de correo al invitar (KIN-845, migración 0069).** Al escribir 3 letras del nombre o del correo en «Invitaciones», `public.suggest_invitee_emails` sugiere solo a personas que ya
+tienen relación con ESE organizador: inscritas o en espera en sus eventos, o ya invitadas antes a otro evento suyo. No usa el directorio global ni inscritos de otros organizadores.
+Máximo 8 resultados, coincidencia por prefijo del correo o de cualquier palabra del nombre, 30 consultas por minuto por organizador (`rate_limited`), y no se sugiere a quien ya está invitado
+a ese evento. Siempre se puede escribir cualquier otro correo. La consulta corre con la sesión del organizador y comprueba que el evento sea suyo (`not_found` si no).

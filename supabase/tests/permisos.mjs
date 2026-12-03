@@ -293,6 +293,11 @@ await as("anon", null, `select instructions from event_payment_info`, "anónimo 
 await as("authenticated", D, `select instructions from event_payment_info where event_id = '${EV}'`, "un no inscrito (admin sin inscripción) NO las ve", "deny");
 await as("authenticated", B, `insert into event_payment_info (event_id, instructions) values ('e0000000-0000-0000-0000-000000000002', 'x')`, "no escribe instrucciones en eventos ajenos", "deny");
 await as("authenticated", A, `update event_payment_info set instructions = 'Efectivo en la arena' where event_id = '${EV}'`, "el organizador edita las instrucciones", "some");
+// KIN-833: `upsert` de PostgREST = ON CONFLICT DO UPDATE SET de TODAS las columnas (también `event_id`), y solo `instructions` y `updated_at` son actualizables.
+// Por eso el servidor actualiza y, si no había fila, inserta (src/lib/payment-info.ts); un upsert sobre una fila existente se rechaza.
+await as("authenticated", A, `insert into event_payment_info (event_id, instructions, updated_at) values ('${EV}', 'Otra', now()) on conflict (event_id) do update set event_id = excluded.event_id, instructions = excluded.instructions, updated_at = excluded.updated_at`, "un upsert sobre una fila existente se rechaza (el servidor no lo usa)", "deny");
+await as("authenticated", A, `update event_payment_info set instructions = 'Versión vigente', updated_at = now() where event_id = '${EV}' returning event_id`, "actualizar instrucciones y updated_at (lo que hace el servidor) funciona", "some");
+await as("authenticated", P2, `select instructions from event_payment_info where event_id = '${EV}' and instructions = 'Versión vigente'`, "el inscrito ve la versión vigente, no la vieja", "some");
 await as("authenticated", A, `insert into event_payment_info (event_id, instructions) values ('e0000000-0000-0000-0000-000000000002', '   ')`, "instrucciones vacías se rechazan", "deny");
 console.log("— Categorías: una sola política de lectura (0019)");
 await as("authenticated", A, `insert into event_categories (event_id, name, fee_cents) values ('${EV}','Nueva',100)`, "el dueño activo agrega categorías", "some");

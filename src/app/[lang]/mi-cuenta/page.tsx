@@ -24,6 +24,7 @@ import { roleSwitchTarget } from "@/lib/registration-role";
 import { ChangeRoleDialog } from "@/components/ChangeRoleDialog";
 import { RegActions } from "@/components/RegActions";
 import { PayInstructions } from "@/components/PayInstructions";
+import { showPaymentHelp } from "@/lib/payment-info";
 import { fmtDeadline } from "@/lib/event-time";
 import { STRIPE_ENABLED } from "@/lib/flags";
 import { fmtDate, mxn } from "@/lib/format";
@@ -154,8 +155,8 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
                       </>
                     ) : undefined}>
                     {/* «Cómo pagar» y, enseguida, «Cambiar a …» (con ventana de confirmación). */}
-                    <RegActions payLabel={pending ? t.pay.howTitle : null}
-                      panel={pending ? <PayInstructions registrationId={m.id} amountCents={m.amountCents} paymentInfo={m.event?.paymentInfo ?? null} stripeOn={stripeOn} lang={lang} t={t} /> : null}
+                    <RegActions payLabel={showPaymentHelp(m.paymentStatus, m.amountCents) ? t.pay.howTitle : null}
+                      panel={showPaymentHelp(m.paymentStatus, m.amountCents) ? <PayInstructions registrationId={m.id} amountCents={m.amountCents} paymentInfo={m.event?.paymentInfo ?? null} stripeOn={stripeOn} lang={lang} t={t} /> : null}
                       roleSlot={to && (m.role === "header" || m.role === "heeler") ? (
                         <ChangeRoleDialog action={changeRegistrationRole} lang={lang} id={m.id} to={to}
                           className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium hover:border-ink"

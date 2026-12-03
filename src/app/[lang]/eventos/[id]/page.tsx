@@ -11,6 +11,7 @@ import { changeRegistrationRole } from "@/lib/registration-actions";
 import { ChangeRoleDialog } from "@/components/ChangeRoleDialog";
 import { RegActions } from "@/components/RegActions";
 import { PayInstructions } from "@/components/PayInstructions";
+import { showPaymentHelp } from "@/lib/payment-info";
 import { STRIPE_ENABLED } from "@/lib/flags";
 import { ACTIVE_DISCIPLINES, DEFAULT_DISCIPLINE, type DisciplineId } from "@/lib/disciplines";
 import { toEnrolledItem } from "@/lib/enrolled-view";
@@ -147,14 +148,15 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
                       {here.map((r) => {
                         const paid = r.paymentStatus === "pagado";
                         const pending = r.paymentStatus === "pendiente";
+                        const help = showPaymentHelp(r.paymentStatus, r.amountCents); // sin cuota (evento gratuito) no hay a dónde pagar
                         const to = roleSwitchTarget(r, here, found.uuid ? roleRoom[found.uuid] : undefined, e.status === "publicado" && regOpen);
                         const roleName = r.role === "header" || r.role === "heeler" ? t.roles[r.role] : t.account.noRole;
                         return (
                           <li key={r.id} data-testid="my-enrollment-row">
                             <p className="text-sm font-medium">{roleName} · {r.category}</p>
                             <p className={`mt-0.5 text-xs ${paid ? "text-emerald-800" : pending ? "text-amber-900" : "text-muted"}`}>{paid ? `✓ ${t.account.paid}` : pending ? `${t.account.pending} · ${mxn(r.amountCents / 100, lang)}` : t.account.refunded}</p>
-                            <RegActions payLabel={pending ? t.pay.howTitle : null}
-                              panel={pending ? <PayInstructions registrationId={r.id} amountCents={r.amountCents} paymentInfo={r.event?.paymentInfo ?? null} stripeOn={stripeOn} lang={lang} t={t} /> : null}
+                            <RegActions payLabel={help ? t.pay.howTitle : null}
+                              panel={help ? <PayInstructions registrationId={r.id} amountCents={r.amountCents} paymentInfo={r.event?.paymentInfo ?? null} stripeOn={stripeOn} lang={lang} t={t} /> : null}
                               roleSlot={to && (r.role === "header" || r.role === "heeler") ? (
                                 <ChangeRoleDialog action={changeRegistrationRole} lang={lang} id={r.id} to={to} back={e.id}
                                   className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium hover:border-ink"

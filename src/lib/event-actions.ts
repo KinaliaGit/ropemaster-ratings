@@ -16,6 +16,7 @@ import { parseCapacityFields } from "@/lib/event-capacity";
 import { dbErrorCode, missingBasics } from "@/lib/event-required";
 import { teamLimitApplies } from "@/lib/rating-limits";
 import { parseRounds } from "@/lib/event-rounds";
+import { savePaymentInstructions, type PaymentInfoClient } from "@/lib/payment-info";
 
 const lang = (v: FormDataEntryValue | null) => (v === "en" ? "en" : "es");
 const text = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -163,11 +164,11 @@ export async function createEvent(prev: EventFormState, formData: FormData): Pro
   redirect(dest);
 }
 
-// Instrucciones de pago (transferencia/efectivo): solo las ven el organizador y quienes se inscriben. Vacío = se borran.
+// Instrucciones de pago (transferencia/efectivo): solo las ven el organizador y quienes se inscriben. Vacío = se borran. Devuelve el error de la base, si hubo (KIN-833).
 async function savePaymentInfo(supabase: Awaited<ReturnType<typeof createServerSupabase>>, eventId: string, raw: FormDataEntryValue | null) {
-  const instructions = text(raw, 1000);
-  if (!instructions) await supabase.from("event_payment_info").delete().eq("event_id", eventId);
-  else await supabase.from("event_payment_info").upsert({ event_id: eventId, instructions, updated_at: new Date().toISOString() });
+  const error = await savePaymentInstructions(supabase as unknown as PaymentInfoClient, eventId, text(raw, 1000));
+  if (error) console.error("savePaymentInfo: no se pudieron guardar las instrucciones de pago", error.code, error.message);
+  return error;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -243,7 +244,8 @@ export async function updateEvent(prev: EventFormState, formData: FormData): Pro
     else await supabase.from("event_categories").insert({ event_id: ev.id, name: r.name, fee_cents: r.fee * 100 });
   }
   if (toDelete.length) await supabase.from("event_categories").delete().in("id", toDelete);
-  await savePaymentInfo(supabase, ev.id, formData.get("paymentInfo"));
+  const paymentInfoError = await savePaymentInfo(supabase, ev.id, formData.get("paymentInfo"));
+  if (paymentInfoError) return back(dbErrorCode(paymentInfoError)); // antes se ignoraba: el organizador creía haberlas editado y el lazador veía las viejas
 
   updateTag("events");
   updateTag("registrations");

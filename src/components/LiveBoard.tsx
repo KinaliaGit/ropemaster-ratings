@@ -103,7 +103,7 @@ function Now({ data, me, labels: l }: { data: LiveSnapshot; me: string; labels: 
               <p className="min-w-0 flex-1 break-words font-semibold leading-snug sm:text-lg"><Names team={current} me={me} labels={l} /></p>
               {current.totalMs !== null && (
                 <p className="shrink-0 text-right"><span className="block font-semibold tabular-nums sm:text-lg">{fmtTime(current.totalMs)}</span>
-                  <span className="text-xs text-muted">{headCount(data, current) > 0 ? fill(l.statTotalOn, { n: headCount(data, current) }) : l.statTotal}</span></p>
+                  <span className="text-xs text-muted">{headCount(data, current) > 0 ? fill(headCount(data, current) === 1 ? l.statTotalOnOne : l.statTotalOnMany, { n: headCount(data, current) }) : l.statTotal}</span></p>
               )}
             </div>
             <Target data={data} team={current} labels={l} />
@@ -167,7 +167,7 @@ function Average({ data, phase, me, labels: l }: { data: LiveSnapshot; phase: Li
               {data.standings.slice(3, limit).map((t, i) => (
                 <Row key={`${t.n}-${teamKey(t)}`} team={t} me={me} labels={l} place={t.totalMs === null ? "–" : i + 4} end={
                   <><span className="block font-semibold tabular-nums">{t.totalMs === null ? l.noAverage : fmtTime(t.totalMs)}</span>
-                    {headCount(data, t) > 0 && <span className="text-xs text-muted">{fill(l.onCount, { n: headCount(data, t) })}</span>}</>
+                    {headCount(data, t) > 0 && <span className="text-xs text-muted">{fill(headCount(data, t) === 1 ? l.onCountOne : l.onCountMany, { n: headCount(data, t) })}</span>}</>
                 } />
               ))}
             </ol>
@@ -399,7 +399,7 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 
 function TotalStat({ data, team, ms, labels: l }: { data: LiveSnapshot; team: Pair; ms: number; labels: Labels }) {
   const n = headCount(data, team);
-  return <Stat label={n > 0 ? fill(l.statTotalOn, { n }) : l.statTotal}>{fmtTime(ms)}</Stat>;
+  return <Stat label={n > 0 ? fill(n === 1 ? l.statTotalOnOne : l.statTotalOnMany, { n }) : l.statTotal}>{fmtTime(ms)}</Stat>;
 }
 
 // Un turno que ya pasó: lo que hizo en la ronda, cuánto acumula y en qué lugar va.
@@ -434,10 +434,10 @@ function PendingStats({ data, team, labels: l }: { data: LiveSnapshot; team: Liv
 }
 
 
-// «24.80 en 3»; sin los tiempos por ronda, solo el total.
+// «24.80 en 3 rondas»; sin los tiempos por ronda, solo el total.
 function total(data: LiveSnapshot, team: Pair, ms: number, l: Labels) {
   const count = headCount(data, team);
-  return count > 0 ? fill(l.totalOn, { total: fmtTime(ms), n: count }) : fmtTime(ms);
+  return count > 0 ? fill(count === 1 ? l.totalOnOne : l.totalOnMany, { total: fmtTime(ms), n: count }) : fmtTime(ms);
 }
 
 function Row({ team, me, labels: l, place, sub, end }: { team: Pair & { n: number }; me: string; labels: Labels; place?: number | string; sub?: React.ReactNode; end?: React.ReactNode }) {
@@ -491,7 +491,7 @@ function Step({ data, team, place, me, labels: l }: { data: LiveSnapshot; team: 
       <span className="block text-sm font-semibold text-brand-hot">{place}</span>
       <span className="mt-1 block break-words text-xs leading-snug"><Names team={team} me={me} labels={l} /></span>
       <span className="mt-1.5 block text-base font-semibold tabular-nums">{team.totalMs === null ? l.noAverage : fmtTime(team.totalMs)}</span>
-      <span className="block text-xs text-muted">#{team.n}{count > 0 && ` · ${fill(l.onCount, { n: count })}`}</span>
+      <span className="block text-xs text-muted">#{team.n}{count > 0 && ` · ${fill(count === 1 ? l.onCountOne : l.onCountMany, { n: count })}`}</span>
     </li>
   );
 }

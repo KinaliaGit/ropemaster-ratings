@@ -27,7 +27,8 @@ export function toResultItem(r: EventResultRow, lang: string, t: Dict, detail: R
   const parts = [
     // Con las rondas a la vista ya se ve cuántas completó y cuáles fueron sin tiempo.
     ...(rounds.length ? [] : [
-      r.completedRuns != null ? `${r.completedRuns} ${p.runsCount}` : null,
+      // Si la tarjeta ya dice «en N rondas» junto al tiempo, no se repite aquí.
+      r.completedRuns != null && !(r.completedRuns && !r.disqualified) ? `${r.completedRuns} ${p.runsCount}` : null,
       r.ntCount ? `${r.ntCount} ${p.noTime.toLowerCase()}` : null,
       r.dqCount ? `${r.dqCount} DQ` : null,
     ]),
@@ -39,6 +40,6 @@ export function toResultItem(r: EventResultRow, lang: string, t: Dict, detail: R
     place: r.place != null ? String(r.place) : "–", sub: parts.length ? parts.join(" · ") : null,
     result: r.disqualified ? p.dq : fmtTime(r.timeMs), penalty: !r.disqualified && r.penaltyMs > 0 ? `+${fmtTime(r.penaltyMs)}` : null,
     dq: r.disqualified, hasRounds: r.hasRounds, rounds,
-    count: !r.disqualified && r.completedRuns ? fill(t.live.onCount, { n: r.completedRuns }) : null,
+    count: !r.disqualified && r.completedRuns ? fill(r.completedRuns === 1 ? t.live.onCountOne : t.live.onCountMany, { n: r.completedRuns }) : null,
   };
 }

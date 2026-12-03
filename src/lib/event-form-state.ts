@@ -89,7 +89,7 @@ export function fieldForError(error: string | undefined): ErrorTarget | undefine
 
 /** Selector CSS del control que recibe el foco para ese campo. */
 export function focusSelector(field: string): string {
-  if (field === "arena") return '[name="arenaId"], [name="venue"], [name="city"]';
+  if (field === "arena") return '[data-focus="arena"], [name="arenaId"], [name="venue"], [name="city"]';
   // El cupo vive en un solo bloque con campos distintos según la forma elegida: se enfoca el que esté.
   if (field === "capacity") return '[name="capacity"], [name="capacityEach"], [name="capacityHeaders"]';
   return `[name="${field}"]`;

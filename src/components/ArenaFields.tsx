@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
-import { Select } from "@/components/Select";
+import { useId, useState } from "react";
+import { ArenaPicker } from "@/components/ArenaPicker";
 
 export type ArenaChoice = { id: string; name: string; city: string };
-export type ArenaLabels = { pick: string; newArena: string; name: string; city: string; cityMissing: string };
+export type ArenaLabels = { pick: string; newArena: string; name: string; city: string; cityMissing: string; search: string; none: string };
 
 const base = "mt-1 w-full rounded-xl border border-line bg-white px-4 py-2.5 outline-none focus:border-ink";
 
@@ -11,6 +11,8 @@ const base = "mt-1 w-full rounded-xl border border-line bg-white px-4 py-2.5 out
 // (la arena elegida los trae puestos) y, si hay catálogo, `arenaId`; el servidor decide qué arena es y la base deja el evento con su nombre y ciudad.
 export function ArenaFields({ arenas, labels: l, initial, invalid = false, describedBy }: { arenas: ArenaChoice[]; labels: ArenaLabels; initial?: { arenaId: string | null; venue: string; city: string }; invalid?: boolean; describedBy?: string }) {
   const [sel, setSel] = useState(initial?.arenaId && arenas.some((a) => a.id === initial.arenaId) ? initial.arenaId : "");
+  const [typed, setTyped] = useState(""); // lo buscado al elegir «arena nueva»: empieza como su nombre
+  const labelId = useId();
   const chosen = arenas.find((a) => a.id === sel);
   // KIN-774: el formulario de eventos marca la arena con borde rojo cuando el servidor la rechaza.
   // KIN-834: la arena es obligatoria; la misma marca que los demás campos obligatorios del formulario.
@@ -20,12 +22,10 @@ export function ArenaFields({ arenas, labels: l, initial, invalid = false, descr
   return (
     <div className="space-y-4" data-testid="arena-fields">
       {arenas.length > 0 && (
-        <label className="block text-sm font-medium">{l.pick}{req}
-          <Select name="arenaId" value={sel} onChange={(e) => setSel(e.target.value)} wrapperClassName="mt-1" {...a11y}>
-            <option value="">{l.newArena}</option>
-            {arenas.map((a) => <option key={a.id} value={a.id}>{a.name}{a.city ? ` · ${a.city}` : ""}</option>)}
-          </Select>
-        </label>
+        <div className="text-sm font-medium">
+          <span id={labelId}>{l.pick}{req}</span>
+          <ArenaPicker arenas={arenas} value={sel} onPick={(id, q) => { setSel(id); setTyped(q); }} labels={l} labelledBy={labelId} invalid={invalid} describedBy={invalid ? describedBy : undefined} />
+        </div>
       )}
       {chosen ? (
         <>
@@ -39,7 +39,7 @@ export function ArenaFields({ arenas, labels: l, initial, invalid = false, descr
         </>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium">{l.name}{req}<input required name="venue" maxLength={120} defaultValue={initial?.venue} className={input} {...a11y} /></label>
+          <label className="block text-sm font-medium">{l.name}{req}<input key={`venue:${typed}`} required name="venue" maxLength={120} defaultValue={typed || initial?.venue} className={input} {...a11y} /></label>
           <label className="block text-sm font-medium">{l.city}{req}<input required name="city" maxLength={80} defaultValue={initial?.city} className={input} {...a11y} /></label>
         </div>
       )}

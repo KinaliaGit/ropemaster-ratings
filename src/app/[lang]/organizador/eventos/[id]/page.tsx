@@ -181,7 +181,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                           <p className="mt-0.5 text-sm text-muted group-has-[[data-testid=event-link-created]]:hidden">{e.status === "borrador" || !e.uuid ? ln.needsPublished : ln.localHint}</p>
                         </div>
                         {e.status !== "borrador" && e.uuid && (
-                          <EventLinkCreate eventId={e.uuid} l={{ defaultLabel: ln.defaultLabel, create: ln.create, creating: ln.creating, code: ln.code, copy: ln.copy, copied: ln.copied, codeHint: ln.codeHint, errors: ln.errors }} />
+                          <EventLinkCreate eventId={e.uuid} l={{ defaultLabel: ln.defaultLabel, create: ln.create, creating: ln.creating, code: ln.code, copy: ln.copy, copied: ln.copied, codeHint: ln.codeHint, regenerate: ln.regenerate, regenerating: ln.regenerating, regenerateCode: ln.regenerateCode, regenerateNote: ln.regenerateNote, errors: ln.errors }} />
                         )}
                         {links.length > 0 && (
                           <div className="basis-full">
@@ -198,7 +198,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                                       : `${ln.connected}: ${link.deviceName ?? ln.device}. ${ln.lastUsed}: ${link.lastUsedAt ? linkDay(link.lastUsedAt) : ln.neverUsed}. ${ln.expires} ${linkDay(link.expiresAt ?? link.inviteExpiresAt)}.`}
                                   </p>
                                 </div>
-                                <EventLinkActions id={link.id} connected={link.state === "connected"} device={link.deviceName ?? ln.device} l={{ revoke: ln.revoke, revokeConfirm: ln.revokeConfirm, revokeError: ln.revokeError, regenerate: ln.regenerate, regenerating: ln.regenerating, regenerateInvited: ln.regenerateInvited, regenerateConnected: ln.regenerateConnected, code: ln.code, copy: ln.copy, copied: ln.copied, newCodeHint: ln.newCodeHint, done: ln.done, errors: ln.errors }} />
+                                <EventLinkActions id={link.id} connected={link.state === "connected"} device={link.deviceName ?? ln.device} l={{ revoke: ln.revoke, revokeConfirm: ln.revokeConfirm, revokeError: ln.revokeError, regenerate: ln.regenerate, regenerating: ln.regenerating, regenerateInvited: ln.regenerateInvited, regenerateConnected: ln.regenerateConnected, regenerateCode: ln.regenerateCode, regenerateNote: ln.regenerateNote, code: ln.code, copy: ln.copy, copied: ln.copied, codeHint: ln.newCodeHint, newCodeHint: ln.newCodeHint, done: ln.done, errors: ln.errors }} />
                               </li>
                             ))}
                           </ul>

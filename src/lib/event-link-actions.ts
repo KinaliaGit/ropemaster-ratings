@@ -7,7 +7,7 @@ import { createEventInvite, regenerateEventInvite, revokeEventConnection } from 
 
 // Enlaces privados por evento desde el panel del organizador (KIN-783). La invitación en claro se devuelve UNA vez; en la base queda su hash.
 export type CreateLinkResult =
-  | { ok: true; invite: string }
+  | { ok: true; invite: string; id: string }
   | { ok: false; error: "unauthorized" | "not_active" | "invalid_event" | "invalid_scopes" | "not_found" | "not_published" | "limit" | "writer_exists" | "rate_limited" | "failed" };
 
 // El enlace SIEMPRE lleva los tres permisos (ver inscritos y pagos, capturar y subir resultados, registrar pagos): el organizador no los elige.
@@ -20,7 +20,7 @@ export async function createEventLinkAction(eventId: string, label: string): Pro
     const active = await checkActiveOrganizer(db, s.id);
     if (!active.ok) return { ok: false, error: active.status === 403 ? "not_active" : "failed" };
     const created = await createEventInvite(s.id, eventId, cleanLabel(label), [...SCOPES]);
-    return "failure" in created ? { ok: false, error: created.failure } : { ok: true, invite: created.invite };
+    return "failure" in created ? { ok: false, error: created.failure } : { ok: true, invite: created.invite, id: created.id };
   } catch {
     return { ok: false, error: "failed" };
   }
@@ -37,7 +37,7 @@ export async function regenerateEventLinkAction(id: string): Promise<CreateLinkR
     const active = await checkActiveOrganizer(db, s.id);
     if (!active.ok) return { ok: false, error: active.status === 403 ? "not_active" : "failed" };
     const created = await regenerateEventInvite(s.id, id, [...SCOPES]);
-    return "failure" in created ? { ok: false, error: created.failure } : { ok: true, invite: created.invite };
+    return "failure" in created ? { ok: false, error: created.failure } : { ok: true, invite: created.invite, id: created.id };
   } catch {
     return { ok: false, error: "failed" };
   }

@@ -338,6 +338,8 @@ export const es = {
         canRead: "ver", canResults: "resultados", canPayments: "pagos", can: "Puede",
         revoke: "Revocar", revokeConfirm: "Quien tenga este enlace perderá el acceso. ¿Revocarlo?", revokeError: "No se pudo revocar el enlace. Intenta de nuevo.",
         regenerate: "Regenerar", regenerating: "Regenerando…", done: "Listo",
+        regenerateCode: "El código que ves dejará de funcionar al instante y se generará uno nuevo (vence en 72 horas). ¿Regenerar?",
+        regenerateNote: "Si lo regeneras, este código deja de funcionar.",
         regenerateInvited: "El código anterior dejará de servir al instante y se genera uno nuevo (vence en 72 horas). ¿Regenerarlo?",
         regenerateConnected: "La app conectada ({device}) perderá el acceso al instante y tendrás que conectarla de nuevo con el código nuevo. Lo que ya envió no se pierde. ¿Regenerarlo?",
         newCodeHint: "El enlace anterior ya no sirve. Pega este código en la app: Ajustes → Cuenta web → Conectar con un enlace. Solo se muestra una vez y vence en 72 horas.",

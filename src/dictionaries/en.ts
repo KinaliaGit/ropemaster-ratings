@@ -338,6 +338,8 @@ export const en: Dict = {
         canRead: "view", canResults: "results", canPayments: "payments", can: "Can",
         revoke: "Revoke", revokeConfirm: "Whoever has this link will lose access. Revoke it?", revokeError: "Couldn't revoke the link. Try again.",
         regenerate: "Regenerate", regenerating: "Regenerating…", done: "Done",
+        regenerateCode: "The code you see will stop working immediately and a new one will be generated (valid for 72 hours). Regenerate?",
+        regenerateNote: "If you regenerate it, this code stops working.",
         regenerateInvited: "The old code stops working immediately and a new one is generated (valid for 72 hours). Regenerate it?",
         regenerateConnected: "The connected app ({device}) loses access immediately and you will have to connect it again with the new code. Anything it already sent is kept. Regenerate it?",
         newCodeHint: "The old link no longer works. Paste this code in the app: Settings → Web account → Connect with a link. It is shown only once and expires in 72 hours.",

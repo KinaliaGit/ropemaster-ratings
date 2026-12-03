@@ -1,15 +1,19 @@
 // KIN-770: «Mis próximos eventos» junta inscripciones (pagadas y pendientes) y lugares en lista de espera en una sola lista.
 type Dated = { event: { date: string | null } | null };
 
-export type UpcomingItem<R extends Dated, W extends Dated> = { kind: "registration"; item: R } | { kind: "waitlist"; item: W };
+export type UpcomingItem<R extends Dated, W extends Dated, I extends Dated = never> = { kind: "registration"; item: R } | { kind: "waitlist"; item: W } | { kind: "invitation"; item: I };
 
-/** Del evento más cercano al más lejano; los que no tienen fecha van al final. En la misma fecha, la inscripción va antes que la espera. */
-export function mergeUpcoming<R extends Dated, W extends Dated>(registrations: R[], waiting: W[]): UpcomingItem<R, W>[] {
-  const all: UpcomingItem<R, W>[] = [
+/**
+ * Del evento más cercano al más lejano; los que no tienen fecha van al final. En la misma fecha: la inscripción, luego la espera y al final la invitación
+ * (KIN-846: un evento privado al que me invitaron y aún no me inscribo).
+ */
+export function mergeUpcoming<R extends Dated, W extends Dated, I extends Dated = never>(registrations: R[], waiting: W[], invited: I[] = []): UpcomingItem<R, W, I>[] {
+  const all: UpcomingItem<R, W, I>[] = [
     ...registrations.map((item) => ({ kind: "registration" as const, item })),
     ...waiting.map((item) => ({ kind: "waitlist" as const, item })),
+    ...invited.map((item) => ({ kind: "invitation" as const, item })),
   ];
-  const key = (x: UpcomingItem<R, W>) => x.item.event?.date || "9999-99-99";
+  const key = (x: UpcomingItem<R, W, I>) => x.item.event?.date || "9999-99-99";
   return all.sort((a, b) => key(a).localeCompare(key(b)));
 }
 

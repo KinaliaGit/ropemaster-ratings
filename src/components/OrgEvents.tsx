@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AccountEventCard } from "@/components/AccountEventCard";
-import { eventPhase, isLiveToday } from "@/lib/event-time";
+import { eventPhase, isLiveNow } from "@/lib/event-time";
 import type { EventItem } from "@/lib/types";
 import type { Lang } from "@/lib/format";
 import type { Dict } from "@/dictionaries/es";
@@ -9,14 +9,14 @@ export type OrgEventInfo = { paid: number; pending: number; waiting: number; not
 
 // KIN-763: «Mis eventos» del organizador: de un vistazo la fecha, la arena, el estado, cuántos ya pagaron y cuántos esperan lugar. Los números
 // vienen de la base (pagos y lista de espera); aquí solo se muestran.
-export function OrgEvents({ events, info, lang, t }: { events: EventItem[]; info: (e: EventItem) => OrgEventInfo; lang: Lang; t: Dict }) {
+export function OrgEvents({ events, info, lang, t, liveIds }: { events: EventItem[]; info: (e: EventItem) => OrgEventInfo; lang: Lang; t: Dict; liveIds: ReadonlySet<string> }) {
   const o = t.org.panel;
   return (
     <div className="mt-3 grid gap-3 md:grid-cols-2 [&>:only-child]:col-span-full">
       {events.map((e) => {
         const { paid, pending, waiting, notes } = info(e);
         const charged = paid + pending;
-        const live = isLiveToday(e);
+        const live = isLiveNow(e, liveIds);
         const phase = eventPhase({ status: e.status, enrolled: e.enrolled, capacity: e.capacity, opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed });
         const pill = "inline-block rounded-full px-2.5 py-0.5 text-xs font-medium";
         const href = `/${lang}/organizador/eventos/${e.id}`;

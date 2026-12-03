@@ -18,10 +18,13 @@ export const getSession = cache(async (): Promise<Session | null> => {
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
   if (userId) {
-    const [{ data: profile }, { data: adminRow }] = await Promise.all([
+    // KIN-841: las tres lecturas no dependen una de otra y salen juntas (antes iban en cadena y cada visita pagaba un viaje a la base de más). my_roper_id evita leer
+    // ropers.user_id, que está oculto; si no hay perfil su respuesta simplemente no se usa.
+    const [{ data: profile }, { data: adminRow }, { data: roperId }] = await Promise.all([
       supabase.from("profiles").select("role, display_name, organizer_verified, license_valid_until").eq("user_id", userId).maybeSingle(),
       // La tabla admins solo deja ver la propia fila: si aparece, esta persona es administradora.
       supabase.from("admins").select("user_id").eq("user_id", userId).maybeSingle(),
+      supabase.rpc("my_roper_id"),
     ]);
     if (profile) {
       const until = profile.license_valid_until as string | null; // 'infinity' = sin vencimiento
@@ -31,8 +34,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
         role: profile.role as Role, id: userId, name: profile.display_name, verified: manual || license === "valid", manual, license,
         licenseUntil: until && until !== "infinity" ? until : null, isAdmin: !!adminRow, hasRoper: false,
       };
-      // Su perfil de lazador, si lo tiene (cualquier cuenta puede: un organizador también puede competir). my_roper_id evita leer ropers.user_id, que está oculto.
-      const { data: roperId } = await supabase.rpc("my_roper_id");
+      // Su perfil de lazador, si lo tiene (cualquier cuenta puede: un organizador también puede competir).
       if (roperId) {
         session.hasRoper = true;
         session.roperId = roperId as string;

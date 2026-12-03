@@ -18,6 +18,7 @@ export type EventItem = {
   shortGo: boolean; // si la última ronda es el short-go (KIN-777); los eventos existentes valen true, como en la app
   maxTeamRating: number | null; // rating máximo de la suma de un equipo (null = sin tope)
   arenaId: string | null; // arena del catálogo del organizador (KIN-751); null en eventos sin lugar
+  visibility?: "publico" | "privado"; // KIN-846: un privado solo sale a quien la base deja verlo (can_view_event); ausente = público
   resultsClosed: boolean; // los resultados ya están cerrados (candado de la app); un evento finalizado con los resultados abiertos está en corrección
 };
 

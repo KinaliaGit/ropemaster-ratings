@@ -2,14 +2,14 @@ import Link from "next/link";
 import { type Lang } from "@/lib/format";
 import { type EventItem } from "@/lib/types";
 import { EventCover } from "@/components/EventCover";
-import { eventPhase, isLiveToday, statusByDate } from "@/lib/event-time";
+import { eventPhase, statusByDate } from "@/lib/event-time";
 import type { Dict } from "@/dictionaries/es";
 
 // Tarjeta tipo cartel: el flyer vertical (2:3) se ve completo, sin nada encima, y debajo nombre, fecha, lugar y estado (KIN-768).
 // Sin flyer, el cartel genérico lleva el nombre encima para que la tarjeta no quede vacía.
 // `eager`: las primeras tarjetas (las que se ven al abrir la página) cargan de inmediato; el resto, al acercarse.
 const CARD_SIZES = "(min-width: 1152px) 276px, (min-width: 768px) 33vw, 50vw";
-export function EventCard({ e, lang, t, eager = false }: { e: EventItem; lang: Lang; t: Dict; eager?: boolean }) {
+export function EventCard({ e, lang, t, eager = false, live = false }: { e: EventItem; lang: Lang; t: Dict; eager?: boolean; live?: boolean }) {
   // Etapa real del evento: también cuenta la apertura programada y el cierre de inscripciones (antes todo lo no lleno decía "abiertas").
   const phase = eventPhase({ status: statusByDate(e), enrolled: e.enrolled, capacity: e.capacity, opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed });
   const muted = phase === "full" || phase === "closed" || phase === "upcoming";
@@ -18,7 +18,6 @@ export function EventCard({ e, lang, t, eager = false }: { e: EventItem; lang: L
   const date = e.date ? [part({ weekday: "short" }), part({ day: "numeric" }), part({ month: "short" }), part({ year: "numeric" })].join(" ") : "";
   const place = [e.venue, e.city].filter((x, i, a) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).join(", ");
   const icon = "mt-0.5 size-3.5 shrink-0";
-  const live = isLiveToday(e);
   return (
     <Link href={`/${lang}/eventos/${e.id}${live ? "/en-vivo" : ""}`} className="group block min-w-0">
       <div className="relative aspect-[2/3] overflow-hidden rounded-[20px] bg-sand shadow-[0_10px_30px_-18px_rgba(20,19,17,0.5)] sm:rounded-[24px]">
@@ -47,6 +46,7 @@ export function EventCard({ e, lang, t, eager = false }: { e: EventItem; lang: L
         {live
           ? <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700"><span aria-hidden className="size-1.5 animate-pulse rounded-full bg-red-600 motion-reduce:animate-none" />{t.home.live}</span>
           : <span className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${phase === "finished" ? "bg-ink text-white" : muted ? "bg-sand text-muted" : "bg-brand-soft text-brand-hot"}`}>{t.home.phase[phase]}</span>}
+        {e.visibility === "privado" && <span className="ml-1.5 mt-1.5 inline-block rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-muted">{t.home.privateBadge}</span>}
       </div>
     </Link>
   );

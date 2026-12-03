@@ -28,6 +28,17 @@ export async function getEventVisibility(eventId: string): Promise<"publico" | "
 // publicados donde todavía no está inscrito. Si la consulta falla, no hay avisos (nunca rompe el encabezado).
 type MineRaw = { event_id: string; slug: string | null; name: string; event_date: string | null; city: string | null; venue: string | null; organizer_name: string | null; seen_at: string | null };
 
+// KIN-846: los mismos eventos a los que me invitaron, para «Mis próximos eventos» de mi cuenta (con fecha cruda para ordenarlos). Si falla, la lista queda sin ellos.
+export type InvitedEvent = { id: string; role: null; category: string; event: { slug: string | null; name: string; date: string | null; city: string | null; visibility: "privado" } };
+
+export async function listMyInvitedEvents(): Promise<InvitedEvent[]> {
+  const { data, error } = await (await createServerSupabase()).rpc("my_event_invitations");
+  if (error) return [];
+  return ((data ?? []) as MineRaw[]).filter((r) => !!r.slug).map((r) => ({
+    id: r.event_id, role: null, category: "", event: { slug: r.slug, name: r.name, date: r.event_date, city: r.city, visibility: "privado" },
+  }));
+}
+
 export async function getMyInvitations(lang: Lang): Promise<InviteNotice[]> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.rpc("my_event_invitations");

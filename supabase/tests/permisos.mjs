@@ -293,6 +293,11 @@ await as("anon", null, `select instructions from event_payment_info`, "anónimo 
 await as("authenticated", D, `select instructions from event_payment_info where event_id = '${EV}'`, "un no inscrito (admin sin inscripción) NO las ve", "deny");
 await as("authenticated", B, `insert into event_payment_info (event_id, instructions) values ('e0000000-0000-0000-0000-000000000002', 'x')`, "no escribe instrucciones en eventos ajenos", "deny");
 await as("authenticated", A, `update event_payment_info set instructions = 'Efectivo en la arena' where event_id = '${EV}'`, "el organizador edita las instrucciones", "some");
+// KIN-833: `upsert` de PostgREST = ON CONFLICT DO UPDATE SET de TODAS las columnas (también `event_id`), y solo `instructions` y `updated_at` son actualizables.
+// Por eso el servidor actualiza y, si no había fila, inserta (src/lib/payment-info.ts); un upsert sobre una fila existente se rechaza.
+await as("authenticated", A, `insert into event_payment_info (event_id, instructions, updated_at) values ('${EV}', 'Otra', now()) on conflict (event_id) do update set event_id = excluded.event_id, instructions = excluded.instructions, updated_at = excluded.updated_at`, "un upsert sobre una fila existente se rechaza (el servidor no lo usa)", "deny");
+await as("authenticated", A, `update event_payment_info set instructions = 'Versión vigente', updated_at = now() where event_id = '${EV}' returning event_id`, "actualizar instrucciones y updated_at (lo que hace el servidor) funciona", "some");
+await as("authenticated", P2, `select instructions from event_payment_info where event_id = '${EV}' and instructions = 'Versión vigente'`, "el inscrito ve la versión vigente, no la vieja", "some");
 await as("authenticated", A, `insert into event_payment_info (event_id, instructions) values ('e0000000-0000-0000-0000-000000000002', '   ')`, "instrucciones vacías se rechazan", "deny");
 console.log("— Categorías: una sola política de lectura (0019)");
 await as("authenticated", A, `insert into event_categories (event_id, name, fee_cents) values ('${EV}','Nueva',100)`, "el dueño activo agrega categorías", "some");
@@ -2665,6 +2670,85 @@ console.log("— Enlace privado por evento (0059, KIN-783)");
   await as("anon", null, "select id from event_connections", "anónimo NO ve enlaces", "deny");
 }
 
+// ---- Regenerar el enlace de conexión de un evento (0070, KIN-843) ----
+console.log("\n— Regenerar el enlace de evento (0070, KIN-843)");
+{
+  const O3 = "f8430000-0000-0000-0000-0000000000a1", O4 = "f8430000-0000-0000-0000-0000000000b1";
+  const G = (n) => `e8430000-0000-0000-0000-00000000000${n}`;
+  await db.exec(`
+    insert into auth.users (id, email, email_confirmed_at) values ('${O3}','o3-843@x.com',now()), ('${O4}','o4-843@x.com',now());
+    insert into profiles (user_id, role, display_name, organizer_verified) values ('${O3}','organizador','Org 843 A',true), ('${O4}','organizador','Org 843 B',true);
+    insert into events (id, name, organizer_id, status, slug, event_date) values
+      ('${G(1)}','Regenerar uno','${O3}','publicado','e843-1', current_date + 10),
+      ('${G(2)}','Regenerar dos','${O3}','publicado','e843-2', current_date + 10),
+      ('${G(3)}','Regenerar tres','${O3}','publicado','e843-3', current_date + 10),
+      ('${G(4)}','Regenerar cuatro','${O3}','publicado','e843-4', current_date + 10),
+      ('${G(5)}','Regenerar cinco','${O3}','publicado','e843-5', current_date + 10);
+  `);
+  const svc = async (sql, params = []) => { await db.exec("reset role; set role service_role"); try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role"); } };
+  const fails = async (sql, params, code) => { try { await svc(sql, params); return false; } catch (e) { return String(e.message ?? e).includes(code); } };
+  const arr = (s) => `{${s.join(",")}}`;
+  const W = ["event:read", "results:write", "payments:write"];
+  const create = async (org, ev, hash, scopes = W, label = "Mesa 1") => (await svc("select public.create_event_connection($1, $2, $3, $4, $5::text[]) as id", [org, ev, hash, label, arr(scopes)]))[0].id;
+  const regen = async (org, old, hash, scopes = W, label = null) => (await svc("select public.regenerate_event_connection($1, $2, $3, $4, $5::text[]) as id", [org, old, hash, label, arr(scopes)]))[0].id;
+  const failRegen = (org, old, hash, code, scopes = W) => fails("select public.regenerate_event_connection($1, $2, $3, null, $4::text[])", [org, old, hash, arr(scopes)], code);
+  const redeem = (invite, token) => svc("select * from public.redeem_event_connection($1, $2, 'Laptop')", [invite, token]);
+  const verify = (hash) => svc("select * from public.verify_event_token($1)", [hash]);
+  const row = async (id) => (await db.query(`select revoked_at is not null as revoked, label, scopes, redeemed_at is not null as redeemed, (invite_expires_at - created_at) = interval '72 hours' as h72 from event_connections where id = '${id}'`)).rows[0];
+  const check = async (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+
+  // Invitación sin canjear: se reemplaza
+  const a1 = await create(O3, G(1), "inv-g1", W, "Mesa A");
+  const a2 = await regen(O3, a1, "inv-g2");
+  await check("regenerar una invitación sin canjear revoca la anterior y crea otra", (await row(a1)).revoked === true && (await row(a2)).revoked === false && a1 !== a2);
+  await check("la invitación anterior ya no se puede canjear", (await redeem("inv-g1", "tok-g1")).length === 0);
+  await check("la nueva sí se canjea (un solo uso) y conserva nombre, permisos y vigencia de 72 h", (await redeem("inv-g2", "tok-g2")).length === 1 && (await redeem("inv-g2", "tok-g2b")).length === 0 && (await row(a2)).label === "Mesa A" && (await row(a2)).scopes.length === 3 && (await row(a2)).h72 === true);
+
+  // Con la App conectada (token canjeado, escritor activo): crear uno nuevo fallaba; regenerar lo reemplaza
+  await check("sin regenerar, crear otro con el escritor conectado falla (writer_exists)", await fails("select public.create_event_connection($1, $2, 'inv-g3x', 'x', $3::text[])", [O3, G(1), arr(W)], "writer_exists"));
+  const a3 = await regen(O3, a2, "inv-g3", W, "Mesa nueva");
+  await check("regenerar con la App conectada revoca su token al instante y deja una invitación nueva", (await row(a2)).revoked === true && (await verify("tok-g2")).length === 0 && (await row(a3)).redeemed === false);
+  await check("el nombre se puede cambiar al regenerar", (await row(a3)).label === "Mesa nueva");
+  await check("un token ya canjeado no vuelve a servir como invitación", (await redeem("inv-g2", "tok-g2c")).length === 0);
+
+  // Quién puede
+  await check("otro organizador NO regenera un enlace ajeno (not_found) y el enlace queda intacto", await failRegen(O4, a3, "inv-gx", "not_found") && (await row(a3)).revoked === false);
+  await check("un enlace ya revocado no se regenera (el doble clic no crea dos)", await failRegen(O3, a1, "inv-gy", "not_found"));
+  await check("un enlace que no existe da not_found", await failRegen(O3, "00000000-0000-0000-0000-000000000000", "inv-gz", "not_found"));
+  await db.exec("reset role; set role authenticated");
+  let denied = false; try { await db.query(`select public.regenerate_event_connection('${O3}', '${a3}', 'inv-gw', null, '{event:read}')`); } catch { denied = true; }
+  await db.exec("reset role");
+  await check("solo el servidor (service_role) puede ejecutarla: un organizador con su sesión no", denied && (await row(a3)).revoked === false);
+
+  // Si algo falla, no se revoca nada
+  const r1 = await create(O3, G(2), "inv-g4", W, "Escritor");
+  const r2 = await create(O3, G(2), "inv-g5", ["event:read"], "Lector");
+  await check("si hay otro escritor activo y el nuevo enlace también escribe, falla (writer_exists) y el anterior NO se revoca", await failRegen(O3, r2, "inv-g6", "writer_exists") && (await row(r2)).revoked === false && (await row(r1)).revoked === false);
+  await check("regenerar el lector solo con lectura sí se puede mientras exista el escritor", !!(await regen(O3, r2, "inv-g7", ["event:read"])));
+  await check("sin permisos válidos falla (invalid_scopes) y no revoca", await failRegen(O3, r1, "inv-g8", "invalid_scopes", ["event:read", "admin"]) && (await row(r1)).revoked === false);
+  await db.exec(`update events set status = 'borrador' where id = '${G(2)}'`);
+  await check("con el evento vuelto a borrador falla (not_published) y no revoca", await failRegen(O3, r1, "inv-g9", "not_published") && (await row(r1)).revoked === false);
+  await db.exec(`update events set status = 'finalizado' where id = '${G(2)}'`);
+  await check("con el evento finalizado sí se puede regenerar", !!(await regen(O3, r1, "inv-g10")));
+
+  // Límite de frecuencia
+  let cur = await create(O3, G(3), "inv-h0", W, "Ciclo");
+  let ok = 0; let limited = false;
+  for (let i = 1; i <= 11; i++) {
+    try { cur = await regen(O3, cur, `inv-h${i}`); ok++; } catch (e) { limited = String(e.message ?? e).includes("rate_limited"); break; }
+  }
+  await check("regenerar sin freno se corta: 9 reemplazos pasan y el siguiente da rate_limited", ok === 9 && limited);
+  await check("al fallar por frecuencia el último enlace sigue activo", (await row(cur)).revoked === false);
+  await db.exec(`update event_connections set created_at = now() - interval '2 hours' where event_id = '${G(3)}'`);
+  await check("pasada la hora vuelve a funcionar", !!(await regen(O3, cur, "inv-h99")));
+  await check("el límite es por evento: otro evento no se ve afectado", !!(await regen(O3, await create(O3, G(4), "inv-i0"), "inv-i1")));
+
+  // Con 5 enlaces activos, regenerar uno no rompe el tope (se revoca uno y se crea uno)
+  const lectores = []; for (let i = 0; i < 5; i++) lectores.push(await create(O3, G(5), `inv-j${i}`, ["event:read"], `L${i}`));
+  await check("con 5 activos crear otro falla (limit), pero regenerar uno sí: queda en 5", await fails("select public.create_event_connection($1, $2, 'inv-jx', 'x', '{event:read}')", [O3, G(5)], "limit") && !!(await regen(O3, lectores[0], "inv-jy", ["event:read"])) && Number((await db.query(`select count(*) n from event_connections where event_id = '${G(5)}' and revoked_at is null`)).rows[0].n) === 5);
+}
+
+
 console.log("— Resultados en vivo (0063, KIN-787)");
 {
   const OL = "f6300000-0000-0000-0000-0000000000a1", OL2 = "f6300000-0000-0000-0000-0000000000b1";
@@ -2678,6 +2762,9 @@ console.log("— Resultados en vivo (0063, KIN-787)");
       ('${EBOR}','En vivo borrador','${OL}','borrador','e63-3',null,null, current_date, 'publico'),
       ('${EAJ}','En vivo de otro','${OL2}','publicado','e63-4',null,null, current_date, 'publico'),
       ('${EFIN}','En vivo finalizado','${OL}','finalizado','e63-5',null,null, current_date - 3, 'publico');
+    -- KIN-859: una persona inscrita en el evento privado (C) y otra sin relación con él (P2).
+    insert into event_categories (id, event_id, name, fee_cents) values ('ca630000-0000-0000-0000-000000000002', '${EPRIV}', 'Libre', 0);
+    insert into registrations (event_id, roper_id, category_id, amount_cents) values ('${EPRIV}', (select id from ropers where user_id = '${C}'), 'ca630000-0000-0000-0000-000000000002', 0);
   `);
   const svc = async (sql, params = []) => { await db.exec("reset role; set role service_role"); try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role"); } };
   const put = async (org, ev, rev, snap = { round: 1, rounds: 3, total: 2, done: 1, current: null, pending: [], standings: [] }) =>
@@ -2701,11 +2788,11 @@ console.log("— Resultados en vivo (0063, KIN-787)");
   await check("un evento de otro organizador NO guarda foto (not_found)", (await put(OL, EAJ, 1)).outcome === "not_found");
   await check("un evento inexistente NO guarda foto (not_found)", (await put(OL, "e6300000-0000-0000-0000-0000000000ff", 1)).outcome === "not_found");
   await check("un evento finalizado sí guarda su última foto", (await put(OL, EFIN, 1)).outcome === "stored");
-  await check("un evento privado guarda foto, aunque nadie la lea en público", (await put(OL, EPRIV, 1)).outcome === "stored");
+  await check("un evento privado guarda foto (la leen solo quienes pueden ver el evento)", (await put(OL, EPRIV, 1)).outcome === "stored");
   await check("una revisión en cero se rechaza", await fails("select * from public.app_put_live_snapshot($1, $2, 0, '{}'::jsonb)", [OL, EP], "inválida"));
   await check("una foto que no es objeto se rechaza", await fails("select * from public.app_put_live_snapshot($1, $2, 9, '[]'::jsonb)", [OL, EP], "inválida"));
 
-  // --- leer: solo eventos públicos publicados o finalizados
+  // --- leer: lo público lo ve cualquiera; un privado, solo quien puede ver el evento (KIN-859)
   await as("anon", null, `select revision, snapshot, event_name, venue, city from public.get_live_snapshot('${EP}')`, "anónimo lee la foto de un evento público", "some");
   const read = (await svc("select * from public.get_live_snapshot($1)", [EP]))[0];
   await check("la lectura trae el nombre y la arena reales del evento", read.event_name === "En vivo público" && read.venue === "Arena Uno" && read.city === "Monterrey");
@@ -2713,6 +2800,22 @@ console.log("— Resultados en vivo (0063, KIN-787)");
   await as("anon", null, `select * from public.get_live_snapshot('${EFIN}')`, "anónimo lee la foto de un evento finalizado", "some");
   await as("anon", null, `select * from public.get_live_snapshot('${EPRIV}')`, "anónimo NO lee la foto de un evento privado", "deny");
   await as("authenticated", OL2, `select * from public.get_live_snapshot('${EPRIV}')`, "otro organizador NO lee la foto de un evento privado", "deny");
+  await as("authenticated", OL, `select * from public.get_live_snapshot('${EPRIV}')`, "el organizador dueño SÍ lee la foto de su evento privado (KIN-859)", "some");
+  await as("authenticated", C, `select * from public.get_live_snapshot('${EPRIV}')`, "una persona inscrita SÍ lee la foto de su evento privado (KIN-859)", "some");
+  await as("authenticated", P2, `select * from public.get_live_snapshot('${EPRIV}')`, "otro lazador sin relación con el evento NO lee la foto de un privado (KIN-859)", "deny");
+  await check("la llave de servicio (sin sesión de nadie) NO abre un privado: una llamada olvidada no lo hace público", (await svc("select * from public.get_live_snapshot($1)", [EPRIV])).length === 0);
+  await check("el inscrito ve la MISMA foto que se guardó (no otra)", await (async () => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${C}', false); set role authenticated`);
+    try { const r = (await db.query("select revision, event_name from public.get_live_snapshot($1)", [EPRIV])).rows[0]; return Number(r.revision) === 1 && r.event_name === "En vivo privado"; } finally { await db.exec("reset role"); }
+  })());
+  await db.exec(`update events set visibility = 'publico' where id = '${EPRIV}'`);
+  await as("anon", null, `select * from public.get_live_snapshot('${EPRIV}')`, "si el evento pasa de privado a público, cualquiera lo lee (KIN-859, caso especial)", "some");
+  await db.exec(`update events set visibility = 'privado' where id = '${EPRIV}'`);
+  await as("anon", null, `select * from public.get_live_snapshot('${EPRIV}')`, "y si vuelve a privado, el anónimo deja de verlo", "deny");
+  await db.exec(`update events set status = 'borrador' where id = '${EPRIV}'`);
+  await as("authenticated", C, `select * from public.get_live_snapshot('${EPRIV}')`, "un privado que vuelve a borrador deja de verse hasta para el inscrito", "deny");
+  await as("authenticated", OL, `select * from public.get_live_snapshot('${EPRIV}')`, "y para su propio dueño (la foto solo sirve publicada o finalizada)", "deny");
+  await db.exec(`update events set status = 'publicado' where id = '${EPRIV}'`);
   await as("anon", null, `select * from public.get_live_snapshot('${EBOR}')`, "anónimo NO lee la foto de un borrador", "deny");
   await as("anon", null, "select * from public.get_live_snapshot('e6300000-0000-0000-0000-0000000000ff')", "un evento sin foto o inexistente contesta vacío", "deny");
   await db.exec(`update events set status = 'borrador' where id = '${EP}'`);
@@ -3066,6 +3169,59 @@ console.log("- Cupo por lado en la plantilla de las series (0064, KIN-798)");
   await asSuper(`delete from registrations where event_id::text like 'e7530000%'; delete from events where id::text like 'e7530000%'; delete from auth.users where id = '${UE}'`);
 }
 
+// ---- Listado de eventos privados para quien puede verlos (KIN-846) ----
+// La web arma «Eventos» y «Mis próximos eventos» con la sesión de quien visita: la base decide con `can_view_event` (la misma regla del detalle). Aquí se prueba
+// la consulta exacta del listado y los conteos para cada tipo de persona.
+{
+  console.log("\n— Listado de eventos privados (KIN-846)");
+  const verify = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+  const tryAs = async (role, uid, sql) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ""}', false); set role ${role}`);
+    try { return { rows: (await db.query(sql)).rows, err: null }; } catch (e) { return { rows: [], err: e.message }; } finally { await db.exec("reset role"); }
+  };
+  const asSuper = async (sql) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false)`);
+    if (sql.trim().replace(/;\s*$/, '').includes(';')) { await db.exec(sql); return { rows: [] }; }
+    return db.query(sql);
+  };
+  const L = (n) => `e8460000-0000-0000-0000-00000000000${n}`;
+  const LCAT = "ca846000-0000-0000-0000-000000000001";
+  // Lo mismo que pide `listPrivateEventsForViewer`: privados publicados o finalizados.
+  const listing = async (role, uid) => (await tryAs(role, uid, `select slug from events where visibility = 'privado' and status in ('publicado', 'finalizado') and slug like 'l846-%' order by slug`)).rows.map((r) => r.slug.replace("l846-", ""));
+  const counted = async (role, uid) => (await tryAs(role, uid, `select event_id from public.event_registration_counts()`)).rows.map((r) => r.event_id);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  await asSuper(`
+    insert into events (id, name, organizer_id, status, slug, event_date, capacity, visibility) values
+      ('${L(1)}', 'L846 privado', '${A}', 'publicado', 'l846-priv', '2099-12-01', 50, 'privado'),
+      ('${L(2)}', 'L846 publico', '${A}', 'publicado', 'l846-pub', '2099-12-02', 50, 'publico'),
+      ('${L(3)}', 'L846 borrador', '${A}', 'borrador', 'l846-draft', '2099-12-03', 50, 'privado'),
+      ('${L(4)}', 'L846 finalizado', '${A}', 'finalizado', 'l846-fin', '2020-01-01', 50, 'privado'),
+      ('${L(5)}', 'L846 de B', '${B}', 'publicado', 'l846-b', '2099-12-05', 50, 'privado');
+    insert into event_categories (id, event_id, name, fee_cents) values ('${LCAT}', '${L(1)}', 'Libre', 0);
+    insert into event_invitations (event_id, email) values ('${L(1)}', 'c@x.com'), ('${L(4)}', 'c@x.com');
+  `);
+
+  verify("sin sesión no aparece ningún privado", same(await listing("anon", null), []));
+  verify("un lazador sin invitación ni inscripción no ve ninguno", same(await listing("authenticated", D), []));
+  verify("otro organizador solo ve el suyo, no el de A", same(await listing("authenticated", B), ["b"]));
+  verify("el invitado (aún sin inscribirse) ve los privados publicados y finalizados a los que lo invitaron, no el borrador ni los ajenos", same(await listing("authenticated", C), ["fin", "priv"]));
+  verify("el dueño conserva su acceso: ve los suyos publicados y finalizados (el borrador no sale en listados)", same(await listing("authenticated", A), ["fin", "priv"]));
+
+  // Inscrito: sigue viéndolo y cuenta sus inscritos
+  verify("el invitado se inscribe", (await tryAs("authenticated", C, `select public.register_for_event('${L(1)}', '${LCAT}', 'header', 1)`)).err === null);
+  verify("ya inscrito lo sigue viendo en el listado", same(await listing("authenticated", C), ["fin", "priv"]));
+  verify("los conteos de inscritos del privado los ve el inscrito y no el resto", (await counted("authenticated", C)).includes(L(1)) && !(await counted("anon", null)).includes(L(1)) && !(await counted("authenticated", D)).includes(L(1)));
+
+  // Rechazar o que el organizador lo saque: deja de aparecer
+  await asSuper(`update event_invitations set status = 'rechazada' where event_id = '${L(4)}' and email = 'c@x.com'`);
+  verify("si la persona rechaza la invitación, ese evento deja de aparecer (el otro sigue)", same(await listing("authenticated", C), ["priv"]));
+  verify("el organizador la saca (quitar invitación): el evento deja de aparecer", (await tryAs("authenticated", A, `select public.remove_event_invitation('${L(1)}', 'c@x.com')`)).err === null && same(await listing("authenticated", C), []));
+
+  await asSuper(`delete from registrations where event_id = '${L(1)}'; delete from event_invitations where event_id in ('${L(1)}', '${L(4)}'); delete from events where id in ('${L(1)}', '${L(2)}', '${L(3)}', '${L(4)}', '${L(5)}')`);
+}
+
+
 // ---- Historial de cambios de rol (KIN-747, migración 0068) ----
 {
   console.log("\n— Historial de cambios de rol (KIN-747)");
@@ -3095,6 +3251,83 @@ console.log("- Cupo por lado en la plantilla de las series (0064, KIN-798)");
   await db.exec(`reset role; delete from registrations where id = '${REG}'`);
   verify("el historial se conserva si se retira la inscripción", (await count()) === 1);
   await db.exec(`delete from events where id = '${EV}'`);
+}
+
+
+// ---- Sugerencias de correo al invitar (KIN-845, migración 0069) ----
+{
+  console.log("\n— Sugerencias de correo al invitar (KIN-845)");
+  const verify = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+  const tryAs = async (role, uid, sql) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ""}', false); set role ${role}`);
+    try { return { rows: (await db.query(sql)).rows, err: null }; } catch (e) { return { rows: [], err: e.message }; } finally { await db.exec("reset role"); }
+  };
+  const asSuper = async (sql) => { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false)`); await db.exec(sql); };
+  const S = (n) => `e8450000-0000-0000-0000-00000000000${n}`;
+  const U = (n) => `u8450000-0000-0000-0000-0000000000${String(n).padStart(2, "0")}`.replace("u", "a");
+  const R = (n) => `b8450000-0000-0000-0000-0000000000${String(n).padStart(2, "0")}`;
+  const CAT = (n) => `c8450000-0000-0000-0000-00000000000${n}`;
+  const sug = (uid, ev, q) => tryAs("authenticated", uid, `select * from public.suggest_invitee_emails('${ev}', '${q}')`);
+  const mails = (r) => r.rows.map((x) => x.email).sort();
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  // Personas con cuenta y perfil de lazador: 1 inscrito en un evento público de A, 2 en espera de A, 3 solo en un evento de B, 4 sin relación con nadie
+  const people = [[1, "zq845-uno@x.com", "Zq Arturo"], [2, "zq845-dos@x.com", "Zq Beatriz"], [3, "zq845-tres@x.com", "Zq Carlos"], [4, "zq845-cuatro@x.com", "Zq Daniela"]];
+  await asSuper(`
+    insert into auth.users (id, email, email_confirmed_at) values ${people.map(([n, e]) => `('${U(n)}', '${e}', now())`).join(", ")};
+    insert into ropers (id, full_name, user_id) values ${people.map(([n, , name]) => `('${R(n)}', '${name}', '${U(n)}')`).join(", ")};
+    insert into events (id, name, organizer_id, status, slug, event_date, capacity, visibility) values
+      ('${S(1)}', 'S845 privado de A', '${A}', 'publicado', 's845-priv', '2099-12-01', 50, 'privado'),
+      ('${S(2)}', 'S845 publico de A', '${A}', 'publicado', 's845-pub', '2099-12-02', 50, 'publico'),
+      ('${S(3)}', 'S845 de B', '${B}', 'publicado', 's845-b', '2099-12-03', 50, 'publico');
+    insert into event_categories (id, event_id, name, fee_cents) values ('${CAT(2)}', '${S(2)}', 'Libre', 0), ('${CAT(3)}', '${S(3)}', 'Libre', 0);
+    insert into registrations (event_id, roper_id, category_id) values ('${S(2)}', '${R(1)}', '${CAT(2)}'), ('${S(3)}', '${R(3)}', '${CAT(3)}');
+    insert into event_waitlist (event_id, roper_id, category_id) values ('${S(2)}', '${R(2)}', '${CAT(2)}');
+  `);
+  // Un correo que A ya invitó antes (sin cuenta) a otro evento privado suyo
+  await asSuper(`
+    insert into events (id, name, organizer_id, status, slug, event_date, capacity, visibility) values ('${S(4)}', 'S845 otro privado de A', '${A}', 'publicado', 's845-priv2', '2099-12-04', 50, 'privado');
+    insert into event_invitations (event_id, email, invited_by) values ('${S(4)}', 'zq845-invitado@x.com', '${A}');
+  `);
+
+  // Fuentes: solo lo que el organizador ya conoce
+  const forA = await sug(A, S(1), "zq845");
+  verify("A recibe a sus inscritos, a quien espera en su evento y al correo que ya invitó antes", forA.err === null && same(mails(forA), ["zq845-dos@x.com", "zq845-invitado@x.com", "zq845-uno@x.com"]));
+  verify("NO recibe a quien solo está inscrito en eventos de OTRO organizador ni a una cuenta sin relación", !mails(forA).includes("zq845-tres@x.com") && !mails(forA).includes("zq845-cuatro@x.com"));
+  verify("cada sugerencia dice de dónde sale: inscrito o invitado antes", forA.rows.find((x) => x.email === "zq845-uno@x.com")?.source === "inscrito" && forA.rows.find((x) => x.email === "zq845-invitado@x.com")?.source === "invitado");
+  const forB = await sug(B, S(3), "zq845");
+  verify("B ve solo lo suyo: a su inscrito, no a los de A", forB.err === null && same(mails(forB), ["zq845-tres@x.com"]));
+  verify("coincide por prefijo del nombre (cualquier palabra): «beatr» encuentra a Zq Beatriz", same(mails(await sug(A, S(1), "beatr")), ["zq845-dos@x.com"]));
+  verify("y por prefijo del correo, con mayúsculas y espacios de más", same(mails(await sug(A, S(1), "  ZQ845-DOS ")), ["zq845-dos@x.com"]));
+  verify("no es «contiene»: la mitad del correo no encuentra nada", (await sug(A, S(1), "845-dos")).rows.length === 0);
+
+  // No se puede enumerar
+  verify("con menos de 3 caracteres no hay sugerencias", (await sug(A, S(1), "zq")).rows.length === 0 && (await sug(A, S(1), "")).rows.length === 0 && (await sug(A, S(1), null)).rows.length === 0);
+  verify("los comodines no se interpretan: «%%%» y «zq8_5» no devuelven nada", (await sug(A, S(1), "%%%")).rows.length === 0 && (await sug(A, S(1), "zq8_5")).rows.length === 0);
+  await asSuper(`
+    insert into auth.users (id, email, email_confirmed_at) select ('a8450000-0000-0000-0000-0000000001' || lpad(g::text, 2, '0'))::uuid, 'lim845-' || g || '@x.com', now() from generate_series(1, 12) g;
+    insert into ropers (id, full_name, user_id) select ('b8450000-0000-0000-0000-0000000001' || lpad(g::text, 2, '0'))::uuid, 'Lim ' || g, ('a8450000-0000-0000-0000-0000000001' || lpad(g::text, 2, '0'))::uuid from generate_series(1, 12) g;
+    insert into registrations (event_id, roper_id, category_id) select '${S(2)}', ('b8450000-0000-0000-0000-0000000001' || lpad(g::text, 2, '0'))::uuid, '${CAT(2)}' from generate_series(1, 12) g;
+  `);
+  verify("un máximo de 8 resultados aunque haya 12 coincidencias", (await sug(A, S(1), "lim845")).rows.length === 8);
+
+  // Quién puede preguntar
+  verify("otro organizador NO consulta con un evento ajeno (not_found)", /not_found/.test((await sug(B, S(1), "zq845")).err ?? ""));
+  verify("un participante (ni organizador) NO consulta", /not_found/.test((await sug(C, S(1), "zq845")).err ?? ""));
+  verify("sin sesión no se puede ni llamar la función", (await tryAs("anon", null, `select * from public.suggest_invitee_emails('${S(1)}', 'zq845')`)).err !== null);
+  verify("la tabla del límite no se lee ni se escribe desde fuera", (await tryAs("authenticated", A, `select * from private.invite_suggest_hits`)).err !== null && (await tryAs("anon", null, `select * from private.invite_suggest_hits`)).err !== null);
+
+  // Quien ya está invitado a ESE evento no se vuelve a sugerir
+  await tryAs("authenticated", A, `select * from public.invite_to_event('${S(1)}', array['zq845-uno@x.com'])`);
+  verify("al invitarlo a ese evento deja de sugerirse para ese evento (pero sigue para otros)", !mails(await sug(A, S(1), "zq845")).includes("zq845-uno@x.com") && mails(await sug(A, S(4), "zq845")).includes("zq845-uno@x.com"));
+
+  // Límite de frecuencia por organizador
+  await asSuper(`delete from private.invite_suggest_hits`);
+  const results = [];
+  for (let i = 0; i < 33; i++) results.push((await sug(A, S(1), "zq845")).err);
+  verify("a la consulta 31 en un minuto se rechaza (rate_limited) y las 30 anteriores pasan", results.slice(0, 30).every((e) => e === null) && results.slice(30).every((e) => /rate_limited/.test(e ?? "")));
+  verify("el límite es por organizador: B sigue pudiendo consultar", (await sug(B, S(3), "zq845")).err === null);
+  verify("pasado el minuto vuelve a funcionar", (await asSuper(`update private.invite_suggest_hits set hit_at = now() - interval '2 minutes'`), (await sug(A, S(1), "zq845")).err === null));
 }
 
 console.log(failures ? `\n${failures} comprobación(es) FALLARON` : "\nTodas las comprobaciones de permisos pasan");

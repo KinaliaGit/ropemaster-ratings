@@ -86,15 +86,19 @@ test("KIN-656: la fecha pasada cierra el evento, en la zona del evento y no ante
   assert.equal(statusByDate({ ...ev, date: "" }, at("2026-11-10T00:00:00Z")), "publicado"); // sin fecha no se cierra
 });
 
-test("KIN-768: en vivo solo el publicado cuya fecha es hoy en la zona del evento", async () => {
-  const { isLiveToday } = await import("../src/lib/event-time.ts");
+test("en vivo solo el publicado que tiene foto en vivo (la app está mandando resultados), no por ser de hoy", async () => {
+  const { isLiveNow } = await import("../src/lib/event-time.ts");
   const now = Date.parse("2026-11-27T03:00:00Z"); // 26 nov, 21:00 en Ciudad de México
-  const e = { status: "publicado", date: "2026-11-26", timezone: "America/Mexico_City" };
-  assert.equal(isLiveToday(e, now), true);
-  assert.equal(isLiveToday({ ...e, date: "2026-11-27" }, now), false);
-  assert.equal(isLiveToday({ ...e, date: "2026-11-25" }, now), false);
-  assert.equal(isLiveToday({ ...e, status: "finalizado" }, now), false);
-  assert.equal(isLiveToday({ ...e, status: "borrador" }, now), false);
+  const e = { status: "publicado", date: "2026-11-26", timezone: "America/Mexico_City", uuid: "ev-1" };
+  const live = new Set(["ev-1"]);
+  assert.equal(isLiveNow(e, live, now), true);
+  assert.equal(isLiveNow(e, new Set(), now), false); // de hoy pero la app no manda nada: sigue en «Próximos»
+  assert.equal(isLiveNow({ ...e, uuid: "otro" }, live, now), false);
+  assert.equal(isLiveNow({ ...e, uuid: undefined }, live, now), false);
+  assert.equal(isLiveNow({ ...e, date: "2026-12-10" }, live, now), true); // si la app publica, está en vivo aunque la fecha sea otra
+  assert.equal(isLiveNow({ ...e, date: "2026-11-25" }, live, now), false); // fecha pasada = finalizado (KIN-656), aunque conserve su foto final
+  assert.equal(isLiveNow({ ...e, status: "finalizado" }, live, now), false);
+  assert.equal(isLiveNow({ ...e, status: "borrador" }, live, now), false);
 });
 
 // ---- KIN-778 ----

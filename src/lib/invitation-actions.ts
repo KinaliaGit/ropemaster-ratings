@@ -7,7 +7,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email";
 import { emailParticipant } from "@/lib/notify";
 import { buildInvitationEmail } from "@/lib/invitation-emails";
-import { invitationErrorCode, parseInviteEmails } from "@/lib/invitations";
+import { invitationErrorCode, parseInviteEmails, SUGGEST_MIN_CHARS, type Suggestion } from "@/lib/invitations";
 import type { Lang2 } from "@/lib/notify-emails";
 
 // Invitaciones a un evento privado desde el panel del organizador (KIN-753). La base decide TODO lo que importa (que el evento sea suyo, que sea privado, los topes y el
@@ -81,6 +81,23 @@ export async function inviteToEventAction(eventId: string, langRaw: string, raw:
     invalid: [...parsed.invalid, ...outcomes.filter((o) => o.outcome === "invalida").map((o) => o.invited_email)],
     overLimit: outcomes.filter((o) => o.outcome === "limite").length, mailFailed,
   };
+}
+
+export type SuggestResult =
+  | { ok: true; items: Suggestion[] }
+  | { ok: false; error: "unauthorized" | "rate_limited" | "failed" };
+
+// Sugerencias de correo al escribir (KIN-845). La base responde solo con personas que ya tienen relación con ESTE organizador (inscritas o en espera en sus eventos, o ya invitadas antes),
+// con mínimo de caracteres, tope de resultados y límite de frecuencia. Aquí solo se pasa la pregunta; con menos de 3 letras ni siquiera se llama.
+export async function suggestInviteEmailsAction(eventId: string, query: string): Promise<SuggestResult> {
+  const supabase = await organizerClient();
+  if (!supabase) return { ok: false, error: "unauthorized" };
+  const q = String(query ?? "").trim().slice(0, 100);
+  if (!UUID.test(eventId) || q.length < SUGGEST_MIN_CHARS) return { ok: true, items: [] };
+  const { data, error } = await supabase.rpc("suggest_invitee_emails", { p_event: eventId, p_query: q });
+  if (error) return { ok: false, error: invitationErrorCode(error.message) === "rate_limited" ? "rate_limited" : "failed" };
+  const items = ((data ?? []) as { email: string; full_name: string | null; source: string }[]).map((r): Suggestion => ({ email: r.email, name: r.full_name, source: r.source === "inscrito" ? "inscrito" : "invitado" }));
+  return { ok: true, items };
 }
 
 export type ResendResult = { ok: true; mailSent: boolean } | { ok: false; error: "unauthorized" | "not_found" | "too_soon" | "already_enrolled" | "failed" };

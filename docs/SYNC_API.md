@@ -50,6 +50,12 @@ contraseña (por ejemplo, la persona que captura en la arena). Decisiones en KIN
    El organizador lo revoca al instante desde su panel, o la app con `POST /api/app/logout` (revoca solo ese enlace). Si el evento deja de estar publicado, responde `404`.
 5. Mientras haya un enlace con `results:write` activo y los resultados estén abiertos, la web **no deja borrar resultados** del evento (error `connected_event`
    en la base): ciérralos, o revoca el enlace de escritura. Hoy la web no tiene un botón para borrarlos; el candado cubre cualquier otro camino.
+6. **Regenerar (KIN-843).** Si el enlace ya se usó, se perdió o hay que reemplazarlo, el organizador pulsa *Regenerar* en ese enlace (panel del evento → Enlaces). En UNA transacción
+   (`regenerate_event_connection`, migración 0070) se **revoca ese enlace** y se crea otra invitación con las reglas de siempre (un solo uso, 72 h, mismos permisos, hasta 5 activos, un
+   solo escritor). Qué pasa con lo anterior: una invitación sin canjear deja de servir al instante; **una App ya conectada con ese enlace pierde el acceso al instante** (su token se
+   revoca: la siguiente llamada responde `401 invalid_token`) y se reconecta con el código nuevo; lo que ya envió no se pierde. Si algo falla (límite, otro escritor, evento sin publicar)
+   no se revoca nada. Un enlace ya revocado no se regenera. Límite: a lo más 10 enlaces nuevos por evento en una hora (`rate_limited`). El código nuevo se muestra una sola vez; en la base
+   solo queda su hash. No cambia ningún endpoint de la App: el contrato de `POST /api/app/conexion` sigue igual, y los equipos que entran con correo y contraseña (`/api/app/login`) no se tocan.
 
 Qué responde cada endpoint con un token de evento:
 
@@ -116,7 +122,7 @@ inscritos con el estado de pago. Un organizador nunca recibe eventos de otro.
 | `max_roper_rating` | número (0 a 10, un decimal) o `null` | Rating máximo individual para inscribirse (KIN-638); `null` = sin límite. La web no deja inscribir a quien lo rebase (rating de la modalidad del evento). La app lo guarda en el evento importado y le pone el mismo tope a su roster. Campo opcional: una web anterior no lo manda. |
 | `draw_type` | `round_robin` \| `lazada_sorteada` | Tipo de sorteo del evento casual (KIN-648/649). Los eventos que ya existían son `round_robin`. Lo fija quien crea el evento y **no cambia** una vez que hay inscritos o resultados. Campo opcional: una web anterior no lo manda y la app entiende `round_robin`. |
 | `lazada_shots_per_package` | entero >= 1 o `null` | Solo en `lazada_sorteada`: tiros que trae un paquete (uno por evento). Tiros de una persona en un rol = `registrations[].packages` * este valor. `null` en `round_robin` o mientras el organizador no lo define. |
-| `rounds` | entero 1 a 10 o `null` | Rondas del evento (KIN-655). **Es el total e incluye el short-go** (KIN-777): 3 rondas con short-go son 2 normales + 1 short-go; no se manda `rounds` + 1. `null` = el organizador aún no las define: la app importa su valor por defecto (3). Aplica a los dos tipos de sorteo. No cambia una vez que hay resultados (`rounds_locked`). Campo opcional: una web anterior no lo manda y se entiende `null`. |
+| `rounds` | entero 1 a 10 o `null` | Rondas del evento (KIN-655). **Es el total e incluye el short-go** (KIN-777): 3 rondas con short-go son 2 normales + 1 short-go; no se manda `rounds` + 1. **KIN-844: el contrato no cambia.** Lo que cambió es cómo lo escribe el organizador en el formulario de la web: «Rondas» son las rondas normales y el short-go se suma al guardar (4 rondas + short-go se guardan y se mandan como `rounds: 5`, `short_go: true`). Los eventos ya creados no cambian y una app o web anterior no ve una ronda de más ni de menos. `null` = el organizador aún no las define: la app importa su valor por defecto (3). Aplica a los dos tipos de sorteo. No cambia una vez que hay resultados (`rounds_locked`). Campo opcional: una web anterior no lo manda y se entiende `null`. |
 | `short_go` | booleano | Si la última de las `rounds` es el short-go (KIN-777), igual que `event.short_go` de la app. Siempre va explícito. **Ausente (web anterior) = `true`**, el valor por defecto de la app, así los eventos viejos no cambian. Con `true` y `rounds` definido, `rounds` es >= 2 (al menos una ronda normal más el short-go). No cambia una vez que hay resultados (`rounds_locked`). La app lo trata como espejo de solo lectura. |
 | `max_team_rating` | número (0 a 20, un decimal) o `null` | Rating máximo de la SUMA de un equipo (cabecero + pialador); `null` = sin tope. **Solo aplica a `lazada_sorteada`** (KIN-776): en `round_robin` va siempre `null`, aunque la web tenga un valor guardado de antes. En Lazada Sorteada la app lo usa como restricción dura al sortear. Distinto de `max_roper_rating`, que es el individual. |
 | `visibility` | `"publico"` o `"privado"` | Quién puede ver el evento en la web (KIN-753). `privado` = no sale en el listado ni se abre por su dirección: solo lo ven su organizador y las personas con invitación a su correo. Siempre va explícito; **ausente (web anterior) o desconocido = `publico`**. Es un dato **informativo y de solo lectura**: la app lo guarda y lo muestra, pero no cambia nada con él. La lista de invitados y sus correos **no viajan** (se administran solo en la web) y cambiarla en la web cambia `updated_at`, así que el evento se vuelve a descargar. Campo agregado sin subir `contract_version`: una app anterior lo ignora. |
@@ -561,12 +567,19 @@ deja de ofrecer «Ver resultados en vivo». Mismos permisos que el envío (`resu
 
 Si la app no tiene internet al apagar, queda pendiente y lo reintenta sola. Al volver a encender manda la foto completa otra vez.
 
-### `GET /api/eventos/<event_id>/en-vivo` (público)
+### `GET /api/eventos/<event_id>/en-vivo` (público y, en eventos privados, con sesión)
 
 Sin autenticación. Devuelve la foto lista para la pantalla (`LiveSnapshot` de `src/lib/live.ts`): lo mismo que se mandó, más `name`, `venue` (arena y ciudad
 del evento) y `updatedAt` (cuándo cambió por última vez). Responde con `ETag` (la revisión); con `If-None-Match` igual contesta `304` sin cuerpo.
-`Cache-Control: public, s-maxage=5, stale-while-revalidate=10`, así que el costo no crece con los espectadores. `404` si el evento no tiene foto, es un
-borrador, es privado o no existe (no se distinguen). `src/components/LiveView.tsx` es el consumo de referencia: sondea cada 5 s mientras la pestaña está
+`Cache-Control: public, s-maxage=5, stale-while-revalidate=10` en eventos públicos, así que el costo no crece con los espectadores. `404` si el evento no tiene foto, es un
+borrador, no tienes permiso para verlo o no existe (no se distinguen; el `404` nunca se cachea).
+
+**Eventos privados (KIN-859, migración `0071`).** La app sube la foto y los resultados de un evento privado igual que los de uno público (mismos endpoints, sin
+cambios en el contrato: no sube `contract_version`). Lo que cambia es quién los lee: la foto y los resultados de un evento privado los ven **solo su
+organizador, sus inscritos, quienes están en lista de espera y los invitados** (la regla única `can_view_event`), con su sesión en la web. Para cualquier otra
+persona (sin sesión, otro lazador, otro organizador) responde `404`. La respuesta de un privado es `Cache-Control: private, no-store` (+ `Vary: Cookie`): nunca
+se comparte ni se guarda en la CDN. Un resultado privado **jamás se hace público como atajo**: si el organizador quiere que lo vea todo el mundo, cambia el
+evento a público. `src/components/LiveView.tsx` es el consumo de referencia: sondea cada 5 s mientras la pestaña está
 a la vista, conserva la última foto y avisa si se cae la conexión.
 
 La página `/{lang}/eventos/{evento}/en-vivo` está siempre encendida (ya no hay bandera `LIVE_ENABLED`): el botón de la ficha del evento sale en cuanto la app publica

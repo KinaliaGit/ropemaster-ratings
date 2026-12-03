@@ -9,8 +9,10 @@ export type RemoveLabels = {
 
 // "Sacar del evento": diálogo de confirmación con el nombre, la categoría, el estado de pago y el motivo (obligatorio).
 // La página ya sabe quién puede verlo; la base vuelve a validar todo al enviar.
-export function RemoveRegistrationDialog({ action, lang, slug, id, name, category, paymentLabel, paid, l }: {
+export function RemoveRegistrationDialog({ action, lang, slug, id, name, category, paymentLabel, paid, l, buttonLabel }: {
   action: (formData: FormData) => void | Promise<void>; lang: string; slug: string; id: string; name: string; category: string; paymentLabel: string; paid: boolean; l: RemoveLabels;
+  /** KIN-842: con quien tiene dos inscripciones (Ambos) cada botón dice de cuál rol saca («Sacar como cabecero»). */
+  buttonLabel?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState("");
@@ -18,9 +20,9 @@ export function RemoveRegistrationDialog({ action, lang, slug, id, name, categor
   const ok = reason.trim().length >= 3;
   return (
     <>
-      <button type="button" onClick={() => ref.current?.showModal()} aria-label={`${l.button}: ${name}`} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-medium text-red-700 hover:bg-red-50">
+      <button type="button" onClick={() => ref.current?.showModal()} aria-label={`${buttonLabel ?? l.button}: ${name}`} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-medium text-red-700 hover:bg-red-50">
         <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 11h5" /></svg>
-        {l.button}
+        {buttonLabel ?? l.button}
       </button>
       <dialog ref={ref} onClose={() => ref.current?.closest<HTMLElement>("[popover]")?.hidePopover()} aria-labelledby={`rm-${id}`} className="m-auto w-[min(92vw,28rem)] rounded-2xl p-0 text-left text-ink backdrop:bg-black/40">
         <form action={action} className="p-6">

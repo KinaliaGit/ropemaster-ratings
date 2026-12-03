@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { CopyLink } from "@/components/CopyLink";
 import { EventLinkCreate } from "@/components/EventLinkCreate";
-import { EventLinkRevoke } from "@/components/EventLinkRevoke";
+import { EventLinkActions } from "@/components/EventLinkActions";
 import { listEventConnections } from "@/lib/event-connections";
 import { EventInvitations } from "@/components/EventInvitations";
 import { EventVisibilityControl } from "@/components/EventVisibilityControl";
@@ -25,6 +25,7 @@ import { RemoveRegistrationDialog } from "@/components/RemoveRegistrationDialog"
 import { fmtDeadline, isNotOpenYet, isRegistrationOpen } from "@/lib/event-time";
 import { Gate } from "@/components/Gate";
 import { listEventRegistrations, listEventRemovals, listEventWaitlist } from "@/lib/data/registrations";
+import { groupRegistrations, type RegistrationGroup } from "@/lib/registration-group";
 import { setRegistrationPayment } from "@/lib/payment-actions";
 import { getOrganizerEvent } from "@/lib/data/events";
 import { getResultsSyncInfo } from "@/lib/data/event-results";
@@ -113,13 +114,23 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
     const shots = e.lazadaShotsPerPackage === null ? null : n * e.lazadaShotsPerPackage;
     return `${n} ${n === 1 ? t.people.packageOne : t.people.packageMany}${shots === null ? "" : ` (${shots} ${shots === 1 ? t.people.shotOne : t.people.shotMany})`}`;
   };
-  const removeButton = (r: Reg) => (e.status !== "finalizado" && (
-    <RemoveRegistrationDialog action={removeRegistration} lang={lang} slug={e.id} id={r.id} name={r.name} category={r.category} paymentLabel={payLabel(r)} paid={r.paymentStatus === "pagado"}
+  // `scope` (KIN-842): con quien tiene dos inscripciones (Ambos) cada botón dice de cuál rol saca, para que quede claro que afecta solo a ese rol.
+  const removeButton = (r: Reg, scope = false) => (e.status !== "finalizado" && (
+    <RemoveRegistrationDialog action={removeRegistration} lang={lang} slug={e.id} id={r.id} name={r.name} category={scope ? [roleText(r), r.category].filter(Boolean).join(" · ") : r.category} paymentLabel={payLabel(r)} paid={r.paymentStatus === "pagado"}
+      buttonLabel={scope && (r.role === "header" || r.role === "heeler") ? t.org.ev.removeAs[r.role] : undefined}
       l={{ button: rm.button, title: rm.title, person: rm.person, payment: rm.payment, reasonLabel: rm.reasonLabel, reasonPlaceholder: rm.reasonPlaceholder, presets: rm.presets, other: rm.other, presetList: rm.presetList, refundWarning: rm.refundWarning, cancel: rm.cancel, confirm: rm.confirm, minChars: rm.minChars }} />
   ));
   const manyCategories = e.categories.length > 1; // con una sola categoría repetirla en cada fila no dice nada
   const roleText = (r: Reg) => (r.role ? t.roles[r.role as "header" | "heeler"] : "");
-  const rowMenu = (r: Reg) => (e.status !== "finalizado" && <MoreMenu label={`${t.org.ev.more}: ${r.name}`}>{removeButton(r)}</MoreMenu>);
+  // KIN-842: una fila por persona. Con dos inscripciones (cabecero y pialador) se muestra «Ambos» con el detalle de cada rol y el pago consolidado;
+  // cada acción (pagar, sacar) sigue siendo de UNA inscripción y dice de cuál rol es.
+  const groups = groupRegistrations(rows);
+  const groupMenu = (g: RegistrationGroup<Reg>) => (e.status !== "finalizado" && (
+    <MoreMenu label={`${t.org.ev.more}: ${g.regs[0].name}`}>{g.regs.map((r) => <div key={r.id}>{removeButton(r, g.regs.length > 1)}</div>)}</MoreMenu>
+  ));
+  const groupRoleText = (g: RegistrationGroup<Reg>) => (g.role === "both" ? t.roles.both : g.role ? t.roles[g.role] : "");
+  const groupPayText = (g: RegistrationGroup<Reg>) => (g.paidCents > 0 ? t.org.ev.groupPaid(mxn(g.paidCents / 100, lang), mxn(g.totalCents / 100, lang)) : t.org.ev.groupPending(mxn(g.totalCents / 100, lang)));
+  const regDetail = (r: Reg) => [manyCategories ? r.category : "", roleText(r)].filter(Boolean).join(" · ");
   const sync = e.uuid ? await getResultsSyncInfo(e.uuid) : { count: 0, lastSyncAt: null, closedAt: null };
   // KIN-834: a un evento que se creó sin algún dato hoy obligatorio se le avisa qué falta (con resultados ya no se pueden poner rondas: no se pide).
   const gaps = e.status === "finalizado" ? [] : missingForPublish({ city: e.city, venue: e.venue, categories: e.categories.length, rounds: e.rounds ?? (sync.count > 0 ? 0 : null) });
@@ -181,14 +192,14 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                           <p className="mt-0.5 text-sm text-muted group-has-[[data-testid=event-link-created]]:hidden">{e.status === "borrador" || !e.uuid ? ln.needsPublished : ln.localHint}</p>
                         </div>
                         {e.status !== "borrador" && e.uuid && (
-                          <EventLinkCreate eventId={e.uuid} l={{ defaultLabel: ln.defaultLabel, create: ln.create, creating: ln.creating, code: ln.code, copy: ln.copy, copied: ln.copied, codeHint: ln.codeHint, errors: ln.errors }} />
+                          <EventLinkCreate eventId={e.uuid} l={{ defaultLabel: ln.defaultLabel, create: ln.create, creating: ln.creating, code: ln.code, copy: ln.copy, copied: ln.copied, codeHint: ln.codeHint, regenerate: ln.regenerate, regenerating: ln.regenerating, regenerateCode: ln.regenerateCode, regenerateNote: ln.regenerateNote, errors: ln.errors }} />
                         )}
                         {links.length > 0 && (
                           <div className="basis-full">
                             <h5 className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted">{ln.active}</h5>
                           <ul className="mt-2 divide-y divide-line">
                             {links.map((link) => (
-                              <li key={link.id} className="flex items-start justify-between gap-3 py-3">
+                              <li key={link.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                                 <div className="min-w-0">
                                   <p className="truncate font-medium">{link.label}</p>
                                   <p className="mt-0.5 text-sm text-muted">
@@ -198,7 +209,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                                       : `${ln.connected}: ${link.deviceName ?? ln.device}. ${ln.lastUsed}: ${link.lastUsedAt ? linkDay(link.lastUsedAt) : ln.neverUsed}. ${ln.expires} ${linkDay(link.expiresAt ?? link.inviteExpiresAt)}.`}
                                   </p>
                                 </div>
-                                <EventLinkRevoke id={link.id} l={{ revoke: ln.revoke, revokeConfirm: ln.revokeConfirm, revokeError: ln.revokeError }} />
+                                <EventLinkActions id={link.id} connected={link.state === "connected"} device={link.deviceName ?? ln.device} l={{ revoke: ln.revoke, revokeConfirm: ln.revokeConfirm, revokeError: ln.revokeError, regenerate: ln.regenerate, regenerating: ln.regenerating, regenerateInvited: ln.regenerateInvited, regenerateConnected: ln.regenerateConnected, regenerateCode: ln.regenerateCode, regenerateNote: ln.regenerateNote, code: ln.code, copy: ln.copy, copied: ln.copied, codeHint: ln.newCodeHint, newCodeHint: ln.newCodeHint, done: ln.done, errors: ln.errors }} />
                               </li>
                             ))}
                           </ul>
@@ -286,28 +297,50 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   </div>
                 </details>
               ))}
-              <RegistrationList show={rows.length > 1} rows={rows.map((r) => ({ id: r.id, search: `${r.name} ${r.email ?? ""}`, paid: r.paymentStatus === "pagado", role: r.role ?? "" }))}
+              <RegistrationList show={groups.length > 1} rows={groups.map((g) => ({ id: g.key, search: `${g.regs[0].name} ${g.regs[0].email ?? ""}`, paid: g.paid, role: g.role ?? "" }))}
                 l={{ ...t.org.ev.filter, pager: t.common.pager, paid: t.org.ev.paid, role: t.org.ev.manualRole, header: t.roles.header, heeler: t.roles.heeler }}>
               <div className="mt-3 space-y-3 md:hidden">
                 {rows.length === 0 && <p className="rounded-2xl bg-sand p-4 text-muted">{t.org.ev.noneEnrolled}</p>}
-                {rows.map((r) => (
-                  <div key={r.id} data-row={r.id} className="card p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <Link href={`/${lang}/participantes/${r.roperId}`} className="-my-1.5 inline-block py-1.5 font-semibold hover:text-brand-hot">{r.name}</Link>
-                      {rowMenu(r)}
+                {groups.map((g) => {
+                  const r = g.regs[0];
+                  if (g.regs.length === 1) return (
+                    <div key={g.key} data-row={g.key} className="card p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <Link href={`/${lang}/participantes/${r.roperId}`} className="-my-1.5 inline-block py-1.5 font-semibold hover:text-brand-hot">{r.name}</Link>
+                        {groupMenu(g)}
+                      </div>
+                      <p className="mt-0.5 break-words text-sm text-muted">{[manyCategories ? r.category : "", roleText(r), packagesText(r.packages), r.email].filter(Boolean).join(" · ")}</p>
+                      <div className="mt-3"><PaymentCell r={r} lang={lang} slug={e.id} t={t} /></div>
                     </div>
-                    <p className="mt-0.5 break-words text-sm text-muted">{[manyCategories ? r.category : "", roleText(r), packagesText(r.packages), r.email].filter(Boolean).join(" · ")}</p>
-                    <div className="mt-3"><PaymentCell r={r} lang={lang} slug={e.id} t={t} /></div>
-                  </div>
-                ))}
+                  );
+                  return (
+                    <div key={g.key} data-row={g.key} data-both={g.role === "both" ? "" : undefined} className="card p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <Link href={`/${lang}/participantes/${r.roperId}`} className="-my-1.5 inline-block py-1.5 font-semibold hover:text-brand-hot">{r.name}</Link>
+                        {groupMenu(g)}
+                      </div>
+                      <p className="mt-0.5 break-words text-sm text-muted">{[groupRoleText(g), r.email].filter(Boolean).join(" · ")}</p>
+                      <p className="mt-1 text-sm font-medium tabular-nums" data-testid="row-group-pay">{groupPayText(g)}</p>
+                      <div className="mt-3 space-y-2">
+                        {g.regs.map((x) => (
+                          <div key={x.id} className="rounded-xl bg-sand p-3">
+                            <p className="text-xs font-medium">{[regDetail(x), packagesText(x.packages)].filter(Boolean).join(" · ")}</p>
+                            <div className="mt-2"><PaymentCell r={x} lang={lang} slug={e.id} t={t} /></div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
               <div className="card mt-3 hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-sand label"><tr><th className="p-3">{t.org.ev.participant}</th><th className="pr-3">{manyCategories ? t.org.ev.category : t.org.ev.manualRole}</th>{e.drawType === "lazada_sorteada" && <th className="pr-3">{t.org.ev.manualPackages}</th>}<th className="pr-3">{t.org.ev.payment}</th><th><span className="sr-only">{rm.button}</span></th></tr></thead>
                   <tbody>
-                    {rows.map((r) => {
-                      return (
-                        <tr key={r.id} data-row={r.id} className="border-t border-line">
+                    {groups.map((g) => {
+                      const r = g.regs[0];
+                      if (g.regs.length === 1) return (
+                        <tr key={g.key} data-row={g.key} className="border-t border-line">
                           <td className="w-full max-w-0 p-3">
                             <Link href={`/${lang}/participantes/${r.roperId}`} title={r.name} className="-my-1.5 block truncate py-1.5 font-medium hover:text-brand-hot">{r.name}</Link>
                             {r.email && <p title={r.email} className="truncate text-xs text-muted">{r.email}</p>}
@@ -320,7 +353,32 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                             </td>
                           )}
                           <td className="whitespace-nowrap py-2 pr-3"><PaymentCell r={r} lang={lang} slug={e.id} t={t} /></td>
-                          <td className="py-2 pr-3 text-right">{rowMenu(r)}</td>
+                          <td className="py-2 pr-3 text-right">{groupMenu(g)}</td>
+                        </tr>
+                      );
+                      // Dos inscripciones de la misma persona: una fila, con una línea por inscripción en cada columna (alineadas entre sí).
+                      const line = "flex min-h-10 flex-col justify-center";
+                      return (
+                        <tr key={g.key} data-row={g.key} data-both={g.role === "both" ? "" : undefined} className="border-t border-line align-top">
+                          <td className="w-full max-w-0 p-3">
+                            <Link href={`/${lang}/participantes/${r.roperId}`} title={r.name} className="-my-1.5 block truncate py-1.5 font-medium hover:text-brand-hot">{r.name}</Link>
+                            {r.email && <p title={r.email} className="truncate text-xs text-muted">{r.email}</p>}
+                          </td>
+                          <td className="whitespace-nowrap py-2 pr-4">
+                            <p className="text-xs font-semibold uppercase tracking-wide">{groupRoleText(g)}</p>
+                            {g.regs.map((x) => <div key={x.id} className={`${line} text-xs text-muted`}>{regDetail(x)}</div>)}
+                          </td>
+                          {e.drawType === "lazada_sorteada" && (
+                            <td className="whitespace-nowrap py-2 pr-4 tabular-nums" data-testid="row-packages">
+                              <p className="font-semibold">{g.packages}</p>
+                              {g.regs.map((x) => <div key={x.id} className={`${line} text-xs text-muted`}>{packagesText(x.packages)}</div>)}
+                            </td>
+                          )}
+                          <td className="whitespace-nowrap py-2 pr-3">
+                            <p className="text-xs font-medium tabular-nums" data-testid="row-group-pay">{groupPayText(g)}</p>
+                            {g.regs.map((x) => <div key={x.id} className={`${line} justify-center`}><PaymentCell r={x} lang={lang} slug={e.id} t={t} /></div>)}
+                          </td>
+                          <td className="py-2 pr-3 text-right">{groupMenu(g)}</td>
                         </tr>
                       );
                     })}
@@ -411,7 +469,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                 </div>
                 {e.uuid && e.status !== "borrador" && sync.count > 0 ? (
                   <Suspense fallback={<EnrolledSkeleton />}>
-                    <EventResultsSection slug={e.id} uuid={e.uuid} disciplines={resultDisciplines} lang={lang} t={t} />
+                    <EventResultsSection slug={e.id} uuid={e.uuid} disciplines={resultDisciplines} lang={lang} t={t} viewer />
                   </Suspense>
                 ) : <p className="mt-3 text-muted">{e.status === "borrador" ? t.org.res.notPublic : t.org.res.empty}</p>}
               </section>

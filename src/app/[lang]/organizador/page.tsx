@@ -6,6 +6,7 @@ import { arenaKey, collectArenas, parseArenaParam } from "@/lib/arena";
 import { StripeConnectButton } from "@/components/StripeConnectButton";
 import { STRIPE_ENABLED } from "@/lib/flags";
 import { listOrganizerEvents } from "@/lib/data/events";
+import { listLiveEventIds } from "@/lib/data/live";
 import { getOrganizerOverview } from "@/lib/data/overview";
 import { OrgEvents } from "@/components/OrgEvents";
 import { OrgSeries } from "@/components/OrgSeries";
@@ -24,8 +25,8 @@ import type { Lang } from "@/lib/format";
 async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, arena, passwordChanged, asked, shownCount }: { s: Session; lang: Lang; t: Dict; welcome: boolean; deleted: boolean; seriesDeleted: boolean; verified: boolean; arena: string; passwordChanged: boolean; asked: string; shownCount: number }) {
   // Un organizador sin verificar no puede operar (la base lo rechaza): no hay resumen que mostrar, solo su aviso de revisión.
   const events = listOrganizerEvents(s.id);
-  const [mine, overview, totals, waitlist, series] = await Promise.all([
-    events, s.verified ? getOrganizerOverview() : Promise.resolve(null), listPaymentTotals(s.id).catch(() => null), listWaitlistCounts().catch(() => null), listOrganizerSeries(s.id, events).catch(() => null),
+  const [mine, overview, totals, waitlist, series, liveIds] = await Promise.all([
+    events, s.verified ? getOrganizerOverview() : Promise.resolve(null), listPaymentTotals(s.id).catch(() => null), listWaitlistCounts().catch(() => null), listOrganizerSeries(s.id, events).catch(() => null), listLiveEventIds().catch(() => new Set<string>()),
   ]);
   const o = t.org.panel;
   // KIN-751: filtro por arena (?arena=<llave>); las opciones salen de todos sus eventos.
@@ -104,7 +105,7 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
               : <OrgSeries items={seriesInArena.slice(0, shownCount)} lang={lang} t={t} />
         ) : list.length === 0
           ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{mine.length === 0 ? t.org.noEvents : inArena.length === 0 ? t.org.arenas.filter.empty : o.tabEmpty}</p>
-          : <OrgEvents events={list.slice(0, shownCount)} info={info} lang={lang} t={t} />}
+          : <OrgEvents events={list.slice(0, shownCount)} info={info} lang={lang} t={t} liveIds={liveIds} />}
         {total > shownCount && (
           <div className="mt-4 text-center"><Link href={href({ n: String(shownCount + ORG_PAGE_SIZE) })} scroll={false} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-6 text-sm font-medium hover:border-ink">{t.people.loadMore}</Link></div>
         )}

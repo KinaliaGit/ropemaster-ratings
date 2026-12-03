@@ -2,47 +2,25 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createEventLinkAction, type CreateLinkResult } from "@/lib/event-link-actions";
+import { EventLinkCode, type EventLinkCodeLabels } from "@/components/EventLinkCode";
 
-export type EventLinkLabels = {
-  defaultLabel: string; create: string; creating: string; code: string; copy: string; copied: string; codeHint: string;
-  errors: Record<Extract<CreateLinkResult, { ok: false }>["error"], string>;
-};
+export type EventLinkLabels = EventLinkCodeLabels & { defaultLabel: string; create: string; creating: string };
 
-// Genera el enlace de la app local de UN evento (siempre con los tres permisos, sin preguntar nada). El código se muestra una sola vez.
+// Genera el enlace de la app local de UN evento (siempre con los tres permisos, sin preguntar nada). El código se muestra una sola vez, con «Copiar» dentro del cuadro y «Regenerar» a la vista.
 export function EventLinkCreate({ eventId, l }: { eventId: string; l: EventLinkLabels }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [invite, setInvite] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [created, setCreated] = useState<{ invite: string; id: string } | null>(null);
 
   async function generate() {
     setBusy(true); setError(null);
     const res = await createEventLinkAction(eventId, l.defaultLabel).catch((): CreateLinkResult => ({ ok: false, error: "failed" }));
     setBusy(false);
-    if (res.ok) { setInvite(res.invite); router.refresh(); } else setError(l.errors[res.error] ?? l.errors.failed);
+    if (res.ok) { setCreated({ invite: res.invite, id: res.id }); router.refresh(); } else setError(l.errors[res.error] ?? l.errors.failed);
   }
 
-  async function copy() {
-    if (!invite) return;
-    try { await navigator.clipboard.writeText(invite); } catch {
-      const el = document.createElement("textarea"); el.value = invite; document.body.appendChild(el); el.select(); document.execCommand("copy"); el.remove();
-    }
-    setCopied(true); setTimeout(() => setCopied(false), 2000);
-  }
-
-  if (invite) {
-    return (
-      <div className="basis-full" role="status" data-testid="event-link-created">
-        <div className="flex gap-2">
-          <input readOnly value={invite} aria-label={l.code} onFocus={(e) => e.currentTarget.select()}
-            className="min-w-0 flex-1 rounded-full border border-line bg-white px-4 py-2.5 font-mono text-sm outline-none focus:border-ink" />
-          <button type="button" onClick={copy} className="rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white transition hover:bg-brand-hot">{copied ? `${l.copied} ✓` : l.copy}</button>
-        </div>
-        <p className="mt-2 text-sm text-muted">{l.codeHint}</p>
-      </div>
-    );
-  }
+  if (created) return <EventLinkCode initial={created} l={l} onRegenerated={() => router.refresh()} />;
 
   return (
     <div>

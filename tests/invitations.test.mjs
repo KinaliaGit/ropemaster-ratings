@@ -106,3 +106,36 @@ test("nextPopup: sin pendientes sin mostrar (todas vistas o cerradas, o ninguna)
   assert.equal(nextPopup([notice("b")], new Set(["b"])), null);
   assert.equal(nextPopup([], new Set()), null);
 });
+
+// ---- KIN-845: sugerencias de correo al invitar ----
+import { activeToken, applySuggestion, visibleSuggestions, invitationErrorCode as errorCode } from "../src/lib/invitations.ts";
+
+test("KIN-845: la palabra que se escribe se toma entre separadores, alrededor del cursor", () => {
+  assert.deepEqual(activeToken("ana@x.com, lui", 14), { start: 11, end: 14, token: "lui" });
+  assert.deepEqual(activeToken("ana@x.com;\nluis", 15), { start: 11, end: 15, token: "luis" });
+  assert.deepEqual(activeToken("", 0), { start: 0, end: 0, token: "" });
+  assert.equal(activeToken("Ana <ana@x.com>", 8).token, "ana@x.com");
+  assert.equal(activeToken("abc def", 3).token, "abc");
+  assert.equal(activeToken("abc def", 99).token, "def");
+});
+
+test("KIN-845: elegir una sugerencia cambia solo la palabra activa y deja listo para seguir", () => {
+  const t = "ana@x.com, lui";
+  const { start, end } = activeToken(t, t.length);
+  assert.deepEqual(applySuggestion(t, start, end, "luis@x.com"), { text: "ana@x.com, luis@x.com, ", caret: 23 });
+  const mid = "lui, ana@x.com";
+  assert.deepEqual(applySuggestion(mid, 0, 3, "luis@x.com"), { text: "luis@x.com, ana@x.com", caret: 10 });
+});
+
+test("KIN-845: no se sugiere a quien ya está invitado a ese evento ni a quien ya está escrito, y nunca más de 8", () => {
+  const item = (n) => ({ email: `p${n}@x.com`, name: null, source: "inscrito" });
+  const items = Array.from({ length: 12 }, (_, i) => item(i + 1));
+  assert.deepEqual(visibleSuggestions(items.slice(0, 3), ["P1@X.com"], "p2@x.com, p").map((x) => x.email), ["p3@x.com"]);
+  assert.equal(visibleSuggestions(items, [], "").length, 8);
+  assert.deepEqual(visibleSuggestions([], [], "x"), []);
+});
+
+test("KIN-845: el límite de frecuencia se reconoce como error propio", () => {
+  assert.equal(errorCode("rate_limited"), "rate_limited");
+  assert.equal(errorCode("otro"), "failed");
+});

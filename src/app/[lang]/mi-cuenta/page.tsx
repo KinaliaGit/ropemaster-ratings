@@ -8,7 +8,8 @@ import { AvatarUploader } from "@/components/AvatarUploader";
 import { fmtRating, initials, publicAvatarUrl } from "@/lib/people";
 import { getEventsRoleRoom, listMyRegistrations, listMyRemovals, listMyWaitlist } from "@/lib/data/registrations";
 import { cancelRegistration, changeRegistrationRole, leaveWaitlist } from "@/lib/registration-actions";
-import { hasEventPassed, isRegistrationOpen } from "@/lib/event-time";
+import { DEFAULT_TIMEZONE, hasEventPassed, isRegistrationOpen } from "@/lib/event-time";
+import { listMyInvitedEvents } from "@/lib/data/invitations";
 import { mergeUpcoming } from "@/lib/upcoming";
 import { RoperStats } from "@/components/RoperHistorySection";
 import { PastEvents } from "@/components/PastEvents";
@@ -24,6 +25,7 @@ import { roleSwitchTarget } from "@/lib/registration-role";
 import { ChangeRoleDialog } from "@/components/ChangeRoleDialog";
 import { RegActions } from "@/components/RegActions";
 import { PayInstructions } from "@/components/PayInstructions";
+import { showPaymentHelp } from "@/lib/payment-info";
 import { fmtDeadline } from "@/lib/event-time";
 import { STRIPE_ENABLED } from "@/lib/flags";
 import { fmtDate, mxn } from "@/lib/format";
@@ -55,8 +57,8 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
             </div>
           );
         }
-        const [mine, removed, waiting, me] = await Promise.all([
-          s.roperId ? listMyRegistrations(s.roperId) : [], s.roperId ? listMyRemovals(s.roperId) : [], listMyWaitlist(), s.roperId ? getPublicRoper(s.roperId) : Promise.resolve(null),
+        const [mine, removed, waiting, me, invitedAll] = await Promise.all([
+          s.roperId ? listMyRegistrations(s.roperId) : [], s.roperId ? listMyRemovals(s.roperId) : [], listMyWaitlist(), s.roperId ? getPublicRoper(s.roperId) : Promise.resolve(null), listMyInvitedEvents(),
         ]);
         // KIN-627: las inscripciones se separan en próximas y pasadas (por fecha en la zona del evento); el total por pagar cuenta solo los de eventos próximos.
         const isPast = (m: (typeof mine)[number]) => !!m.event && (m.event.status === "finalizado" || hasEventPassed({ date: m.event.date ?? "", timezone: m.event.timezone }));
@@ -71,7 +73,9 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
         const choice = s.roleChoice;
         const roleShort = choice?.role === "both" && choice.favorite ? `${t.roles.both} · ${t.roles[choice.favorite]}` : roleText(choice ?? null, t.roles);
         // KIN-770: una sola lista con lo que viene (pagadas, pendientes y en espera), por fecha.
-        const next = mergeUpcoming(upcoming, waiting.filter((w) => w.event?.status === "publicado"));
+        // KIN-846: también los eventos privados a los que me invitaron y aún no me inscribo (los inscritos y en espera ya salen arriba, privados o no).
+        const invited = invitedAll.filter((i) => !i.event.date || !hasEventPassed({ date: i.event.date, timezone: DEFAULT_TIMEZONE }));
+        const next = mergeUpcoming(upcoming, waiting.filter((w) => w.event?.status === "publicado"), invited);
         return (
           <div className="page">
             <div className="flex items-start gap-3 sm:gap-4">
@@ -113,9 +117,16 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
               )}
               {next.map((entry) => {
                 const x = entry.item;
-                const meta = [x.role ? t.roles[x.role as "header" | "heeler"] : "", x.category, x.event?.city ?? ""].filter(Boolean).join(" · ");
+                const meta = [x.role ? t.roles[x.role as "header" | "heeler"] : "", x.category, x.event?.city ?? "", x.event?.visibility === "privado" && entry.kind !== "invitation" ? t.account.privatePill : ""].filter(Boolean).join(" · ");
                 const href = x.event?.slug ? `/${lang}/eventos/${x.event.slug}` : undefined;
                 const pill = "inline-block rounded-full px-2.5 py-1 text-xs font-medium";
+                if (entry.kind === "invitation") {
+                  const i = entry.item;
+                  return (
+                    <AccountEventCard key={`i-${i.id}`} testId="my-invitation" date={i.event.date} lang={lang} name={i.event.name} href={href} meta={meta} menuLabel={t.account.moreOptions}
+                      status={<span className={`${pill} bg-brand-soft text-brand-hot`}>{t.account.invitedPill}</span>} />
+                  );
+                }
                 if (entry.kind === "waitlist") {
                   const w = entry.item;
                   return (
@@ -154,8 +165,8 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
                       </>
                     ) : undefined}>
                     {/* «Cómo pagar» y, enseguida, «Cambiar a …» (con ventana de confirmación). */}
-                    <RegActions payLabel={pending ? t.pay.howTitle : null}
-                      panel={pending ? <PayInstructions registrationId={m.id} amountCents={m.amountCents} paymentInfo={m.event?.paymentInfo ?? null} stripeOn={stripeOn} lang={lang} t={t} /> : null}
+                    <RegActions payLabel={showPaymentHelp(m.paymentStatus, m.amountCents) ? t.pay.howTitle : null}
+                      panel={showPaymentHelp(m.paymentStatus, m.amountCents) ? <PayInstructions registrationId={m.id} amountCents={m.amountCents} paymentInfo={m.event?.paymentInfo ?? null} stripeOn={stripeOn} lang={lang} t={t} /> : null}
                       roleSlot={to && (m.role === "header" || m.role === "heeler") ? (
                         <ChangeRoleDialog action={changeRegistrationRole} lang={lang} id={m.id} to={to}
                           className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium hover:border-ink"

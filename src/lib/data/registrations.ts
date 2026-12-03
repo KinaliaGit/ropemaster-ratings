@@ -19,6 +19,13 @@ export async function getEnrollmentCounts(): Promise<Record<string, number>> {
   return Object.fromEntries((data ?? []).map((r: { event_id: string; n: number }) => [r.event_id, r.n]));
 }
 
+// Lo mismo con la sesión de quien visita y sin caché: incluye los conteos de los privados que esa persona puede ver (KIN-846). Si falla, no hay conteos.
+export async function getEnrollmentCountsForViewer(): Promise<Record<string, number>> {
+  const { data, error } = await (await createServerSupabase()).rpc("event_registration_counts");
+  if (error) return {};
+  return Object.fromEntries((data ?? []).map((r: { event_id: string; n: number }) => [r.event_id, r.n]));
+}
+
 // Inscritos de UN evento (el del slug), sin calcular los de los demás (KIN-612).
 export async function getEventEnrolled(slug: string): Promise<number> {
   "use cache";
@@ -57,21 +64,34 @@ export async function getEventRegistrantsForViewer(eventUuid: string, discipline
 
 export type MyRegistration = {
   id: string; paymentStatus: string; paymentMethod: string | null; amountCents: number; category: string; role: string | null;
-  event: { uuid: string; slug: string | null; name: string; date: string | null; city: string | null; paymentInfo: string | null; closesAt: string | null; timezone: string; registrationClosed: boolean; status: string } | null;
+  event: { uuid: string; slug: string | null; name: string; date: string | null; city: string | null; paymentInfo: string | null; closesAt: string | null; timezone: string; registrationClosed: boolean; status: string; visibility: "publico" | "privado" } | null;
 };
 
 export async function listMyRegistrations(roperId: string): Promise<MyRegistration[]> {
   const { data, error } = await ownRows(await createServerSupabase(), "registrations",
-    "id, payment_status, payment_method, amount_cents, role, event_categories(name), events(id, slug, name, event_date, city, registration_closes_at, registration_closed, status, timezone, event_payment_info(instructions))",
+    "id, payment_status, payment_method, amount_cents, role, event_categories(name), events(id, slug, name, event_date, city, registration_closes_at, registration_closed, status, visibility, timezone, event_payment_info(instructions))",
     roperId, "created_at");
   if (error) throw new Error(`No se pudieron leer tus inscripciones: ${error.message}`);
   type Info = { instructions: string } | { instructions: string }[] | null;
-  type Row = { id: string; payment_status: string; payment_method: string | null; amount_cents: number; role: string | null; event_categories: { name: string } | null; events: { id: string; slug: string | null; name: string; event_date: string | null; city: string | null; registration_closes_at: string | null; registration_closed: boolean; status: string; timezone: string; event_payment_info: Info } | null };
+  type Row = { id: string; payment_status: string; payment_method: string | null; amount_cents: number; role: string | null; event_categories: { name: string } | null; events: { id: string; slug: string | null; name: string; event_date: string | null; city: string | null; registration_closes_at: string | null; registration_closed: boolean; status: string; visibility: string | null; timezone: string; event_payment_info: Info } | null };
   const info = (i: Info | undefined) => (Array.isArray(i) ? i[0]?.instructions : i?.instructions) ?? null; // solo lo ven los inscritos (la base lo decide)
   return (data as unknown as Row[]).map((r) => ({
     id: r.id, paymentStatus: r.payment_status, paymentMethod: r.payment_method, amountCents: r.amount_cents, category: r.event_categories?.name ?? "", role: r.role,
-    event: r.events ? { uuid: r.events.id, slug: r.events.slug, name: r.events.name, date: r.events.event_date, city: r.events.city, paymentInfo: info(r.events.event_payment_info), closesAt: r.events.registration_closes_at, timezone: r.events.timezone, registrationClosed: r.events.registration_closed, status: r.events.status } : null,
+    event: r.events ? { uuid: r.events.id, slug: r.events.slug, name: r.events.name, date: r.events.event_date, city: r.events.city, paymentInfo: info(r.events.event_payment_info), closesAt: r.events.registration_closes_at, timezone: r.events.timezone, registrationClosed: r.events.registration_closed, status: r.events.status, visibility: r.events.visibility === "privado" ? "privado" : "publico" } : null,
   }));
+}
+
+// KIN-841: ¿esta persona ya está inscrita (o en la lista de espera) de ESTE evento? Dos lecturas mínimas y en paralelo, sin los datos de pago ni el detalle
+// del evento que traen listMyRegistrations y listMyWaitlist (la página de inscribirse solo necesita un sí o no). Se filtra por mi perfil de lazador porque al
+// organizador de un evento las reglas también le dejan leer las filas de todos sus inscritos. Si una lectura falla se trata como «no», y la base vuelve a
+// rechazar la repetición al inscribir (register_for_event: «already»).
+export async function isEnrolledOrWaiting(eventUuid: string, roperId: string): Promise<boolean> {
+  const supabase = await createServerSupabase();
+  const [reg, wait] = await Promise.all([
+    supabase.from("registrations").select("id").eq("event_id", eventUuid).eq("roper_id", roperId).limit(1),
+    supabase.from("event_waitlist").select("id").eq("event_id", eventUuid).eq("roper_id", roperId).limit(1),
+  ]);
+  return (reg.data?.length ?? 0) > 0 || (wait.data?.length ?? 0) > 0;
 }
 
 // ¿Cabe una inscripción más en cada lado (cabecero y pialador)? Solo sí o no por lado, nunca cuántos hay (0066, `events_role_room`): sirve para ofrecer «Cambiar rol» solo si el lado
@@ -138,7 +158,7 @@ export async function listWaitlistCounts(): Promise<Record<string, number>> {
   return Object.fromEntries((data ?? []).map((r: { event_id: string; n: number }) => [r.event_id, Number(r.n)]));
 }
 
-export type MyWaitlistEntry = { id: string; place: number; role: string | null; packages: number; category: string; event: { slug: string | null; name: string; date: string | null; city: string | null; status: string } | null };
+export type MyWaitlistEntry = { id: string; place: number; role: string | null; packages: number; category: string; event: { slug: string | null; name: string; date: string | null; city: string | null; status: string; visibility: "publico" | "privado" } | null };
 
 // Mis lugares en listas de espera, con mi lugar en la fila de cada evento (la base solo devuelve los míos y un número: no revela a nadie).
 export async function listMyWaitlist(): Promise<MyWaitlistEntry[]> {
@@ -147,14 +167,14 @@ export async function listMyWaitlist(): Promise<MyWaitlistEntry[]> {
   if (error) throw new Error(`No se pudo leer tu lista de espera: ${error.message}`);
   const rows = (data ?? []) as { id: string; event_id: string; category_id: string; role: string | null; packages: number; place: number }[];
   if (rows.length === 0) return [];
-  const { data: events } = await supabase.from("events").select("id, slug, name, event_date, city, status, event_categories(id, name)").in("id", [...new Set(rows.map((r) => r.event_id))]);
-  type EventRow = { id: string; slug: string | null; name: string; event_date: string | null; city: string | null; status: string; event_categories: { id: string; name: string }[] | null };
+  const { data: events } = await supabase.from("events").select("id, slug, name, event_date, city, status, visibility, event_categories(id, name)").in("id", [...new Set(rows.map((r) => r.event_id))]);
+  type EventRow = { id: string; slug: string | null; name: string; event_date: string | null; city: string | null; status: string; visibility: string | null; event_categories: { id: string; name: string }[] | null };
   const byId = new Map(((events ?? []) as unknown as EventRow[]).map((e) => [e.id, e]));
   return rows.map((r) => {
     const e = byId.get(r.event_id);
     return {
       id: r.id, place: Number(r.place), role: r.role, packages: r.packages, category: e?.event_categories?.find((c) => c.id === r.category_id)?.name ?? "",
-      event: e ? { slug: e.slug, name: e.name, date: e.event_date, city: e.city, status: e.status } : null,
+      event: e ? { slug: e.slug, name: e.name, date: e.event_date, city: e.city, status: e.status, visibility: e.visibility === "privado" ? "privado" : "publico" } : null,
     };
   });
 }

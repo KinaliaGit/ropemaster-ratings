@@ -11,6 +11,7 @@ import { changeRegistrationRole } from "@/lib/registration-actions";
 import { ChangeRoleDialog } from "@/components/ChangeRoleDialog";
 import { RegActions } from "@/components/RegActions";
 import { PayInstructions } from "@/components/PayInstructions";
+import { showPaymentHelp } from "@/lib/payment-info";
 import { STRIPE_ENABLED } from "@/lib/flags";
 import { ACTIVE_DISCIPLINES, DEFAULT_DISCIPLINE, type DisciplineId } from "@/lib/disciplines";
 import { toEnrolledItem } from "@/lib/enrolled-view";
@@ -18,8 +19,8 @@ import { fmtDate, mxn, type Lang } from "@/lib/format";
 import { formatRounds } from "@/lib/event-rounds";
 import { fmtEnrolled, isFull } from "@/lib/event-capacity";
 import { fmtDeadline, isNotOpenYet, isRegistrationOpen, statusByDate } from "@/lib/event-time";
-import { isPublishingLive, toLiveSnapshot, type LiveRow } from "@/lib/app-live";
-import { adminClient } from "@/lib/supabase/admin";
+import { isPublishingLive, toLiveSnapshot } from "@/lib/app-live";
+import { readLiveRow } from "@/lib/data/live";
 import Image from "next/image";
 import { EnrolledList } from "@/components/EnrolledList";
 import { RatingInfo } from "@/components/RatingInfo";
@@ -76,10 +77,10 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
   const waiting = canWait && e.uuid ? await (viewer ? getEventWaitlistCountForViewer(e.uuid) : getEventWaitlistCount(e.uuid)) : 0;
   const closesLine = e.status === "publicado" && regOpen && e.registrationClosesAt ? `${t.event.closesOn} ${fmtDeadline(e.registrationClosesAt, e.timezone, lang)}` : null;
   // KIN-787: el botón de «ver resultados en vivo» sale cuando la app del organizador ya publica la ronda (hay foto en vivo del evento).
-  const liveData = e.uuid ? (await adminClient()?.rpc("get_live_snapshot", { p_event: e.uuid }))?.data : null;
-  const publishingLive = isPublishingLive(liveData);
+  // KIN-859: en un evento privado (viewer) la foto se lee con la sesión de quien visita: solo la ve quien puede ver el evento.
+  const liveRow = e.uuid ? (await readLiveRow(e.uuid, { tryViewer: viewer })).row : null;
+  const publishingLive = isPublishingLive(liveRow ? [liveRow] : null);
   // Terminado y con la foto final publicada: se ve por equipos (la lista por lazador no sabe quién fue la pareja).
-  const liveRow = (liveData as LiveRow[] | null)?.[0];
   const snapshot = e.status === "finalizado" && liveRow ? toLiveSnapshot(liveRow) : null;
   const finalBoard = snapshot && phaseOf(snapshot) === "final" ? snapshot : null;
   const resultDisciplines: DisciplineId[] = ACTIVE_DISCIPLINES.filter((d) => e.disciplines.includes(d.id)).map((d) => d.id);
@@ -147,14 +148,15 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
                       {here.map((r) => {
                         const paid = r.paymentStatus === "pagado";
                         const pending = r.paymentStatus === "pendiente";
+                        const help = showPaymentHelp(r.paymentStatus, r.amountCents); // sin cuota (evento gratuito) no hay a dónde pagar
                         const to = roleSwitchTarget(r, here, found.uuid ? roleRoom[found.uuid] : undefined, e.status === "publicado" && regOpen);
                         const roleName = r.role === "header" || r.role === "heeler" ? t.roles[r.role] : t.account.noRole;
                         return (
                           <li key={r.id} data-testid="my-enrollment-row">
                             <p className="text-sm font-medium">{roleName} · {r.category}</p>
                             <p className={`mt-0.5 text-xs ${paid ? "text-emerald-800" : pending ? "text-amber-900" : "text-muted"}`}>{paid ? `✓ ${t.account.paid}` : pending ? `${t.account.pending} · ${mxn(r.amountCents / 100, lang)}` : t.account.refunded}</p>
-                            <RegActions payLabel={pending ? t.pay.howTitle : null}
-                              panel={pending ? <PayInstructions registrationId={r.id} amountCents={r.amountCents} paymentInfo={r.event?.paymentInfo ?? null} stripeOn={stripeOn} lang={lang} t={t} /> : null}
+                            <RegActions payLabel={help ? t.pay.howTitle : null}
+                              panel={help ? <PayInstructions registrationId={r.id} amountCents={r.amountCents} paymentInfo={r.event?.paymentInfo ?? null} stripeOn={stripeOn} lang={lang} t={t} /> : null}
                               roleSlot={to && (r.role === "header" || r.role === "heeler") ? (
                                 <ChangeRoleDialog action={changeRegistrationRole} lang={lang} id={r.id} to={to} back={e.id}
                                   className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium hover:border-ink"
@@ -200,7 +202,7 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
               <div className="mt-2">
                 {finalBoard ? <LiveBoard data={finalBoard} labels={t.live} embedded /> : (
                   <Suspense fallback={<EnrolledSkeleton />}>
-                    <EventResultsSection slug={e.id} uuid={e.uuid} disciplines={resultDisciplines} lang={lang} t={t} />
+                    <EventResultsSection slug={e.id} uuid={e.uuid} disciplines={resultDisciplines} lang={lang} t={t} viewer={viewer} />
                   </Suspense>
                 )}
               </div>

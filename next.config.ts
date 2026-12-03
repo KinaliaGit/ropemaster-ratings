@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
   // Las fotos llegan reducidas (<1.5 MB) por una acción del servidor; el límite por defecto es 1 MB.
   experimental: { serverActions: { bodySizeLimit: "2mb" }, globalNotFound: true },
   partialPrefetching: true,
+  // KIN-852: la pantalla «Actividad» se retiró de la interfaz. Quien aún tenga el enlace guardado cae en el panel del organizador.
+  async redirects() {
+    return [{ source: "/:lang(es|en)/organizador/actividad", destination: "/:lang/organizador", permanent: false }];
+  },
   turbopack: {
     rules: {
       "*.css": {

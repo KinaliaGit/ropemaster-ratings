@@ -160,11 +160,6 @@ export const en: Dict = {
         closed: "Can't remove: the event is already closed.", failed: "Couldn't complete. Try again.",
       },
     },
-    activity: {
-      title: "Activity", event: "Event", type: "Action type", allEvents: "All events", allTypes: "Everything", today: "today", yesterday: "yesterday",
-      types: { inscripcion: "Sign-ups", pago: "Payments", rol: "Role changes", baja: "Removals" }, badge: { inscripcion: "Sign-up", pago: "Payment", rol: "Role change", baja: "Removed" },
-      empty: "There is no activity in your events yet.", noMatch: "No activity matches that filter.", loadError: "Could not load the activity. Please try again.",
-    },
     panel: { hello: "Hi,", toCollect: "to collect", tabs: { proximos: "Upcoming", pasados: "Past", borradores: "Drafts", series: "Series" }, seriesEvents: (n: number) => `${n} ${n === 1 ? "event" : "events"}`, seriesOpen: (n: number) => `${n} open`, tabEmpty: "No events in this tab.", noEnrolled: "No registrations", paidOf: (a: number, b: number) => `${a} of ${b} paid`, spots: (a: number, b: number) => `${a}/${b} spots`, waiting: (n: number) => `${n} waiting` },
     overview: {
       title: "Overview", nextSeries: "Next series", nextEvent: "Next event", events: "events", enrolledInSeries: "registered in the series", inDays: (n: number) => n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`,
@@ -172,7 +167,6 @@ export const en: Dict = {
       header: "Header", heeler: "Heeler", both: "Both", noRole: "No role", roles: "By role",
       payments: "Payments", pending: "Pending", paid: "Paid", collected: "Collected", toCollect: "To collect",
       states: "Your events", open: "Registration open", scheduled: "Scheduled", finished: "Finished", draft: "Drafts",
-      activity: "Recent activity", noActivity: "No activity yet.", enrolledAct: "registered for", removedAct: "left",
       todo: "To do", allClear: "All caught up.", unpaid: (n: number) => `${n} payment(s) to confirm`, noResults: "It already happened and has no results", noOpening: "No registration opening date",
       emptyTitle: "You have no series or events yet", emptyText: "Create your first series to get started; you add the events inside it.", createSeries: "Create my first series", createEvent: "Create an individual event",
       seePending: "See pending payments", seeEvents: "See my events", seeSeries: "See series", manage: "Manage", loadError: "We couldn't load the overview. Reload the page.",

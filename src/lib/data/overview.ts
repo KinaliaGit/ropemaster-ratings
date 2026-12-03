@@ -11,7 +11,6 @@ export type Overview = {
   next_event: (OverviewEvent & { capacity: number | null; enrolled: number; only_header: number; only_heeler: number; both_roles: number; no_role: number }) | null;
   payments: { pending: number; paid: number; pending_cents: number; collected_cents: number };
   states: { open: number; scheduled: number; finished: number; draft: number };
-  activity: { kind: "enrolled" | "removed"; who: string; event: string; at: string }[];
   todo: { unpaid: { slug: string; name: string; count: number }[]; no_results: { slug: string; name: string; date: string }[]; no_opening: { slug: string; name: string; date: string }[] };
 };
 

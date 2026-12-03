@@ -34,7 +34,7 @@ public.organizer_overview(p_arena text default null) returns jsonb
   Una web anterior que llama `organizer_overview()` sin argumentos sigue funcionando.
 - **Con `p_arena`**: es la **llave** de la arena, la misma que va en `?arena=<llave>` (`src/lib/arena.ts`, `arenaKey`). La base la calcula igual, así que
   también sirve el nombre escrito de cualquier forma («Arena X», «arena  x.»). Todo el resumen sale solo de los eventos de esa arena:
-  próximo evento, estados, pagos, actividad reciente, pendientes y la próxima serie (la próxima serie que tenga al menos un evento ahí).
+  próximo evento, estados, pagos, pendientes y la próxima serie (la próxima serie que tenga al menos un evento ahí).
 - **Una llave que no es de una arena suya, que no existe o que se renombró** no da error ni revela nada: el resumen sale vacío y `arena` es `null`.
   Quien llama puede distinguirlo de «sin filtro» porque mandó una llave y `arena` volvió `null`.
 - **Renombrar una arena cambia su llave** (sale del nombre). Un enlace guardado con la llave vieja deja de coincidir; la lista de arenas siempre trae la

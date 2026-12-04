@@ -106,3 +106,24 @@ test("paginate con tamaño propio: cinco por página, y diez si no se dice", () 
   assert.equal(paginate(12, 9, 5).page, 3);
   assert.equal(paginate(25, 1).pages, 3);
 });
+
+import { filterInvitees, countInvitees, parseSeriesInviteFilter, parseSeriesInviteState } from "../src/lib/series-invitations.ts";
+
+test("invitados de la serie: búsqueda por correo, filtro por estado y conteos", () => {
+  const rows = [
+    { email: "ana.perez@correo.com", state: "sin_responder", mailFailed: false, enrolledEvents: 0, createdAt: "" },
+    { email: "luis@correo.com", state: "inscrita", mailFailed: false, enrolledEvents: 2, createdAt: "" },
+    { email: "marta@otro.com", state: "rechazo", mailFailed: true, enrolledEvents: 0, createdAt: "" },
+  ];
+  const mails = (f) => filterInvitees(rows, f).map((r) => r.email);
+  assert.equal(mails({ q: "", state: "" }).length, 3);
+  assert.deepEqual(mails({ q: "perez", state: "" }), ["ana.perez@correo.com"]);
+  assert.deepEqual(mails({ q: "LUIS", state: "" }), ["luis@correo.com"]);
+  assert.deepEqual(mails({ q: "", state: "rechazo" }), ["marta@otro.com"]);
+  assert.deepEqual(mails({ q: "correo", state: "inscrita" }), ["luis@correo.com"]); // también por la parte después de la @
+  assert.deepEqual(mails({ q: "zzz", state: "inscrita" }), []);
+  assert.deepEqual(countInvitees(rows), { "": 3, sin_responder: 1, inscrita: 1, rechazo: 1 });
+  assert.equal(parseSeriesInviteFilter("rechazo"), "rechazo");
+  assert.equal(parseSeriesInviteFilter("x"), "");
+  assert.equal(parseSeriesInviteState("x"), "sin_responder");
+});

@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef, useState, type Dispatch, type SetSta
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { createEvent, updateEvent } from "@/lib/event-actions";
+import { createSeriesEvent } from "@/lib/series-event-actions";
 import { photoUploads } from "@/lib/photo-upload";
 import { EventPhotoDrafts, type PhotoDraft, type PhotoDraftLabels } from "@/components/EventPhotoDrafts";
 import type { CloseMode } from "@/lib/event-time";
@@ -44,9 +45,12 @@ function catsFrom(values: FormValues | undefined): Cat[] | null {
 // y cada regla opcional es un interruptor (apagado = sin regla, y su valor no se envía). El encabezado de esa sección muestra con chips lo que está activado.
 // Si el servidor rechaza el envío NO se redirige: devuelve el error con lo que se escribió, el formulario se vuelve a pintar con eso, marca el campo con
 // error (borde y mensaje), le da el foco y, si está dentro de «Configuración avanzada», abre esa sección.
-export function EventForm({ lang, labels: l, disciplines, initial, arenas, arenaLabels, photoLabels }: { lang: "es" | "en"; labels: Labels; disciplines: Discipline[]; initial?: EventInitial; arenas: ArenaChoice[]; arenaLabels: ArenaLabels; photoLabels?: PhotoDraftLabels }) {
+export function EventForm({ lang, labels: l, disciplines, initial, arenas, arenaLabels, photoLabels, series }: { lang: "es" | "en"; labels: Labels; disciplines: Discipline[]; initial?: EventInitial; arenas: ArenaChoice[]; arenaLabels: ArenaLabels; photoLabels?: PhotoDraftLabels;
+  /** KIN-869: crear un evento DENTRO de una serie. `initial` trae lo copiado de la serie (sede, cupo, categorías, pago) y el formulario sigue siendo el de crear: sin apertura de inscripciones y con la fecha dentro de la serie. */
+  series?: { id: string; startDate: string; endDate: string } }) {
   const router = useRouter();
-  const [state, formAction, pending] = useActionState(initial ? updateEvent : createEvent, INITIAL_EVENT_FORM_STATE);
+  const [state, formAction, pending] = useActionState(series ? createSeriesEvent : initial ? updateEvent : createEvent, INITIAL_EVENT_FORM_STATE);
+  const editing = !!initial && !series;
   // Fotos elegidas al crear el evento: viven aquí (no en los campos, que se vuelven a montar si el servidor rechaza el envío) y se suben justo después de crearlo.
   const [photos, setPhotos] = useState<PhotoDraft[]>([]);
   const uploadedFor = useRef<string | null>(null);
@@ -88,7 +92,8 @@ export function EventForm({ lang, labels: l, disciplines, initial, arenas, arena
   return (
     <form ref={formRef} action={formAction} className="mt-6 space-y-5 card p-6">
       <input type="hidden" name="lang" value={lang} />
-      {initial && <input type="hidden" name="slug" value={initial.slug} />}
+      {editing && initial && <input type="hidden" name="slug" value={initial.slug} />}
+      {series && <input type="hidden" name="seriesId" value={series.id} />}
       {summary.length > 0 && (
         <div id="event-form-error" tabIndex={-1} role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800" data-testid="form-errors">
           <p className="font-medium">{l.errorsHeading}</p>
@@ -97,7 +102,7 @@ export function EventForm({ lang, labels: l, disciplines, initial, arenas, arena
       )}
       {/* `key` vuelve a montar los campos con lo que devolvió el servidor: así lo escrito no se pierde ni se reinicia al fallar el envío. */}
       <EventFields
-        key={state.attempt} l={l} disciplines={disciplines} initial={initial} arenas={arenas} arenaLabels={arenaLabels}
+        key={state.attempt} l={l} disciplines={disciplines} initial={initial} series={series} arenas={arenas} arenaLabels={arenaLabels}
         values={state.values} invalid={invalid} pending={pending} advOpen={advOpen} setAdvOpen={setAdvOpen}
         photos={photos} setPhotos={setPhotos} photoLabels={photoLabels} created={state.created}
       />
@@ -111,8 +116,8 @@ function openPicker(input: HTMLInputElement) {
   try { input.showPicker?.(); } catch { /* se puede seguir escribiendo la hora */ }
 }
 
-function EventFields({ l, disciplines, initial, arenas, arenaLabels, values, invalid, pending, advOpen, setAdvOpen, photos, setPhotos, photoLabels, created }: {
-  l: Labels; disciplines: Discipline[]; initial?: EventInitial; arenas: ArenaChoice[]; arenaLabels: ArenaLabels;
+function EventFields({ l, disciplines, initial, series, arenas, arenaLabels, values, invalid, pending, advOpen, setAdvOpen, photos, setPhotos, photoLabels, created }: {
+  l: Labels; disciplines: Discipline[]; initial?: EventInitial; series?: { id: string; startDate: string; endDate: string }; arenas: ArenaChoice[]; arenaLabels: ArenaLabels;
   values: FormValues | undefined; invalid: Invalid[]; pending: boolean; advOpen: boolean; setAdvOpen: (open: boolean) => void;
   photos: PhotoDraft[]; setPhotos: Dispatch<SetStateAction<PhotoDraft[]>>; photoLabels?: PhotoDraftLabels; created?: { slug: string; url: string };
 }) {
@@ -190,7 +195,7 @@ function EventFields({ l, disciplines, initial, arenas, arenaLabels, values, inv
       <p className="text-xs text-muted">{req} {l.required}</p>
       <label className="block text-sm font-medium">{l.name}{req}<input required name="name" maxLength={120} defaultValue={v("name", initial?.name)} {...a("name")} />{msg("name")}</label>
       <div className="grid items-start gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-medium">{l.date}{req}<input required name="date" type="date" defaultValue={v("date", initial?.date)} {...a("date")} />{msg("date")}</label>
+        <label className="block text-sm font-medium">{l.date}{req}<input required name="date" type="date" min={series?.startDate} max={series?.endDate} defaultValue={v("date", initial?.date)} {...a("date")} />{msg("date")}</label>
         <label className="block text-sm font-medium">{l.eventTime}{opt}<input name="eventTime" type="time" value={eventTime} onChange={(e) => setEventTime(e.target.value)} onClick={(e) => openPicker(e.currentTarget)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPicker(e.currentTarget); } }} {...a("eventTime")} />{msg("eventTime")}</label>
       </div>
       <div>
@@ -294,13 +299,13 @@ function EventFields({ l, disciplines, initial, arenas, arenaLabels, values, inv
           </div>
           <div className={group}>
             <p className="text-xs text-muted">{l.regGroup}</p>
-            <fieldset className="mt-2">
+            {!series && <fieldset className="mt-2">
               <legend className="text-sm font-medium">{l.opens}</legend>
               <p className="mt-0.5 text-xs text-muted">{l.opensHint}</p>
               <Segmented name="opensMode" label={l.opens} value={opensMode} onChange={setOpensMode} options={[{ value: "publish", label: l.opensPublish }, { value: "day", label: l.opensDay }]} />
               {opensMode === "day" && <input name="opensOn" type="date" required value={opensOn} onChange={(e) => setOpensOn(e.target.value)} aria-label={l.opens} {...a("opensOn", "mt-2 sm:w-1/2")} />}
               {msg("opensOn")}
-            </fieldset>
+            </fieldset>}
             <fieldset className="mt-4">
               <legend className="text-sm font-medium">{l.closes}</legend>
               <p className="mt-0.5 text-xs text-muted">{l.closesHint}</p>
@@ -314,7 +319,7 @@ function EventFields({ l, disciplines, initial, arenas, arenaLabels, values, inv
       </details>
 
       {/* Fotos y portada (solo al crear): se eligen aquí y se suben justo después de crear el evento. Al editar se manejan en la página del evento. */}
-      {!initial && photoLabels && (
+      {!initial && !series && photoLabels && (
         <fieldset disabled={!!created}>
           <legend className="text-sm font-medium">{l.photosTitle}{opt}</legend>
           <div className="mt-2"><EventPhotoDrafts photos={photos} setPhotos={setPhotos} labels={photoLabels} disabled={!!created || pending} /></div>
@@ -323,7 +328,7 @@ function EventFields({ l, disciplines, initial, arenas, arenaLabels, values, inv
       )}
       {created ? (
         <p role="status" className="rounded-xl bg-sand p-4 text-sm" data-testid="event-created">{l.photosCreated}</p>
-      ) : initial ? (
+      ) : initial && !series ? (
         <button disabled={pending} className="w-full rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-brand-hot disabled:opacity-60">{l.save}</button>
       ) : (
         <div className="flex gap-3">

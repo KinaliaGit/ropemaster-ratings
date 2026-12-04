@@ -3169,6 +3169,114 @@ console.log("- Cupo por lado en la plantilla de las series (0064, KIN-798)");
   await asSuper(`delete from registrations where event_id::text like 'e7530000%'; delete from events where id::text like 'e7530000%'; delete from auth.users where id = '${UE}'`);
 }
 
+// ---- Invitaciones a una serie (KIN-886, migración 0072) ----
+// Invitar a la serie reparte la invitación a todos sus eventos privados (los de ahora y los futuros); `can_view_event` no cambia.
+{
+  console.log("\n— Invitaciones a una serie (KIN-886)");
+  const verify = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+  const tryAs = async (role, uid, sql) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ""}', false); set role ${role}`);
+    try { return { rows: (await db.query(sql)).rows, err: null }; } catch (e) { return { rows: [], err: e.message }; } finally { await db.exec("reset role"); }
+  };
+  const asSuper = async (sql) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false)`);
+    if (sql.trim().replace(/;\s*$/, '').includes(';')) { await db.exec(sql); return { rows: [] }; }
+    return db.query(sql);
+  };
+  const sees = async (role, uid, slug) => (await tryAs(role, uid, `select slug from events where slug = '${slug}'`)).rows.length === 1;
+  const SR = "5e886000-0000-0000-0000-000000000001", SR_B = "5e886000-0000-0000-0000-000000000002";
+  const SE = (n) => `e8860000-0000-0000-0000-00000000000${n}`;
+  const SCAT = "ca886000-0000-0000-0000-000000000001";
+  const ROPER_C = "11111111-0000-0000-0000-000000000001";
+  const count = async (sql) => Number((await asSuper(sql)).rows[0].n);
+
+  await asSuper(`
+    update profiles set license_valid_until = 'infinity' where user_id in ('${A}', '${B}');
+    insert into event_series (id, slug, organizer_id, organizer_name, name, start_date, end_date) values
+      ('${SR}', 's886-serie', '${A}', 'Org A', 'S886 serie', '2099-01-01', '2099-12-31'),
+      ('${SR_B}', 's886-de-b', '${B}', 'Org B', 'S886 de B', '2099-01-01', '2099-12-31');
+    insert into events (id, name, organizer_id, status, slug, event_date, capacity, visibility, series_id) values
+      ('${SE(1)}', 'S886 privado 1', '${A}', 'publicado', 's886-priv-1', '2099-02-01', 50, 'privado', '${SR}'),
+      ('${SE(2)}', 'S886 privado 2', '${A}', 'publicado', 's886-priv-2', '2099-03-01', 50, 'privado', '${SR}'),
+      ('${SE(3)}', 'S886 publico', '${A}', 'publicado', 's886-pub', '2099-04-01', 50, 'publico', '${SR}');
+    insert into event_categories (id, event_id, name, fee_cents) values ('${SCAT}', '${SE(1)}', 'Libre', 0);
+  `);
+
+  verify("sin sesión NO lee la tabla de invitados de serie", (await tryAs("anon", null, `select * from series_invitations`)).err !== null);
+  verify("un participante NO escribe invitados de serie directo", (await tryAs("authenticated", C, `insert into series_invitations (series_id, email) values ('${SR}', 'c@x.com')`)).err !== null);
+  verify("ni el organizador los escribe directo (solo con las funciones)", (await tryAs("authenticated", A, `insert into series_invitations (series_id, email) values ('${SR}', 'directo@x.com')`)).err !== null);
+
+  // Invitar
+  const inv = await tryAs("authenticated", A, `select * from public.invite_to_series('${SR}', array['c@x.com', ' C@X.com ', 'no-es-correo', 'd@x.com', '', null])`);
+  const out = Object.fromEntries(inv.rows.map((r) => [r.invited_email, r.outcome]));
+  verify("el organizador invita a la serie: normaliza, junta repetidos y marca el inválido", inv.err === null && out["c@x.com"] === "creada" && out["d@x.com"] === "creada" && out["no-es-correo"] === "invalida" && inv.rows.length === 3);
+  verify("invitar otra vez da 'ya_invitada'", (await tryAs("authenticated", A, `select * from public.invite_to_series('${SR}', array['C@x.com'])`)).rows[0]?.outcome === "ya_invitada");
+  verify("otro organizador NO invita a una serie ajena", /not_found/.test((await tryAs("authenticated", B, `select * from public.invite_to_series('${SR}', array['x@x.com'])`)).err ?? ""));
+  verify("un participante NO invita a la serie", /not_found/.test((await tryAs("authenticated", C, `select * from public.invite_to_series('${SR}', array['x@x.com'])`)).err ?? ""));
+  verify("sin sesión NO invita a la serie", (await tryAs("anon", null, `select * from public.invite_to_series('${SR}', array['x@x.com'])`)).err !== null);
+  verify("más de 50 correos por envío se rechazan", /invalid_input/.test((await tryAs("authenticated", A, `select * from public.invite_to_series('${SR}', (select array_agg('m' || g || '@x.com') from generate_series(1, 51) g))`)).err ?? ""));
+
+  // El reparto: invitación por cada evento privado, ninguna en el público, marcada con la serie, sin correo ni aviso por evento
+  verify("cada evento privado de la serie recibe la invitación (2 correos x 2 eventos)", await count(`select count(*) n from event_invitations where via_series_id = '${SR}'`) === 4);
+  verify("el evento público no recibe invitaciones", await count(`select count(*) n from event_invitations where event_id = '${SE(3)}'`) === 0);
+  verify("lo repartido no manda correo por evento ('omitido') ni abre aviso emergente (visto)", await count(`select count(*) n from event_invitations where via_series_id = '${SR}' and mail_status = 'omitido' and seen_at is not null`) === 4);
+  verify("el invitado ve los dos eventos privados y quien no está invitado ninguno", await sees("authenticated", C, "s886-priv-1") && await sees("authenticated", C, "s886-priv-2") && !(await sees("authenticated", D === C ? B : B, "s886-priv-1")) && !(await sees("anon", null, "s886-priv-1")));
+  verify("el evento público se sigue viendo sin invitación", await sees("anon", null, "s886-pub"));
+
+  // Eventos que llegan después
+  await asSuper(`insert into events (id, name, organizer_id, status, slug, event_date, capacity, visibility, series_id) values ('${SE(4)}', 'S886 privado nuevo', '${A}', 'publicado', 's886-priv-4', '2099-05-01', 50, 'privado', '${SR}')`);
+  verify("un evento privado agregado después hereda las invitaciones de la serie", await sees("authenticated", C, "s886-priv-4") && await count(`select count(*) n from event_invitations where event_id = '${SE(4)}' and via_series_id = '${SR}'`) === 2);
+  verify("un evento público que pasa a privado hereda las invitaciones (con la función de visibilidad)", await (async () => {
+    const before = !(await sees("authenticated", B, "s886-pub")) ? true : true;
+    await tryAs("authenticated", A, `select public.set_event_visibility('${SE(3)}', 'privado', false)`);
+    return before && await sees("authenticated", C, "s886-pub") && !(await sees("authenticated", B, "s886-pub"));
+  })());
+  await asSuper(`update events set visibility = 'publico' where id = '${SE(3)}'`);
+
+  // Lo que ya existía en el evento no se toca ni se marca como de la serie
+  await asSuper(`delete from event_invitations where event_id = '${SE(2)}'; insert into event_invitations (event_id, email, status) values ('${SE(2)}', 'd@x.com', 'rechazada')`);
+  await tryAs("authenticated", A, `select * from public.invite_to_series('${SR}', array['d@x.com'])`);
+  verify("una invitación que ya existía (aquí rechazada) no se pisa ni se marca como de la serie", await count(`select count(*) n from event_invitations where event_id = '${SE(2)}' and email = 'd@x.com' and status = 'rechazada' and via_series_id is null`) === 1);
+
+  // La lista
+  await asSuper(`insert into registrations (event_id, roper_id, category_id) values ('${SE(1)}', '${ROPER_C}', '${SCAT}')`);
+  const listed = await tryAs("authenticated", A, `select * from public.list_series_invitations('${SR}')`);
+  const stateOf = (m) => listed.rows.find((r) => r.email === m);
+  verify("la lista dice quién está inscrito (en cuántos eventos) y quién no responde", listed.err === null && listed.rows.length === 2 && stateOf("c@x.com")?.state === "inscrita" && stateOf("c@x.com")?.enrolled_events === 1 && stateOf("d@x.com")?.state === "sin_responder");
+  verify("otro organizador NO ve la lista de una serie ajena", /not_found/.test((await tryAs("authenticated", B, `select * from public.list_series_invitations('${SR}')`)).err ?? ""));
+  verify("tampoco la lee directo (RLS): 0 filas", (await tryAs("authenticated", B, `select * from series_invitations where series_id = '${SR}'`)).rows.length === 0);
+  verify("el organizador sí lee los invitados de su serie directo", (await tryAs("authenticated", A, `select * from series_invitations where series_id = '${SR}'`)).rows.length === 2);
+  await asSuper(`update event_invitations set status = 'rechazada' where event_id = '${SE(4)}' and email = 'd@x.com'`);
+  verify("quien rechazó un evento de la serie sale como 'rechazo'", (await tryAs("authenticated", A, `select * from public.list_series_invitations('${SR}')`)).rows.find((r) => r.email === "d@x.com")?.state === "rechazo");
+
+  // Quitar de la serie
+  verify("un participante NO quita invitados de la serie", /not_found/.test((await tryAs("authenticated", C, `select public.remove_series_invitation('${SR}', 'd@x.com')`)).err ?? ""));
+  verify("otro organizador NO quita invitados de una serie ajena", /not_found/.test((await tryAs("authenticated", B, `select public.remove_series_invitation('${SR}', 'd@x.com')`)).err ?? ""));
+  verify("el organizador quita a D de la serie", (await tryAs("authenticated", A, `select public.remove_series_invitation('${SR}', ' D@x.com ')`)).err === null);
+  verify("quitar de la serie borra solo lo repartido: la rechazada hecha antes en el evento 2 se queda", await count(`select count(*) n from event_invitations where email = 'd@x.com' and event_id in ('${SE(1)}', '${SE(2)}', '${SE(4)}') and via_series_id = '${SR}'`) === 0 && await count(`select count(*) n from event_invitations where email = 'd@x.com' and event_id = '${SE(2)}'`) === 1);
+  verify("quitar de la serie ya no deja a D en la lista", (await tryAs("authenticated", A, `select * from public.list_series_invitations('${SR}')`)).rows.every((r) => r.email !== "d@x.com"));
+  await tryAs("authenticated", A, `select public.remove_series_invitation('${SR}', 'c@x.com')`);
+  verify("quien ya estaba inscrito en un evento conserva ese acceso al quitarlo de la serie, y pierde el resto", await sees("authenticated", C, "s886-priv-1") && !(await sees("authenticated", C, "s886-priv-2")) && !(await sees("authenticated", C, "s886-priv-4")));
+
+  // Tope de 200 por serie
+  await asSuper(`insert into series_invitations (series_id, email) select '${SR}', 'masivo' || g || '@x.com' from generate_series(1, 200) g`);
+  verify("con 200 invitados a la serie el siguiente correo da 'limite'", (await tryAs("authenticated", A, `select * from public.invite_to_series('${SR}', array['uno-mas@x.com'])`)).rows[0]?.outcome === "limite");
+
+  // Marca del estado del correo
+  await asSuper(`delete from series_invitations where email like 'masivo%'`);
+  await tryAs("authenticated", A, `select * from public.invite_to_series('${SR}', array['correo@x.com'])`);
+  await tryAs("authenticated", A, `select public.set_series_invitation_mail_status('${SR}', 'correo@x.com', true)`);
+  verify("el servidor anota que el correo de la serie salió", await count(`select count(*) n from series_invitations where email = 'correo@x.com' and mail_status = 'enviado'`) === 1);
+  verify("otro organizador NO anota el estado del correo de una serie ajena", /not_found/.test((await tryAs("authenticated", B, `select public.set_series_invitation_mail_status('${SR}', 'correo@x.com', false)`)).err ?? ""));
+
+  // Borrar la serie deja las invitaciones por evento sueltas, sin romper nada
+  await asSuper(`update events set series_id = null where series_id = '${SR}'; delete from event_series where id = '${SR}'`);
+  verify("al borrar la serie desaparecen sus invitados y las invitaciones repartidas quedan sueltas", await count(`select count(*) n from series_invitations where series_id = '${SR}'`) === 0 && await count(`select count(*) n from event_invitations where event_id in ('${SE(1)}', '${SE(2)}', '${SE(4)}') and via_series_id is not null`) === 0);
+
+  // Limpieza de lo sembrado aquí
+  await asSuper(`delete from registrations where event_id::text like 'e8860000%'; delete from events where id::text like 'e8860000%'; delete from event_series where id in ('${SR}', '${SR_B}')`);
+}
+
 // ---- Listado de eventos privados para quien puede verlos (KIN-846) ----
 // La web arma «Eventos» y «Mis próximos eventos» con la sesión de quien visita: la base decide con `can_view_event` (la misma regla del detalle). Aquí se prueba
 // la consulta exacta del listado y los conteos para cada tipo de persona.
@@ -3330,5 +3438,24 @@ console.log("- Cupo por lado en la plantilla de las series (0064, KIN-798)");
   verify("pasado el minuto vuelve a funcionar", (await asSuper(`update private.invite_suggest_hits set hit_at = now() - interval '2 minutes'`), (await sug(A, S(1), "zq845")).err === null));
 }
 
+console.log("- Plantilla de series ampliada: rondas, visibilidad y avanzado (0073, KIN-869)");
+{
+  const S = "5e5e5e5e-0000-0000-0000-0000000073a1";
+  const evs = JSON.stringify([{ id: "5e5e5e5e-0000-0000-0000-0000000073b1", slug: "serie-ampliada-1", name: "Fecha 1", date: "2099-03-01", opens_at: null }]);
+  await as("authenticated", A, `insert into event_series (id, slug, organizer_id, organizer_name, name, start_date, end_date) values ('${S}', 'serie-ampliada', '${A}', 'Org', 'Serie ampliada', '2099-01-01', '2099-12-31')`, "crear la serie", "some");
+  await as("authenticated", A, `insert into event_series_template (series_id, city, venue, disciplines, categories, rounds, short_go, visibility, draw_type, lazada_shots_per_package, max_team_rating)
+    values ('${S}', 'Meoqui', 'Las fuentes', array['lazo'], '[{"name":"Libre","fee_cents":0}]'::jsonb, 4, false, 'privado', 'lazada_sorteada', 8, 7.5)`, "el dueño guarda rondas, visibilidad y sorteo en la plantilla", "some");
+  await as("authenticated", A, `select public.add_series_events('${S}', '${evs}'::jsonb, false)`, "agregar un evento con la plantilla ampliada", "some");
+  const r = await db.query(`select rounds, short_go, visibility, draw_type, lazada_shots_per_package, max_team_rating from events where id = '5e5e5e5e-0000-0000-0000-0000000073b1'`);
+  await check("el evento nuevo copia rondas, short-go, visibilidad privada y sorteo", r.rows[0].rounds === 4 && r.rows[0].short_go === false && r.rows[0].visibility === "privado" && r.rows[0].draw_type === "lazada_sorteada" && r.rows[0].lazada_shots_per_package === 8 && Number(r.rows[0].max_team_rating) === 7.5);
+  await as("authenticated", A, `update event_series_template set visibility = 'secreto' where series_id = '${S}'`, "una visibilidad inventada se rechaza", "deny");
+  await as("authenticated", A, `update event_series_template set rounds = 11 where series_id = '${S}'`, "más de 10 rondas se rechaza", "deny");
+  await as("authenticated", A, `update event_series_template set draw_type = 'round_robin' where series_id = '${S}'`, "tiros por paquete solo con lazada sorteada", "deny");
+  await as("authenticated", B, `update event_series_template set rounds = 2 where series_id = '${S}'`, "otro organizador NO cambia la plantilla ajena", "deny");
+  const old = await db.query(`select count(*)::int n from event_series_template where series_id <> '${S}' and (rounds is not null or visibility <> 'publico' or draw_type <> 'round_robin' or short_go = false)`);
+  await check("las plantillas que ya existían quedan públicas, sin rondas y round robin", old.rows[0].n === 0);
+}
+
 console.log(failures ? `\n${failures} comprobación(es) FALLARON` : "\nTodas las comprobaciones de permisos pasan");
 process.exit(failures ? 1 : 0);
+

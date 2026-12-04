@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { RoleToggle } from "@/components/RoleToggle";
 import { signIn } from "@/lib/auth-actions";
 import { getDictionary, resolveLang } from "@/lib/i18n";
+import { getSession } from "@/lib/session";
+import { signedInDestination } from "@/lib/sign-in";
 
 const field = "mt-1 w-full rounded-xl border border-line bg-white px-4 py-2.5 outline-none focus:border-ink";
 
@@ -12,6 +15,9 @@ async function Form({ props }: { props: PageProps<"/[lang]/entrar"> }) {
   const t = getDictionary(lang);
   const a = t.auth;
   const sp = await props.searchParams;
+  // KIN-877: con sesión abierta no se muestra el formulario (junto al menú y los avisos de esa cuenta parecía que se había entrado con la otra).
+  const session = await getSession();
+  if (session) redirect(signedInDestination(lang, session.role, sp.role, sp.next));
   const next = typeof sp.next === "string" ? sp.next : "";
   const role = sp.role === "participante" ? "participante" : "organizador";
   const q = (r: string) => `/${lang}/entrar?role=${r}${next ? `&next=${encodeURIComponent(next)}` : ""}`;

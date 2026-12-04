@@ -20,13 +20,14 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/series/[i
         if (!s.verified) redirect(`/${lang}/organizador`);
         const [found, arenas] = await Promise.all([getOrganizerSeries(s.id, id), listArenas()]);
         if (!found) notFound();
-        const { series: x, template: tpl } = found;
+        const { series: x, template: tpl, events } = found;
         return (
           <>
             <div className="page">
               <BackLink href={`/${lang}/organizador/series/${id}`}>{x.name}</BackLink>
               <h1 className="mt-2 text-3xl font-semibold">{f.editTitle}</h1>
               <p className="mt-1 text-sm text-muted">{f.editBlurb}</p>
+              <p role="note" data-testid="series-inherit-notice" className="mt-3 rounded-2xl bg-sand p-4 text-sm">{f.inheritNotice(events.length)}</p>
               <SeriesForm
                 lang={lang} labels={{ ...f, errors: { ...t.org.form.errors, ...f.errors } }} capLabels={pickCapacityLabels(t.org.form)} arenas={arenas} arenaLabels={t.org.arenas.picker}
                 initial={{ slug: x.id, name: x.name, description: x.description, startDate: x.startDate, endDate: x.endDate, arenaId: tpl.arenaId, city: tpl.city, venue: tpl.venue, capacity: tpl.capacity, capacityHeaders: tpl.capacityHeaders, capacityHeelers: tpl.capacityHeelers, categories: tpl.categories, paymentInfo: tpl.paymentInfo, rounds: tpl.rounds, shortGo: tpl.shortGo, visibility: tpl.visibility, drawType: tpl.drawType, shotsPerPackage: tpl.shotsPerPackage, maxTeamRating: tpl.maxTeamRating }}

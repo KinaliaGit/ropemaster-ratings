@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getPublicSeries } from "@/lib/data/series";
 import { eventPhase, statusByDate, fmtDeadline } from "@/lib/event-time";
 import { fmtDate, type Lang } from "@/lib/format";
+import { BackLink } from "@/components/BackLink";
 import { PhaseBadge } from "@/components/PhaseBadge";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { fmtEnrolled } from "@/lib/event-capacity";
@@ -21,7 +22,8 @@ async function SerieInner({ params }: { params: PageProps<"/[lang]/series/[id]">
   const { series: x, events } = found;
   return (
     <div className="page">
-      <p className="label">{t.series.label}</p>
+      <BackLink href={`/${lang}/series`}>{t.series.list.back}</BackLink>
+      <p className="label mt-2">{t.series.label}</p>
       <h1 className="mt-1 text-3xl font-semibold sm:text-4xl">{x.name}</h1>
       <p className="mt-2 text-muted">{t.series.dates} {fmtDate(x.startDate, lang)} {t.series.to} {fmtDate(x.endDate, lang)} · <span className="tabular-nums">{events.length}</span> {t.series.eventsCount}</p>
       {x.organizer && <p className="mt-1 text-sm text-muted">{t.series.organizedBy} {x.organizer}</p>}

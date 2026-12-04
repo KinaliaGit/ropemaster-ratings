@@ -32,6 +32,21 @@ export async function getPublicSeries(slug: string): Promise<{ series: SeriesIte
   return { series: toItem(data as Row), events };
 }
 
+/** KIN-867: todas las series con algún evento visible para el público, con esos eventos. Solo ve lo que ve la llave anónima: nada privado ni borradores. */
+export async function listPublicSeries(): Promise<{ series: SeriesItem; events: EventItem[] }[]> {
+  "use cache";
+  cacheTag("events", "registrations");
+  cacheLife("minutes");
+  const [{ data, error }, events] = await Promise.all([
+    createPublicClient().from("event_series").select(COLUMNS),
+    listPublicEvents(),
+  ]);
+  if (error) throw new Error(`No se pudieron leer las series: ${error.message}`);
+  return ((data ?? []) as Row[])
+    .map((r) => ({ series: toItem(r), events: events.filter((e) => e.series?.slug === r.slug).sort(byDate) }))
+    .filter((x) => x.events.length > 0);
+}
+
 // ---- Del organizador (con su sesión; sin caché: ve también sus borradores) ----
 
 /** `loaded`: los eventos del organizador si quien llama ya los está pidiendo, para no leerlos dos veces. */

@@ -63,6 +63,7 @@ async function Account({ lang, t }: { lang: Lang; t: Dict }) {
 // los pagos; los demás, las páginas públicas. Cada página vuelve a comprobar el permiso.
 const publicItems = (lang: Lang, t: Dict): NavItem[] => [
   { href: `/${lang}`, label: t.nav.events, exact: true },
+  { href: `/${lang}/series`, label: t.nav.series }, // KIN-867: listado público de series
   { href: `/${lang}/participantes`, label: t.nav.participants },
 ];
 
@@ -72,7 +73,8 @@ function barItems(lang: Lang, t: Dict, organizer: boolean): NavItem[] {
   return [
     { href: base, label: t.nav.panel, except: [`${base}/pagos`] },
     { href: `/${lang}`, label: t.nav.events, exact: true }, // la portada pública de eventos
-    publicItems(lang, t)[1], // Participantes: el mismo directorio que ve todo el mundo, con la info de cada lazador
+    publicItems(lang, t)[1], // Series: el listado público (la administración de series sigue siendo una pestaña del panel)
+    publicItems(lang, t)[2], // Participantes: el mismo directorio que ve todo el mundo, con la info de cada lazador
     { href: `${base}/pagos`, label: t.nav.payments },
   ];
 }

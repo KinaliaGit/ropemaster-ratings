@@ -43,6 +43,10 @@ export const es = {
     label: "Serie", individual: "Individual", dates: "Del", to: "al", eventsTitle: "Eventos de la serie", noEvents: "Esta serie aún no tiene eventos publicados.", organizedBy: "Organiza", view: "Ver evento", enrolled: "inscritos",
     opensOn: "Abren el", closesOn: "Cierran el", openCount: "abiertos", nextEvent: "Próximo evento", partOf: "Parte de la serie", all: "Ver toda la serie", eventsCount: "eventos",
     phase: { draft: "Borrador", upcoming: "Próximo", open: "Inscripciones abiertas", full: "Cupo lleno", closed: "Inscripciones cerradas", finished: "Finalizado" },
+    list: { back: "Todas las series", searchLabel: "Buscar series", searchPlaceholder: "Nombre de la serie u organizador", filterLabel: "Estado", all: "Todas", noResults: "Ninguna serie coincide con tu búsqueda.", clear: "Quitar filtros",
+      title: "Series", subtitle: "Recorre las series de eventos de lazo, con sus fechas y eventos.", empty: "Aún no hay series con eventos publicados.",
+      state: { upcoming: "Próxima", ongoing: "En curso", finished: "Finalizada" }, eventsOne: "evento", openWord: "con inscripciones abiertas", next: "Próximo evento", open: "Ver serie",
+    },
   },
   pay: {
     method: { efectivo: "Efectivo", transferencia: "Transferencia", stripe: "En línea" }, markPaid: "Marcar pagado", undo: "Deshacer", error: "No se pudo cambiar el pago. Intenta de nuevo.",

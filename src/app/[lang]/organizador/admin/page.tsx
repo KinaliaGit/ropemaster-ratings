@@ -3,6 +3,9 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { Gate } from "@/components/Gate";
 import { Pager } from "@/components/Pager";
+import { ListSearch } from "@/components/ListSearch";
+import { parseSearch } from "@/lib/search";
+import { normalize } from "@/lib/registration-filter";
 import { paginate, parsePage } from "@/lib/pagination";
 import { setOrganizerVerified } from "@/lib/admin-actions";
 import { listOrganizersForAdmin, type OrganizerRow } from "@/lib/data/directory";
@@ -67,23 +70,26 @@ async function Page(props: PageProps<"/[lang]/organizador/admin">) {
   const a = t.org.admin;
   // Cada tabla lleva su página en la dirección: ?pend=2&ver=3.
   const pages = { pend: parsePage(sp.pend), ver: parsePage(sp.ver) };
+  const q = parseSearch(sp.q);
   const query = new URLSearchParams({ pend: String(pages.pend), ver: String(pages.ver) }).toString();
-  const href = (key: "pend" | "ver") => (page: number) => `/${lang}/organizador/admin?${new URLSearchParams({ pend: String(pages.pend), ver: String(pages.ver), [key]: String(page) })}`;
+  const href = (key: "pend" | "ver") => (page: number) => `/${lang}/organizador/admin?${new URLSearchParams({ pend: String(pages.pend), ver: String(pages.ver), ...(q ? { q } : {}), [key]: String(page) })}`;
   return (
     <Gate lang={lang} role="organizador" next={`/${lang}/organizador/admin`}>
       {async (s) => {
         if (!s.isAdmin) redirect(`/${lang}/organizador`);
         const { organizers, audit } = await listOrganizersForAdmin();
+        const found = organizers.filter((o) => normalize(`${o.name} ${o.email ?? ""}`).includes(normalize(q)));
         return (
           <>
             <div className="page">
               <h1 className="text-3xl font-semibold">{a.title}</h1>
               <p className="mt-1 text-sm text-muted">{a.blurb}</p>
               {sp.error === "1" && <p role="alert" className="mt-4 rounded-2xl bg-sand p-4 text-sm font-medium">{a.error}</p>}
+              <ListSearch action={`/${lang}/organizador/admin`} query={q} placeholder={a.search} />
               <h2 className="mt-8 text-xl font-semibold">{a.pending}</h2>
-              <Table rows={organizers.filter((o) => !o.verified)} lang={lang} a={a} verify page={pages.pend} query={query} pager={t.common.pager} href={href("pend")} />
+              <Table rows={found.filter((o) => !o.verified)} lang={lang} a={a} verify page={pages.pend} query={query} pager={t.common.pager} href={href("pend")} />
               <h2 className="mt-8 text-xl font-semibold">{a.verifiedTitle}</h2>
-              <Table rows={organizers.filter((o) => o.verified)} lang={lang} a={a} verify={false} page={pages.ver} query={query} pager={t.common.pager} href={href("ver")} />
+              <Table rows={found.filter((o) => o.verified)} lang={lang} a={a} verify={false} page={pages.ver} query={query} pager={t.common.pager} href={href("ver")} />
               <h2 className="mt-8 text-xl font-semibold">{a.audit}</h2>
               {audit.length === 0 ? <p className="mt-3 text-sm text-muted">{a.auditNone}</p> : (
                 <ul className="mt-3 space-y-1 text-sm">

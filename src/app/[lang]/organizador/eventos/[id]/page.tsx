@@ -428,9 +428,11 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
               {removals.length > 0 && (
               <section aria-labelledby="removed" className="mt-10">
                 <h2 id="removed" className="text-xl font-semibold">{rm.removedTitle}</h2>
+                <RegistrationList show={removals.length > 1} name="sacados" payments={false} rows={removals.map((x) => ({ id: x.id, search: x.name, paid: false, role: "", category: x.category }))}
+                  l={{ ...t.org.ev.filter, search: t.org.ev.filter.searchName, pager: t.common.pager, paid: t.org.ev.paid, role: t.org.ev.manualRole, header: t.roles.header, heeler: t.roles.heeler, category: t.org.ev.category }}>
                 <div className="mt-3 space-y-3">
                   {removals.map((x) => (
-                    <div key={x.id} className="card p-4">
+                    <div key={x.id} data-row={x.id} className="card p-4">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <Link href={`/${lang}/participantes/${x.roperId}`} className="-my-1.5 inline-block py-1.5 font-semibold hover:text-brand-hot">{x.name}</Link>
@@ -458,6 +460,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                     </div>
                   ))}
                 </div>
+                </RegistrationList>
               </section>
               )}
                 </>

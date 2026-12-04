@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { ListSearch } from "@/components/ListSearch";
+import { matchesName, parseSearch } from "@/lib/search";
 import { Gate } from "@/components/Gate";
 import { listArenas } from "@/lib/data/arenas";
 import { createArena } from "@/lib/arena-actions";
@@ -21,6 +23,8 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/arenas"> 
       {async (s) => {
         if (!s.verified) redirect(`/${lang}/organizador`);
         const arenas = await listArenas();
+        const query = parseSearch(sp.q);
+        const found = arenas.filter((x) => matchesName(`${x.name} ${x.city ?? ""}`, query));
         return (
           <>
             <div className="page">
@@ -30,9 +34,11 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/arenas"> 
               {sp.borrada === "1" && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{a.deleteTitle} ✓</p>}
               {error && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{(a.errors as Record<string, string>)[error] ?? a.errors.failed}</p>}
 
+              {arenas.length > 1 && <ListSearch action={`/${lang}/organizador/arenas`} query={query} placeholder={a.search} />}
+              {arenas.length > 0 && found.length === 0 && <p role="status" className="mt-4 rounded-2xl bg-sand p-4 text-muted">{a.picker.none}</p>}
               {arenas.length === 0 ? <p className="mt-6 rounded-2xl bg-sand p-6 text-center text-muted" data-testid="arenas-empty">{a.none}</p> : (
                 <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="arenas-list">
-                  {arenas.map((x) => (
+                  {found.map((x) => (
                     <Link key={x.id} href={`/${lang}/organizador/arenas/${x.id}`} className="card block p-5">
                       <p className="text-lg font-semibold leading-snug">{x.name}</p>
                       {x.city && <p className="mt-0.5 text-sm text-muted">{x.city}</p>}

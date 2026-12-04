@@ -10,6 +10,8 @@ import { listLiveEventIds } from "@/lib/data/live";
 import { getOrganizerOverview } from "@/lib/data/overview";
 import { OrgEvents } from "@/components/OrgEvents";
 import { OrgSeries } from "@/components/OrgSeries";
+import { ListSearch } from "@/components/ListSearch";
+import { matchesEvent, matchesName, parseSearch } from "@/lib/search";
 import { PickerMenu } from "@/components/PickerMenu";
 import { listOrganizerSeries } from "@/lib/data/series";
 import { statusByDate } from "@/lib/event-time";
@@ -22,7 +24,7 @@ import type { Session } from "@/lib/session";
 import type { Dict } from "@/dictionaries/es";
 import type { Lang } from "@/lib/format";
 
-async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, arena, passwordChanged, asked, shownCount }: { s: Session; lang: Lang; t: Dict; welcome: boolean; deleted: boolean; seriesDeleted: boolean; verified: boolean; arena: string; passwordChanged: boolean; asked: string; shownCount: number }) {
+async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, arena, query, passwordChanged, asked, shownCount }: { s: Session; lang: Lang; t: Dict; welcome: boolean; deleted: boolean; seriesDeleted: boolean; verified: boolean; arena: string; query: string; passwordChanged: boolean; asked: string; shownCount: number }) {
   // Un organizador sin verificar no puede operar (la base lo rechaza): no hay resumen que mostrar, solo su aviso de revisión.
   const events = listOrganizerEvents(s.id);
   const [mine, overview, totals, waitlist, series, liveIds] = await Promise.all([
@@ -31,16 +33,17 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
   const o = t.org.panel;
   // KIN-751: filtro por arena (?arena=<llave>); las opciones salen de todos sus eventos.
   const arenaOptions = collectArenas(mine.map((e) => e.venue));
-  const inArena = arena ? mine.filter((e) => arenaKey(e.venue) === arena) : mine;
+  // Además, búsqueda por texto (?q=): nombre, arena, ciudad o fecha; una serie entra por su nombre o por alguno de sus eventos.
+  const inArena = mine.filter((e) => (!arena || arenaKey(e.venue) === arena) && matchesEvent(e, query));
   // Una serie entra en el filtro si alguno de sus eventos es de esa arena.
-  const seriesInArena = (series ?? []).filter((x) => !arena || x.events.some((e) => arenaKey(e.venue) === arena));
+  const seriesInArena = (series ?? []).filter((x) => (!arena || x.events.some((e) => arenaKey(e.venue) === arena)) && (matchesName(x.series.name, query) || x.events.some((e) => matchesEvent(e, query))));
   // KIN-763: pestañas según el estado (la fecha pasada cuenta como finalizado, KIN-656) y una para las series.
   const groups = groupOrgEvents(inArena.map((e) => ({ ...e, status: statusByDate(e) })));
   const counts = { ...groups, series: seriesInArena };
   const tab = pickOrgTab(asked, counts);
   const list = tab === "series" ? [] : groups[tab];
   const total = counts[tab].length;
-  const href = (extra: Record<string, string>) => `/${lang}/organizador?${new URLSearchParams({ ...(arena ? { arena } : {}), ver: tab, ...extra })}`;
+  const href = (extra: Record<string, string>) => `/${lang}/organizador?${new URLSearchParams({ ...(arena ? { arena } : {}), ...(query ? { q: query } : {}), ver: tab, ...extra })}`;
   const bySlug = new Map((totals ?? []).map((x) => [x.slug, x]));
   const noResults = new Set(overview?.todo.no_results.map((x) => x.slug));
   const noOpening = new Set(overview?.todo.no_opening.map((x) => x.slug));
@@ -86,9 +89,10 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
           <h2 id="mis-eventos" className="scroll-mt-24 text-xl font-semibold">{t.org.myEvents}</h2>
           {arenaOptions.length > 1 && (
             <PickerMenu key={arena} testId="arena-filter" search={{ placeholder: t.org.arenas.picker.search, none: t.org.arenas.picker.none }} align="right" label={t.org.arenas.filter.label} value={arenaName} current={arena}
-              options={[{ key: "", name: t.org.arenas.filter.all }, ...arenaOptions].map((a) => ({ key: a.key, name: a.name, href: `/${lang}/organizador?${new URLSearchParams({ ...(a.key ? { arena: a.key } : {}), ...(asked ? { ver: asked } : {}) })}` }))} />
+              options={[{ key: "", name: t.org.arenas.filter.all }, ...arenaOptions].map((a) => ({ key: a.key, name: a.name, href: `/${lang}/organizador?${new URLSearchParams({ ...(a.key ? { arena: a.key } : {}), ...(query ? { q: query } : {}), ...(asked ? { ver: asked } : {}) })}` }))} />
           )}
         </div>
+        {mine.length > 1 && <ListSearch action={`/${lang}/organizador`} query={query} placeholder={t.org.panel.search} keep={{ arena, ver: asked }} />}
         {/* El número va arriba y grande, con su nombre debajo: junto al texto no se entendía qué contaba. */}
         <nav aria-label={t.org.myEvents} className="mt-3 grid grid-cols-4 gap-1 rounded-2xl bg-sand p-1">
           {ORG_TABS.map((id) => (
@@ -101,10 +105,10 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
         </nav>
         {tab === "series" ? (
           series === null ? <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{t.org.overview.loadError}</p>
-            : total === 0 ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{series.length === 0 ? t.org.series.none : t.org.arenas.filter.empty}</p>
+            : total === 0 ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{series.length === 0 ? t.org.series.none : query ? t.home.searchEmpty(query) : t.org.arenas.filter.empty}</p>
               : <OrgSeries items={seriesInArena.slice(0, shownCount)} lang={lang} t={t} />
         ) : list.length === 0
-          ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{mine.length === 0 ? t.org.noEvents : inArena.length === 0 ? t.org.arenas.filter.empty : o.tabEmpty}</p>
+          ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{mine.length === 0 ? t.org.noEvents : inArena.length === 0 ? (query ? t.home.searchEmpty(query) : t.org.arenas.filter.empty) : o.tabEmpty}</p>
           : <OrgEvents events={list.slice(0, shownCount)} info={info} lang={lang} t={t} liveIds={liveIds} />}
         {total > shownCount && (
           <div className="mt-4 text-center"><Link href={href({ n: String(shownCount + ORG_PAGE_SIZE) })} scroll={false} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-6 text-sm font-medium hover:border-ink">{t.people.loadMore}</Link></div>
@@ -126,7 +130,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador"> }) {
   const sp = await props.searchParams;
   return (
     <Gate lang={lang} role="organizador" next={`/${lang}/organizador`}>
-      {(s) => <Panel s={s} lang={lang} t={t} welcome={sp.bienvenido === "1"} deleted={sp.borrado === "1"} seriesDeleted={sp.serieBorrada === "1"} verified={sp.yaVerificada === "1"} passwordChanged={sp.contrasena === "1"} arena={parseArenaParam(sp.arena)} asked={typeof sp.ver === "string" ? sp.ver : ""} shownCount={parseShown(sp.n)} />}
+      {(s) => <Panel s={s} lang={lang} t={t} welcome={sp.bienvenido === "1"} deleted={sp.borrado === "1"} seriesDeleted={sp.serieBorrada === "1"} verified={sp.yaVerificada === "1"} passwordChanged={sp.contrasena === "1"} arena={parseArenaParam(sp.arena)} query={parseSearch(sp.q)} asked={typeof sp.ver === "string" ? sp.ver : ""} shownCount={parseShown(sp.n)} />}
     </Gate>
   );
 }

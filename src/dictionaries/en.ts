@@ -143,7 +143,7 @@ export const en: Dict = {
         created: "Invitations sent: {n}.", already: "Already invited: {n}.", invalid: "These don't look like emails and were skipped: {list}.",
         overLimit: "No room because of the 200 guest limit: {n}.", mailFailed: "Couldn't send the email to {n}: use “Resend” on their row.",
       },
-      table: { email: "Email", state: "Status", sent: "Sent", actions: "Actions", empty: "You haven't invited anyone yet.", resend: "Resend", remove: "Remove", resendWait: "It was sent recently: you can resend once every 24 hours." },
+      table: { search: "Search by email", allStates: "All statuses", noMatch: "No one matches.", email: "Email", state: "Status", sent: "Sent", actions: "Actions", empty: "You haven't invited anyone yet.", resend: "Resend", remove: "Remove", resendWait: "It was sent recently: you can resend once every 24 hours." },
       state: { inscrita: "Registered", en_espera: "Waitlisted", sin_responder: "No answer", rechazo: "Declined" },
       mail: { fallido: "Email not sent", pendiente: "Sending email…", omitido: "No email (already registered)" },
       resent: "Invitation resent.", resentNoMail: "The invitation was reactivated, but the email didn't go out: try “Resend” again.",
@@ -162,7 +162,7 @@ export const en: Dict = {
         closed: "Can't remove: the event is already closed.", failed: "Couldn't complete. Try again.",
       },
     },
-    panel: { hello: "Hi,", toCollect: "to collect", tabs: { proximos: "Upcoming", pasados: "Past", borradores: "Drafts", series: "Series" }, seriesEvents: (n: number) => `${n} ${n === 1 ? "event" : "events"}`, seriesOpen: (n: number) => `${n} open`, tabEmpty: "No events in this tab.", noEnrolled: "No registrations", paidOf: (a: number, b: number) => `${a} of ${b} paid`, spots: (a: number, b: number) => `${a}/${b} spots`, waiting: (n: number) => `${n} waiting` },
+    panel: { search: "Search event or series", hello: "Hi,", toCollect: "to collect", tabs: { proximos: "Upcoming", pasados: "Past", borradores: "Drafts", series: "Series" }, seriesEvents: (n: number) => `${n} ${n === 1 ? "event" : "events"}`, seriesOpen: (n: number) => `${n} open`, tabEmpty: "No events in this tab.", noEnrolled: "No registrations", paidOf: (a: number, b: number) => `${a} of ${b} paid`, spots: (a: number, b: number) => `${a}/${b} spots`, waiting: (n: number) => `${n} waiting` },
     overview: {
       title: "Overview", nextSeries: "Next series", nextEvent: "Next event", events: "events", enrolledInSeries: "registered in the series", inDays: (n: number) => n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`,
       noNextEvent: "You have no upcoming published event.", enrolled: "Registered", capacity: "capacity", spotsLeft: (n: number) => `${n} spots left`, full: "Full",
@@ -196,6 +196,7 @@ export const en: Dict = {
     accountType: "Organizer account", newSeries: "+ New series", newEvent: "+ Individual event", events: "Events", enrolled: "Registered", collected: "Collected", myEvents: "My events", manage: "Manage",
     tabs: { series: "Series", adminShort: "Admin", admin: "Administration", summary: "Overview", participants: "Participants", payments: "Payments", arenas: "Arenas" },
     arenas: {
+      search: "Search by arena or city",
       title: "Arenas", blurb: "The places where you hold your events. Save them once and reuse them when creating events and series; each arena has its own history.",
       newTitle: "Add arena", name: "Name", city: "City", notes: "Basic details (address, contact, notes)", add: "Add arena",
       none: "You have no arenas yet. They are created automatically when you create an event, or add them here.", events: "events", series: "series", open: "See history", back: "My arenas",
@@ -228,7 +229,7 @@ export const en: Dict = {
         title: "Waitlist", hint: "People left out by the limit, in order of arrival. They do not count toward the limit or payments. Move the next one in when a spot opens: they become pending payment and are notified.", place: "Place", joined: "Joined", promote: "Move to registered", remove: "Remove", empty: "Nobody is on the waitlist.", full: "The event is full: free a spot to move someone in.", sideFull: { header: "There are no header spots left.", heeler: "There are no heeler spots left." }, room: (n: number) => (n === 1 ? "There is 1 open spot." : `There are ${n} open spots.`),
         msg: { ok: "Done: they are registered and were notified.", removed: "Done: they were removed from the waitlist.", full: "The event is full: free a spot first.", closed: "The event is already finished.", already: "That person is already registered.", rating_limit: "Their rating is above this event's individual maximum.", invalid_category: "That category no longer exists.", not_found: "We couldn't find that person on the waitlist.", failed: "It couldn't be completed. Try again." },
       },
-      filter: { search: "Search by name or email", all: "All", pending: "Pending", allRoles: "All roles", allCategories: "All categories", none: "No one matches.", clear: "Clear filters" }, share: "Share", more: "More options", settings: "Settings", enrolledTitle: "Registered", participant: "Participant", rating: "Rating", category: "Category", payment: "Payment", paidAmount: "Paid", pending: "Pending", groupPaid: (paid: string, total: string) => `Paid ${paid} of ${total}`, groupPending: (total: string) => `Pending ${total}`, removeAs: { header: "Remove as header", heeler: "Remove as heeler" }, noneEnrolled: "No one has registered yet.",
+      filter: { searchName: "Search by name", search: "Search by name or email", all: "All", pending: "Pending", allRoles: "All roles", allCategories: "All categories", none: "No one matches.", clear: "Clear filters" }, share: "Share", more: "More options", settings: "Settings", enrolledTitle: "Registered", participant: "Participant", rating: "Rating", category: "Category", payment: "Payment", paidAmount: "Paid", pending: "Pending", groupPaid: (paid: string, total: string) => `Paid ${paid} of ${total}`, groupPending: (total: string) => `Pending ${total}`, removeAs: { header: "Remove as header", heeler: "Remove as heeler" }, noneEnrolled: "No one has registered yet.",
       registration: "Registration", regOpen: "Open", regClosed: "Closed", regNotYet: "Coming soon", opensAt: "Opens on", partOfSeries: "Part of the series", closesAt: "Closes on", closesAtPast: "Closed on", noDeadline: "No deadline: open until you close it.", closeNow: "Close registration", reopen: "Reopen registration", reopenHint: "If the deadline has passed, reopening removes it; you can set another by editing the event.",
       role: "Role", manualPackages: "Packages", manualRole: "Role",
       remove: {
@@ -297,7 +298,7 @@ export const en: Dict = {
       publishedPrivateText: "It is private: it doesn't appear in the listing and only the people you invite by email can see it. Add them under “Invitations”, further down. Your app will download it when it syncs. Only invited people can open the link:",
       draftTitle: "Saved as a draft", draftText: "It isn't visible to anyone yet. Publish it when it's ready and you'll have the link here.", draftLink: "The link will work once you publish the event.",
     },
-    admin: {
+    admin: { search: "Search by name or email",
       license: "License", noLicense: "No license", licenseNoExpiry: "Active, no expiry", licenseUntil: "Active until", licenseExpired: "Expired",
       title: "Administration", blurb: "Approve the organizers who can see emails and register participants.", pending: "Pending verification", verifiedTitle: "Verified", none: "No organizers in this list.",
       name: "Name", email: "Email", since: "Signed up", verify: "Verify", revoke: "Revoke", audit: "History", auditNone: "No activity yet.", actionVerify: "verified", actionRevoke: "revoked", error: "Couldn't complete the change.",

@@ -28,7 +28,7 @@ export const es = {
   status: { open: "Inscripciones abiertas", full: "Cupo lleno", finished: "Finalizado", draft: "Borrador", published: "Publicado", paid: "Pagado", pending: "Pendiente" },
   home: {
     privateBadge: "Privado",
-    phase: { draft: "Borrador", upcoming: "Próximo", open: "Abierto", full: "Lleno", closed: "Cerrado", finished: "Finalizado" }, tabEmpty: "No hay eventos en esta pestaña.", live: "En vivo", searchLabel: "Buscar eventos", searchPlaceholder: "Nombre, arena, ciudad o mes", searchBtn: "Buscar", searchEmpty: (q: string) => `No encontramos eventos con «${q}». Prueba con otro nombre, la ciudad o el mes.`,
+    phase: { draft: "Borrador", upcoming: "Próximo", open: "Abierto", full: "Lleno", closed: "Cerrado", finished: "Finalizado" }, tabEmpty: "No hay eventos en esta pestaña.", all: "Todos", live: "En vivo", searchLabel: "Buscar eventos", searchPlaceholder: "Nombre, arena, ciudad o mes", searchBtn: "Buscar", searchEmpty: (q: string) => `No encontramos eventos con «${q}». Prueba con otro nombre, la ciudad o el mes.`,
     empty: "Aún no hay eventos publicados.",
     title: "Eventos", subtitle: "Encuentra tu próximo evento, inscríbete y sigue tu rating.",
     openEvents: "eventos abiertos", registered: "inscritos", participants: "participantes", upcoming: "Próximos", finished: "Finalizados",

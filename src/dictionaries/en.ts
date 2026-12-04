@@ -28,7 +28,7 @@ export const en: Dict = {
   status: { open: "Registration open", full: "Full", finished: "Finished", draft: "Draft", published: "Published", paid: "Paid", pending: "Pending" },
   home: {
     privateBadge: "Private",
-    phase: { draft: "Draft", upcoming: "Upcoming", open: "Open", full: "Full", closed: "Closed", finished: "Finished" }, tabEmpty: "No events in this tab.", live: "Live", searchLabel: "Search events", searchPlaceholder: "Name, arena, city or month", searchBtn: "Search", searchEmpty: (q: string) => `No events match “${q}”. Try another name, the city or the month.`,
+    phase: { draft: "Draft", upcoming: "Upcoming", open: "Open", full: "Full", closed: "Closed", finished: "Finished" }, tabEmpty: "No events in this tab.", all: "All", live: "Live", searchLabel: "Search events", searchPlaceholder: "Name, arena, city or month", searchBtn: "Search", searchEmpty: (q: string) => `No events match “${q}”. Try another name, the city or the month.`,
     empty: "There are no published events yet.",
     title: "Events", subtitle: "Find your next event, register and follow your rating.",
     openEvents: "open events", registered: "registered", participants: "participants", upcoming: "Upcoming", finished: "Finished",

@@ -53,3 +53,22 @@ test("series con muchos eventos no rompen el resumen", () => {
   assert.equal(card.eventsCount, 60);
   assert.equal(card.next.date, "2026-12-11");
 });
+
+import { filterSeries, parseSeriesState } from "../src/lib/series-list.ts";
+import { matchesName } from "../src/lib/search.ts";
+
+test("filterSeries: busca por nombre u organizador (sin acentos) y filtra por estado", () => {
+  const c = (name, organizer, state) => ({ slug: name, name, organizer, startDate: "", endDate: "", state, eventsCount: 1, openCount: 0, next: null });
+  const cards = [c("Circuito Norte", "Ana Pérez", "ongoing"), c("Copa Sur", "Luis Gómez", "finished"), c("Serie Norte 2", "Luis Gómez", "upcoming")];
+  assert.equal(filterSeries(cards, { q: "", state: "" }, matchesName).length, 3);
+  assert.deepEqual(filterSeries(cards, { q: "norte", state: "" }, matchesName).map((x) => x.name), ["Circuito Norte", "Serie Norte 2"]);
+  assert.deepEqual(filterSeries(cards, { q: "perez", state: "" }, matchesName).map((x) => x.name), ["Circuito Norte"]);
+  assert.deepEqual(filterSeries(cards, { q: "gomez", state: "finished" }, matchesName).map((x) => x.name), ["Copa Sur"]);
+  assert.equal(filterSeries(cards, { q: "zzz", state: "" }, matchesName).length, 0);
+});
+
+test("parseSeriesState: solo acepta los tres estados", () => {
+  assert.equal(parseSeriesState("ongoing"), "ongoing");
+  assert.equal(parseSeriesState("otro"), "");
+  assert.equal(parseSeriesState(undefined), "");
+});

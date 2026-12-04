@@ -2,7 +2,9 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { listPublicSeries } from "@/lib/data/series";
-import { summarizeSeries } from "@/lib/series-list";
+import { filterSeries, parseSeriesState, summarizeSeries, SERIES_STATES, type SeriesFilter } from "@/lib/series-list";
+import { matchesName, parseSearch } from "@/lib/search";
+import { SearchInput } from "@/components/SearchInput";
 import { eventPhase, statusByDate } from "@/lib/event-time";
 import { paginate, parsePage } from "@/lib/pagination";
 import { fmtDate, type Lang } from "@/lib/format";
@@ -11,17 +13,56 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 import type { Dict } from "@/dictionaries/es";
 
+const seriesHref = (lang: Lang, f: SeriesFilter, page = 1) => {
+  const params = new URLSearchParams();
+  if (f.q) params.set("q", f.q);
+  if (f.state) params.set("estado", f.state);
+  if (page > 1) params.set("page", String(page));
+  const qs = params.toString();
+  return `/${lang}/series${qs ? `?${qs}` : ""}`;
+};
+
+// Buscador (formulario GET: sin JavaScript también funciona) y chips de estado que conservan la búsqueda.
+function Controls({ lang, t, f }: { lang: Lang; t: Dict; f: SeriesFilter }) {
+  const l = t.series.list;
+  const chip = "inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium transition";
+  return (
+    <div className="mt-4 space-y-3">
+      <form method="get" action={`/${lang}/series`} role="search" aria-label={l.searchLabel} className="flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink sm:max-w-lg">
+        {f.state && <input type="hidden" name="estado" value={f.state} />}
+        <button aria-label={l.searchLabel} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-sand hover:text-ink">
+          <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m13.5 13.5 4 4M8.5 15a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13Z" /></svg>
+        </button>
+        <SearchInput applied={f.q} maxLength={80} placeholder={l.searchPlaceholder} aria-label={l.searchLabel} autoComplete="off" enterKeyHint="search" className="min-h-10 min-w-0 flex-1 bg-transparent text-sm outline-none" />
+      </form>
+      <nav aria-label={l.filterLabel} className="flex flex-wrap gap-1.5">
+        {(["", ...SERIES_STATES] as const).map((s) => (
+          <Link key={s || "all"} href={seriesHref(lang, { q: f.q, state: s })} aria-current={f.state === s ? "true" : undefined}
+            className={`${chip} ${f.state === s ? "bg-ink text-white" : "bg-sand text-muted hover:text-ink"}`}>{s ? l.state[s] : l.all}</Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
 const STATE_STYLE = { ongoing: "bg-ink text-white", upcoming: "bg-sand text-ink", finished: "bg-sand text-muted" } as const;
 
 // KIN-867: el listado público de series. Solo lo que ve cualquier visitante: una serie sin eventos públicos no aparece.
-async function List({ lang, t, page }: { lang: Lang; t: Dict; page: number }) {
+async function List({ lang, t, page, f }: { lang: Lang; t: Dict; page: number; f: SeriesFilter }) {
   // Los datos públicos se leen al atender la visita, no al compilar (así el build no necesita conectarse a la base).
   await connection();
   const today = new Date().toISOString().slice(0, 10);
-  const cards = summarizeSeries(await listPublicSeries(), today, (e) =>
+  const all = summarizeSeries(await listPublicSeries(), today, (e) =>
     eventPhase({ status: statusByDate(e), enrolled: e.enrolled, capacity: e.capacity, opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed }) === "open");
   const l = t.series.list;
-  if (cards.length === 0) return <p className="mt-6 text-muted">{l.empty}</p>;
+  if (all.length === 0) return <p className="mt-6 text-muted">{l.empty}</p>;
+  const cards = filterSeries(all, f, matchesName);
+  if (cards.length === 0) return (
+    <div className="mt-6">
+      <p className="text-muted">{l.noResults}</p>
+      <Link href={`/${lang}/series`} className="mt-2 inline-block text-sm font-medium underline">{l.clear}</Link>
+    </div>
+  );
   const at = paginate(cards.length, page);
   return (
     <>
@@ -46,7 +87,7 @@ async function List({ lang, t, page }: { lang: Lang; t: Dict; page: number }) {
           </li>
         ))}
       </ul>
-      <Pager at={at} l={{ nav: t.common.pager.nav, prev: t.common.pager.prev, next: t.common.pager.next, range: t.common.pager.range }} href={(p) => `/${lang}/series?page=${p}`} />
+      <Pager at={at} l={{ nav: t.common.pager.nav, prev: t.common.pager.prev, next: t.common.pager.next, range: t.common.pager.range }} href={(p) => seriesHref(lang, f, p)} />
     </>
   );
 }
@@ -55,11 +96,13 @@ async function Inner({ props }: { props: PageProps<"/[lang]/series"> }) {
   const lang = await resolveLang(props.params);
   const sp = await props.searchParams;
   const t = getDictionary(lang);
+  const f: SeriesFilter = { q: parseSearch(sp.q), state: parseSeriesState(sp.estado) };
   return (
     <div className="page">
       <h1 className="text-2xl font-semibold sm:text-3xl">{t.series.list.title}</h1>
       <p className="mt-2 text-muted">{t.series.list.subtitle}</p>
-      <List lang={lang} t={t} page={parsePage(sp.page)} />
+      <Controls lang={lang} t={t} f={f} />
+      <List lang={lang} t={t} page={parsePage(sp.page)} f={f} />
     </div>
   );
 }

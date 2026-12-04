@@ -38,3 +38,13 @@ export function summarizeSeries(entries: { series: SeriesLike; events: SeriesEve
       || (a.state === "finished" ? b.endDate.localeCompare(a.endDate) : a.startDate.localeCompare(b.startDate))
       || a.name.localeCompare(b.name));
 }
+
+export type SeriesFilter = { q: string; state: SeriesState | "" };
+export const SERIES_STATES: SeriesState[] = ["ongoing", "upcoming", "finished"];
+/** Estado pedido en la dirección: solo los tres válidos, cualquier otra cosa es «todas». */
+export const parseSeriesState = (v: unknown): SeriesState | "" => (SERIES_STATES.find((s) => s === v) ?? "");
+
+/** KIN-867: buscador y filtro de estado. `match(texto, búsqueda)` lo pone quien llama (la búsqueda sin acentos y por inicio de palabra vive en `search.ts`). */
+export function filterSeries(cards: SeriesCard[], f: SeriesFilter, match: (text: string, query: string) => boolean): SeriesCard[] {
+  return cards.filter((c) => (!f.state || c.state === f.state) && (!f.q || match(`${c.name} ${c.organizer}`, f.q)));
+}

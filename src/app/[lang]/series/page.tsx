@@ -25,20 +25,19 @@ const seriesHref = (lang: Lang, f: SeriesFilter, page = 1) => {
 // Buscador (formulario GET: sin JavaScript también funciona) y chips de estado que conservan la búsqueda.
 function Controls({ lang, t, f }: { lang: Lang; t: Dict; f: SeriesFilter }) {
   const l = t.series.list;
-  const chip = "inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium transition";
-  return (
+    return (
     <div className="mt-4 space-y-3">
-      <form method="get" action={`/${lang}/series`} role="search" aria-label={l.searchLabel} className="flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink sm:max-w-lg">
+      <form method="get" action={`/${lang}/series`} role="search" aria-label={l.searchLabel} className="relative flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink sm:max-w-lg">
         {f.state && <input type="hidden" name="estado" value={f.state} />}
         <button aria-label={l.searchLabel} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-sand hover:text-ink">
           <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m13.5 13.5 4 4M8.5 15a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13Z" /></svg>
         </button>
         <SearchInput applied={f.q} maxLength={80} placeholder={l.searchPlaceholder} aria-label={l.searchLabel} autoComplete="off" enterKeyHint="search" className="min-h-10 min-w-0 flex-1 bg-transparent text-sm outline-none" />
       </form>
-      <nav aria-label={l.filterLabel} className="flex flex-wrap gap-1.5">
+      <nav aria-label={l.filterLabel} className="flex rounded-full bg-sand p-1 sm:max-w-md">
         {(["", ...SERIES_STATES] as const).map((s) => (
-          <Link key={s || "all"} href={seriesHref(lang, { q: f.q, state: s })} aria-current={f.state === s ? "true" : undefined}
-            className={`${chip} ${f.state === s ? "bg-ink text-white" : "bg-sand text-muted hover:text-ink"}`}>{s ? l.state[s] : l.all}</Link>
+          <Link key={s || "all"} href={seriesHref(lang, { q: f.q, state: s })} scroll={false} aria-current={f.state === s ? "page" : undefined}
+            className={`flex flex-1 items-center justify-center whitespace-nowrap rounded-full px-1 py-2.5 text-[13px] transition sm:text-sm ${f.state === s ? "bg-white font-medium shadow-[0_1px_3px_rgba(20,19,17,0.12)]" : "text-muted hover:text-ink"}`}>{s ? l.state[s] : l.all}</Link>
         ))}
       </nav>
     </div>
@@ -58,10 +57,7 @@ async function List({ lang, t, page, f }: { lang: Lang; t: Dict; page: number; f
   if (all.length === 0) return <p className="mt-6 text-muted">{l.empty}</p>;
   const cards = filterSeries(all, f, matchesName);
   if (cards.length === 0) return (
-    <div className="mt-6">
-      <p className="text-muted">{l.noResults}</p>
-      <Link href={`/${lang}/series`} className="mt-2 inline-block text-sm font-medium underline">{l.clear}</Link>
-    </div>
+    <p className="mt-6 rounded-2xl bg-sand p-6 text-center text-muted">{l.noResults} <Link href={`/${lang}/series`} className="font-medium underline">{l.clear}</Link></p>
   );
   const at = paginate(cards.length, page);
   return (

@@ -10,6 +10,7 @@ import { matchesEvent, parseSearch } from "@/lib/search";
 import { arenaKey, collectArenas, parseArenaParam } from "@/lib/arena";
 import { RopeMasterPromo } from "@/components/RopeMasterPromo";
 import { isLiveNow, statusByDate } from "@/lib/event-time";
+import { eventTab } from "@/lib/event-tabs";
 import { listLiveEventIds } from "@/lib/data/live";
 import type { Lang } from "@/lib/format";
 import { getDictionary, resolveLang } from "@/lib/i18n";
@@ -39,13 +40,13 @@ async function Events({ lang, t, searchParams }: { lang: Lang; t: Dict; searchPa
   const live = all.filter(isLive).sort(byDate);
   const open = all.filter((e) => isOpen(e) && !isLive(e)).sort(byDate);
   const past = all.filter((e) => !isOpen(e)).sort((a, b) => byDate(b, a));
-  // Pestañas (?ver=vivo|proximos|finalizados). «En vivo» solo existe si la app está publicando algún evento y entonces se abre primero. Sin elegir y sin nada hoy:
-  // próximos, salvo que no haya y sí finalizados (p. ej. al buscar un evento que ya pasó).
+  // Pestañas (?ver=vivo|proximos|finalizados). «En vivo» solo existe si la app está publicando algún evento. «Todos» solo existe al buscar (KIN-876):
+  // es lo que se ve si no se ha elegido pestaña, en orden en vivo, próximos y finalizados.
   const asked = params.ver === "vivo" || params.ver === "finalizados" || params.ver === "proximos" ? params.ver : "";
-  const view = asked && (asked !== "vivo" || live.length > 0) ? asked : live.length > 0 ? "vivo" : open.length === 0 && past.length > 0 ? "finalizados" : "proximos";
-  const shown = view === "vivo" ? live : view === "finalizados" ? past : open;
-  const tabHref = (ver: string) => `/${lang}?${new URLSearchParams({ ...(query ? { q: query } : {}), ...(arena ? { arena } : {}), ver })}`;
-  const tabs = [...(live.length > 0 ? [["vivo", t.home.live, live.length] as const] : []), ["proximos", t.home.upcoming, open.length] as const, ["finalizados", t.home.finished, past.length] as const];
+  const view = eventTab(asked, query, { live: live.length, open: open.length, past: past.length });
+  const shown = view === "todos" ? [...live, ...open, ...past] : view === "vivo" ? live : view === "finalizados" ? past : open;
+  const tabHref = (ver: string) => `/${lang}?${new URLSearchParams({ ...(query ? { q: query } : {}), ...(arena ? { arena } : {}), ...(ver === "todos" ? {} : { ver }) })}`;
+  const tabs = [...(query ? [["todos", t.home.all, all.length] as const] : []), ...(live.length > 0 ? [["vivo", t.home.live, live.length] as const] : []), ["proximos", t.home.upcoming, open.length] as const, ["finalizados", t.home.finished, past.length] as const];
   return (
     <>
       <EventSearch action={`/${lang}`} query={query} arena={arena} view={asked} arenas={arenaOptions} labels={{ label: t.home.searchLabel, placeholder: t.home.searchPlaceholder, arena: t.org.arenas.filter.label, allArenas: t.org.arenas.filter.all, apply: t.home.searchBtn }} />

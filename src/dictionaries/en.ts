@@ -255,6 +255,17 @@ export const en: Dict = {
         required: "Required. Everything else is optional.", optional: "optional", costLabel: "Registration fee (MXN)", costFree: "Enter 0 if it is free.", errorsHeading: "Please check the following:", capGroup: "Capacity per event", error: "Please check the fields: something is missing or invalid.",
         errors: { arena: "We could not save the arena. Check the name.", "1": "Check the fields: something is missing or invalid.", range: "The series can't end before it starts.", outsideRange: "Some events of the series fall outside those dates. Move those events first or widen the range.", seriesNameRequired: "Enter the series name (at least 2 letters).", seriesDatesInvalid: "Pick the start and end dates." },
       },
+      inv: {
+        title: "Series invitees", hint: "Anyone added here sees every private event in the series, now and any you add later.",
+        placeholder: "email@example.com", placeholderMany: "Paste one or more emails, separated by comma, space or new line", invite: "Invite", inviting: "Inviting…", manage: "Manage invitees", back: "Back to the series",
+        counts: { invited: "invited", enrolled: "already registered", declined: "declined" }, none: "No one is invited to this series yet.", maxHint: "Up to 50 emails per send and 200 per series.",
+        states: { all: "All", sin_responder: "Invited", inscrita: "Registered", rechazo: "Declined" }, filterLabel: "Filter invitees",
+        searchLabel: "Search invitees", searchPlaceholder: "Search email", noResults: "No invitee matches.", clear: "Clear filters",
+        enrolledOne: "Registered in 1 event", enrolledMany: "Registered in {n} events", pending: "No answer", declined: "Declined an event", mailFailed: "Email not sent",
+        bulk: { selectPage: "Select this page", none: "None selected", one: "1 selected", many: "{n} selected", remove: "Remove from series", removeConfirm: "This removes {n} invitees from the series and its private events. Anyone already registered keeps access to that event. Continue?" },
+        msg: { created: "We invited {n} to the series.", already: "{n} were already invited.", invalid: "Not valid emails: {list}.", overLimit: "{n} didn't get in: a series admits up to 200 invitees.", mailFailed: "{n} emails didn't go out; they are still invited.", removed: "We removed {n} from the series.", removedNone: "Select at least one invitee." },
+        errors: { nothing: "Enter at least one email.", too_many: "Up to 50 emails per send.", unauthorized: "Sign in as an organizer.", not_found: "We couldn't find that series.", invalid_input: "Check the emails.", failed: "Couldn't complete. Try again." },
+      },
       ev: {
         filter: { label: "Filter events", all: "All", borrador: "Drafts", publicado: "Published", finalizado: "Finished", privado: "Private" },
         searchLabel: "Search events", searchPlaceholder: "Name, city or date", noResults: "No event matches your search.", clear: "Clear filters", private: "Private",

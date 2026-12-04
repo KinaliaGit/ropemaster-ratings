@@ -255,6 +255,17 @@ export const es = {
         required: "Obligatorio. Lo demás es opcional.", optional: "opcional", costLabel: "Costo de inscripción (MXN)", costFree: "Pon 0 si es gratis.", errorsHeading: "Revisa lo siguiente:", capGroup: "Cupo por evento", error: "Revisa los campos: faltan datos o hay valores inválidos.",
         errors: { arena: "No pudimos guardar la arena. Revisa el nombre.", "1": "Revisa los campos: faltan datos o hay valores inválidos.", range: "La serie no puede terminar antes de empezar.", outsideRange: "Hay eventos de la serie fuera de esas fechas. Mueve esos eventos primero o amplía el rango.", seriesNameRequired: "Escribe el nombre de la serie (al menos 2 letras).", seriesDatesInvalid: "Elige las fechas de inicio y de fin." },
       },
+      inv: {
+        title: "Invitados a la serie", hint: "Quien entra aquí ve todos los eventos privados de la serie, los de ahora y los que agregues después.",
+        placeholder: "correo@ejemplo.com", placeholderMany: "Pega uno o varios correos, separados por coma, espacio o renglón", invite: "Invitar", inviting: "Invitando…", manage: "Administrar invitados", back: "Volver a la serie",
+        counts: { invited: "invitados", enrolled: "ya inscritos", declined: "rechazaron" }, none: "Aún no hay invitados a esta serie.", maxHint: "Hasta 50 correos por envío y 200 por serie.",
+        states: { all: "Todos", sin_responder: "Invitados", inscrita: "Inscritos", rechazo: "Rechazaron" }, filterLabel: "Filtrar invitados",
+        searchLabel: "Buscar invitados", searchPlaceholder: "Buscar correo", noResults: "Ningún invitado coincide.", clear: "Quitar filtros",
+        enrolledOne: "Inscrito en 1 evento", enrolledMany: "Inscrito en {n} eventos", pending: "Sin responder", declined: "Rechazó algún evento", mailFailed: "Correo no enviado",
+        bulk: { selectPage: "Seleccionar los de esta página", none: "Ninguno seleccionado", one: "1 seleccionado", many: "{n} seleccionados", remove: "Quitar de la serie", removeConfirm: "Se quitan {n} invitados de la serie y de sus eventos privados. Quien ya esté inscrito conserva el acceso a ese evento. ¿Continuar?" },
+        msg: { created: "Invitamos a {n} a la serie.", already: "{n} ya estaban invitados.", invalid: "No son correos válidos: {list}.", overLimit: "{n} no entraron: la serie admite hasta 200 invitados.", mailFailed: "{n} correos no salieron; siguen invitados.", removed: "Quitamos {n} de la serie.", removedNone: "Marca al menos un invitado." },
+        errors: { nothing: "Escribe al menos un correo.", too_many: "Máximo 50 correos por envío.", unauthorized: "Inicia sesión como organizador.", not_found: "No encontramos esa serie.", invalid_input: "Revisa los correos.", failed: "No se pudo completar. Intenta de nuevo." },
+      },
       ev: {
         filter: { label: "Filtrar eventos", all: "Todos", borrador: "Borradores", publicado: "Publicados", finalizado: "Finalizados", privado: "Privados" },
         searchLabel: "Buscar eventos", searchPlaceholder: "Nombre, ciudad o fecha", noResults: "Ningún evento coincide con tu búsqueda.", clear: "Quitar filtros", private: "Privado",

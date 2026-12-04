@@ -11,6 +11,9 @@ import { PhaseBadge } from "@/components/PhaseBadge";
 import { SeriesEventsForm } from "@/components/SeriesEventsForm";
 import { getOrganizerSeries } from "@/lib/data/series";
 import { bulkSeriesEvents, deleteSeries } from "@/lib/series-actions";
+import { SeriesInviteBox } from "@/components/SeriesInviteBox";
+import { listSeriesInvitees } from "@/lib/data/series-invitations";
+import { countInvitees } from "@/lib/series-invitations";
 import { SeriesBulkBar } from "@/components/SeriesBulkBar";
 import { SearchInput } from "@/components/SearchInput";
 import { Pager } from "@/components/Pager";
@@ -45,6 +48,9 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
   if (!found) notFound();
   const { series: x, template, events } = found;
   const m = t.org.series, ev = m.ev;
+  const invitees = await listSeriesInvitees(x.uuid);
+  const inviteeCounts = countInvitees(invitees);
+  const inv = m.inv;
   const counts = countSeriesEvents(events);
   const shown = filterSeriesEvents(events, list, matchesEvent);
   const at = paginate(shown.length, list.page, SERIES_EVENTS_PAGE_SIZE);
@@ -90,9 +96,35 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
           <CopyLink url={shareUrl} copy={t.org.share.copy} copied={t.org.share.copied} whatsappLabel={t.org.share.whatsapp} whatsappText={t.org.share.whatsappText} />
         </section>
 
+        <section aria-labelledby="invitados" className="card mt-6 p-5" data-testid="series-invitees">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id="invitados" className="text-base font-semibold">{inv.title} <span className="font-normal tabular-nums text-muted">({invitees.length})</span></h2>
+              <p className="mt-0.5 text-sm text-muted">{inv.hint}</p>
+            </div>
+            <Link href={`/${lang}/organizador/series/${x.id}/invitados`} className="inline-flex min-h-10 items-center rounded-full bg-sand px-4 text-sm font-medium hover:bg-line">{inv.manage}</Link>
+          </div>
+          <div className="mt-3"><SeriesInviteBox seriesId={x.uuid} lang={lang} l={inv} /></div>
+          {invitees.length > 0 && (
+            <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
+              <span><span className="tabular-nums font-medium text-ink">{inviteeCounts.sin_responder}</span> {inv.counts.invited}</span>
+              <span><span className="tabular-nums font-medium text-ink">{inviteeCounts.inscrita}</span> {inv.counts.enrolled}</span>
+              <span><span className="tabular-nums font-medium text-ink">{inviteeCounts.rechazo}</span> {inv.counts.declined}</span>
+            </p>
+          )}
+        </section>
+
+        <div id="agregar" className="mt-10 scroll-mt-24">
+          {events.length < 30 && (
+            <SeriesEventsForm
+              lang={lang} slug={x.id} seriesName={x.name} startDate={x.startDate} endDate={x.endDate} existing={events.length} error={addError ?? undefined}
+              labels={{ addTitle: ev.addTitle, addHint: ev.addHint, name: ev.name, date: ev.date, addRow: ev.addRow, removeRow: ev.removeRow, createDraft: ev.createDraft, createPublish: ev.createPublish, range: ev.range, defaultName: ev.defaultName, rounds: t.org.form.rounds, roundsHint: t.org.form.roundsHint, shortGo: t.org.form.shortGo }}
+            />
+          )}
+        </div>
+
         <div className="mt-10 flex flex-wrap items-center justify-between gap-3" id="eventos">
           <h2 className="text-xl font-semibold">{ev.title} <span className="text-base font-normal tabular-nums text-muted">({events.length}/30)</span></h2>
-          {events.length < 30 && <a href="#agregar" className="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line" data-testid="series-new-event">{ev.newEvent}</a>}
         </div>
         {events.length === 0 ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{ev.none}</p> : (
           <>
@@ -153,15 +185,6 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
             <Pager at={at} l={{ nav: t.common.pager.nav, prev: t.common.pager.prev, next: t.common.pager.next, range: t.common.pager.range }} href={(p) => `${listHref(lang, x.id, { q: list.q, state: list.state }, p)}#eventos`} />
           </>
         )}
-
-        <div id="agregar" className="mt-10 scroll-mt-24">
-          {events.length < 30 && (
-            <SeriesEventsForm
-              lang={lang} slug={x.id} seriesName={x.name} startDate={x.startDate} endDate={x.endDate} existing={events.length} error={addError ?? undefined}
-              labels={{ addTitle: ev.addTitle, addHint: ev.addHint, name: ev.name, date: ev.date, addRow: ev.addRow, removeRow: ev.removeRow, createDraft: ev.createDraft, createPublish: ev.createPublish, range: ev.range, defaultName: ev.defaultName, rounds: t.org.form.rounds, roundsHint: t.org.form.roundsHint, shortGo: t.org.form.shortGo }}
-            />
-          )}
-        </div>
 
         <section aria-labelledby="danger" className="mt-14 max-w-xl rounded-2xl border border-red-200 p-5">
           <h2 id="danger" className="text-lg font-semibold text-red-800">{t.org.del.zone}</h2>

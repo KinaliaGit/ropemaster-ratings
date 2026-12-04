@@ -54,8 +54,8 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
   const counts = countSeriesEvents(events);
   const shown = filterSeriesEvents(events, list, matchesEvent);
   const at = paginate(shown.length, list.page, SERIES_EVENTS_PAGE_SIZE);
-  // Una serie es privada cuando sus eventos nuevos nacen privados (plantilla) o ya tiene algún evento privado o invitados: solo entonces tiene sentido invitar a la serie.
-  const isPrivate = template.visibility === "privado" || events.some((e) => e.visibility === "privado") || invitees.length > 0;
+  // La serie siempre es pública; invitar tiene sentido cuando tiene eventos privados (o van a nacer privados por la plantilla) o ya hay invitados.
+  const hasPrivate = template.visibility === "privado" || events.some((e) => e.visibility === "privado") || invitees.length > 0;
   const anyPublic = events.some((e) => e.status !== "borrador");
   const errorMsg = flags.error ? (ev.errors as Record<string, string>)[flags.error] ?? ev.errors.failed : null;
   // Los errores de borrado (del_*) se muestran arriba, junto a la lista; los de agregar, dentro del formulario.
@@ -98,7 +98,7 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
           <CopyLink url={shareUrl} copy={t.org.share.copy} copied={t.org.share.copied} whatsappLabel={t.org.share.whatsapp} whatsappText={t.org.share.whatsappText} />
         </section>
 
-        {isPrivate && <section aria-labelledby="invitados" className="card mt-6 p-5" data-testid="series-invitees">
+        {hasPrivate && <section aria-labelledby="invitados" className="card mt-6 p-5" data-testid="series-invitees">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 id="invitados" className="text-base font-semibold">{inv.title} <span className="font-normal tabular-nums text-muted">({invitees.length})</span></h2>

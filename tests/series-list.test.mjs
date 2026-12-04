@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { summarizeSeries, seriesState } from "../src/lib/series-list.ts";
+import { eventPhase, statusByDate } from "../src/lib/event-time.ts";
+
+const NOW = Date.parse("2026-12-10T12:00:00Z");
+const TODAY = "2026-12-10";
+const isOpen = (e) => eventPhase({ status: statusByDate(e, NOW), enrolled: e.enrolled, capacity: e.capacity, opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed }, NOW) === "open";
+const ev = (id, date, over = {}) => ({ id, name: `Evento ${id}`, date, timezone: "America/Mexico_City", status: "publicado", enrolled: 0, capacity: 10, registrationOpensAt: null, registrationClosesAt: null, registrationClosed: false, ...over });
+const serie = (id, start, end) => ({ id, name: `Serie ${id}`, organizer: "Org", startDate: start, endDate: end });
+
+test("el estado de la serie sale de sus fechas", () => {
+  assert.equal(seriesState("2026-12-20", "2027-01-20", TODAY), "upcoming");
+  assert.equal(seriesState("2026-12-01", "2026-12-31", TODAY), "ongoing");
+  assert.equal(seriesState("2026-12-10", "2026-12-10", TODAY), "ongoing");
+  assert.equal(seriesState("2026-10-01", "2026-11-30", TODAY), "finished");
+});
+
+test("una serie sin eventos visibles no aparece (igual que su pagina de detalle)", () => {
+  const cards = summarizeSeries([{ series: serie("a", "2026-12-01", "2026-12-31"), events: [] }, { series: serie("b", "2026-12-01", "2026-12-31"), events: [ev("e1", "2026-12-20")] }], TODAY, isOpen);
+  assert.deepEqual(cards.map((c) => c.slug), ["b"]);
+});
+
+test("cuenta eventos, abiertos y el proximo evento", () => {
+  const events = [ev("e1", "2026-12-05", { status: "finalizado" }), ev("e2", "2026-12-20"), ev("e3", "2026-12-15", { enrolled: 10 }), ev("e4", "2026-12-28", { registrationClosed: true })];
+  const [card] = summarizeSeries([{ series: serie("a", "2026-12-01", "2026-12-31"), events }], TODAY, isOpen);
+  assert.equal(card.eventsCount, 4);
+  assert.equal(card.openCount, 1, "solo e2 esta abierto: e3 esta lleno, e4 cerrado, e1 finalizado");
+  assert.deepEqual(card.next, { id: "e3", name: "Evento e3", date: "2026-12-15" });
+});
+
+test("una serie con todos sus eventos pasados no tiene proximo evento", () => {
+  const [card] = summarizeSeries([{ series: serie("a", "2026-10-01", "2026-11-30"), events: [ev("e1", "2026-10-05", { status: "finalizado" })] }], TODAY, isOpen);
+  assert.equal(card.next, null);
+  assert.equal(card.state, "finished");
+});
+
+test("orden: en curso, luego proximas (la mas cercana primero) y al final las finalizadas (la mas reciente primero)", () => {
+  const one = [ev("e", "2026-12-20")];
+  const cards = summarizeSeries([
+    { series: serie("vieja", "2026-01-01", "2026-02-01"), events: one },
+    { series: serie("lejana", "2027-03-01", "2027-04-01"), events: one },
+    { series: serie("reciente", "2026-10-01", "2026-11-01"), events: one },
+    { series: serie("curso", "2026-12-01", "2026-12-31"), events: one },
+    { series: serie("cercana", "2026-12-20", "2027-01-10"), events: one },
+  ], TODAY, isOpen);
+  assert.deepEqual(cards.map((c) => c.slug), ["curso", "cercana", "lejana", "reciente", "vieja"]);
+});
+
+test("series con muchos eventos no rompen el resumen", () => {
+  const many = Array.from({ length: 60 }, (_, i) => ev(`e${i}`, `2026-12-${String(11 + (i % 18)).padStart(2, "0")}`));
+  const [card] = summarizeSeries([{ series: serie("a", "2026-12-01", "2026-12-31"), events: many }], TODAY, isOpen);
+  assert.equal(card.eventsCount, 60);
+  assert.equal(card.next.date, "2026-12-11");
+});

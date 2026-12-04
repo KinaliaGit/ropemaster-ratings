@@ -64,6 +64,7 @@ async function Account({ lang, t }: { lang: Lang; t: Dict }) {
 const publicItems = (lang: Lang, t: Dict): NavItem[] => [
   { href: `/${lang}`, label: t.nav.events, exact: true },
   { href: `/${lang}/participantes`, label: t.nav.participants },
+  { href: `/${lang}/series`, label: t.nav.series }, // KIN-867: listado público de series
 ];
 
 function barItems(lang: Lang, t: Dict, organizer: boolean): NavItem[] {
@@ -73,6 +74,7 @@ function barItems(lang: Lang, t: Dict, organizer: boolean): NavItem[] {
     { href: base, label: t.nav.panel, except: [`${base}/pagos`] },
     { href: `/${lang}`, label: t.nav.events, exact: true }, // la portada pública de eventos
     publicItems(lang, t)[1], // Participantes: el mismo directorio que ve todo el mundo, con la info de cada lazador
+    publicItems(lang, t)[2], // Series: el listado público (la administración de series sigue siendo una pestaña del panel)
     { href: `${base}/pagos`, label: t.nav.payments },
   ];
 }

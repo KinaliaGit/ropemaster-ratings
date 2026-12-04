@@ -43,6 +43,10 @@ export const en: Dict = {
     label: "Series", individual: "Single event", dates: "From", to: "to", eventsTitle: "Events in the series", noEvents: "This series has no published events yet.", organizedBy: "Organized by", view: "View event", enrolled: "registered",
     opensOn: "Opens", closesOn: "Closes", openCount: "open", nextEvent: "Next event", partOf: "Part of the series", all: "See the whole series", eventsCount: "events",
     phase: { draft: "Draft", upcoming: "Upcoming", open: "Registration open", full: "Full", closed: "Registration closed", finished: "Finished" },
+    list: {
+      title: "Series", subtitle: "Browse roping event series, with their dates and events.", empty: "There are no series with published events yet.",
+      state: { upcoming: "Upcoming", ongoing: "Ongoing", finished: "Finished" }, eventsOne: "event", openWord: "open for registration", next: "Next event", open: "View series",
+    },
   },
   pay: {
     method: { efectivo: "Cash", transferencia: "Bank transfer", stripe: "Online" }, markPaid: "Mark paid", undo: "Undo", error: "Couldn't change the payment. Please try again.",

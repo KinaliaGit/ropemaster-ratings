@@ -207,3 +207,42 @@ export async function publishSeriesDrafts(formData: FormData) {
   updateTag("events");
   redirect(`/${l}/organizador/series/${seriesSlug}?${ready.length ? "publicados=1" : "publicados=0"}${incomplete ? `&incompletos=${incomplete}` : ""}#eventos`);
 }
+
+// KIN-869: acciones en bloque sobre los eventos que el organizador marcó en la lista de la serie. Cada evento se revisa por separado: los que no
+// aplican (ya publicados, finalizados, con inscritos al eliminar...) se omiten y se cuentan, sin detener a los demás.
+export async function bulkSeriesEvents(formData: FormData) {
+  const l = lang(formData.get("lang"));
+  const seriesSlug = text(formData.get("slug"), 80);
+  const op = text(formData.get("op"), 12);
+  const ids = [...new Set(formData.getAll("ids").map(String).filter((v) => UUID.test(v)))].slice(0, MAX_EVENTS);
+  const session = await organizer(l);
+  const back = (query: string) => redirect(`/${l}/organizador/series/${seriesSlug}?${query}#eventos`);
+  if (!["publish", "private", "public", "delete"].includes(op) || ids.length === 0) return back("masivo=ninguno");
+  const supabase = await createServerSupabase();
+  const s = await ownSeries(supabase, seriesSlug, session.id);
+  if (!s) redirect(`/${l}/organizador?ver=series`);
+  const { data } = await supabase.from("events").select("id, status, city, venue, rounds, visibility, event_categories(id)").eq("series_id", s.id).eq("organizer_id", session.id).in("id", ids);
+  const rows = data ?? [];
+  let ok = 0;
+  if (op === "publish") {
+    // Solo borradores completos (KIN-659), igual que «publicar todos».
+    const ready = rows.filter((d) => d.status === "borrador" && missingForPublish({ city: d.city, venue: d.venue, categories: d.event_categories?.length ?? 0, rounds: d.rounds }).length === 0);
+    if (ready.length) await supabase.from("events").update({ status: "publicado" }).in("id", ready.map((d) => d.id)).eq("organizer_id", session.id);
+    ok = ready.length;
+  } else if (op === "private" || op === "public") {
+    const target = op === "private" ? "privado" : "publico";
+    for (const e of rows.filter((r) => r.status !== "finalizado" && (r.visibility === "privado" ? "privado" : "publico") !== target)) {
+      // Al pasar a privado, quienes ya están inscritos o en espera quedan invitados para no perder el acceso (sin correo: ya están dentro).
+      const { error } = await supabase.rpc("set_event_visibility", { p_event: e.id, p_visibility: target, p_invite_enrolled: op === "private" });
+      if (!error) ok++;
+    }
+  } else {
+    for (const e of rows.filter((r) => r.status !== "finalizado")) {
+      const { error } = await supabase.rpc("delete_series_event", { p_event: e.id });
+      if (!error) ok++;
+    }
+  }
+  updateTag("events");
+  updateTag("registrations");
+  back(`masivo=${op}&ok=${ok}&omitidos=${ids.length - ok}`);
+}

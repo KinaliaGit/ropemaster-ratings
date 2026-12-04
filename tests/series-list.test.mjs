@@ -72,3 +72,37 @@ test("parseSeriesState: solo acepta los tres estados", () => {
   assert.equal(parseSeriesState("otro"), "");
   assert.equal(parseSeriesState(undefined), "");
 });
+
+import { filterSeriesEvents, countSeriesEvents, parseSeriesEventFilter } from "../src/lib/series-events-list.ts";
+import { paginate } from "../src/lib/pagination.ts";
+import { matchesEvent } from "../src/lib/search.ts";
+
+const evs = [
+  { name: "Liga Fecha 1", date: "2026-10-25", city: "Monterrey", venue: "Lienzo", status: "finalizado", visibility: "publico" },
+  { name: "Liga Fecha 2", date: "2026-11-08", city: "Monterrey", venue: "Lienzo", status: "publicado", visibility: "privado" },
+  { name: "Liga Fecha 3", date: "2026-11-22", city: "Saltillo", venue: "Arena Norte", status: "borrador", visibility: "publico" },
+  { name: "Liga Final", date: "2027-02-12", city: "Saltillo", venue: "Arena Norte", status: "borrador", visibility: "privado" },
+];
+
+test("filterSeriesEvents: por estado, privados y búsqueda (nombre, ciudad o mes)", () => {
+  const names = (f) => filterSeriesEvents(evs, f, matchesEvent).map((e) => e.name);
+  assert.equal(names({ q: "", state: "" }).length, 4);
+  assert.deepEqual(names({ q: "", state: "borrador" }), ["Liga Fecha 3", "Liga Final"]);
+  assert.deepEqual(names({ q: "", state: "privado" }), ["Liga Fecha 2", "Liga Final"]);
+  assert.deepEqual(names({ q: "saltillo", state: "" }), ["Liga Fecha 3", "Liga Final"]);
+  assert.deepEqual(names({ q: "saltillo", state: "privado" }), ["Liga Final"]);
+  assert.deepEqual(names({ q: "zzz", state: "" }), []);
+});
+
+test("countSeriesEvents y parseSeriesEventFilter", () => {
+  assert.deepEqual(countSeriesEvents(evs), { "": 4, borrador: 2, publicado: 1, finalizado: 1, privado: 2 });
+  assert.equal(parseSeriesEventFilter("privado"), "privado");
+  assert.equal(parseSeriesEventFilter("otro"), "");
+});
+
+test("paginate con tamaño propio: cinco por página, y diez si no se dice", () => {
+  const p = paginate(12, 3, 5);
+  assert.deepEqual([p.pages, p.start, p.end, p.from, p.to], [3, 10, 12, 11, 12]);
+  assert.equal(paginate(12, 9, 5).page, 3);
+  assert.equal(paginate(25, 1).pages, 3);
+});

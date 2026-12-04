@@ -11,6 +11,7 @@ import { getOrganizerOverview } from "@/lib/data/overview";
 import { OrgEvents } from "@/components/OrgEvents";
 import { OrgSeries } from "@/components/OrgSeries";
 import { ListSearch } from "@/components/ListSearch";
+import { TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { matchesEvent, matchesName, parseSearch } from "@/lib/search";
 import { PickerMenu } from "@/components/PickerMenu";
 import { listOrganizerSeries } from "@/lib/data/series";
@@ -92,7 +93,7 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
               options={[{ key: "", name: t.org.arenas.filter.all }, ...arenaOptions].map((a) => ({ key: a.key, name: a.name, href: `/${lang}/organizador?${new URLSearchParams({ ...(a.key ? { arena: a.key } : {}), ...(query ? { q: query } : {}), ...(asked ? { ver: asked } : {}) })}` }))} />
           )}
         </div>
-        {mine.length > 1 && <ListSearch action={`/${lang}/organizador`} query={query} placeholder={t.org.panel.search} keep={{ arena, ver: asked }} />}
+        {(mine.length > TABLE_PAGE_SIZE || query) && <ListSearch action={`/${lang}/organizador`} query={query} placeholder={t.org.panel.search} keep={{ arena, ver: asked }} />}
         {/* El número va arriba y grande, con su nombre debajo: junto al texto no se entendía qué contaba. */}
         <nav aria-label={t.org.myEvents} className="mt-3 grid grid-cols-4 gap-1 rounded-2xl bg-sand p-1">
           {ORG_TABS.map((id) => (

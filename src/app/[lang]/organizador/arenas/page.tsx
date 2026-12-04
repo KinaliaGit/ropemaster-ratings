@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { ListSearch } from "@/components/ListSearch";
+import { TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { matchesName, parseSearch } from "@/lib/search";
 import { Gate } from "@/components/Gate";
 import { listArenas } from "@/lib/data/arenas";
@@ -34,7 +35,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/arenas"> 
               {sp.borrada === "1" && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{a.deleteTitle} ✓</p>}
               {error && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{(a.errors as Record<string, string>)[error] ?? a.errors.failed}</p>}
 
-              {arenas.length > 1 && <ListSearch action={`/${lang}/organizador/arenas`} query={query} placeholder={a.search} />}
+              {(arenas.length > TABLE_PAGE_SIZE || query) && <ListSearch action={`/${lang}/organizador/arenas`} query={query} placeholder={a.search} />}
               {arenas.length > 0 && found.length === 0 && <p role="status" className="mt-4 rounded-2xl bg-sand p-4 text-muted">{a.picker.none}</p>}
               {arenas.length === 0 ? <p className="mt-6 rounded-2xl bg-sand p-6 text-center text-muted" data-testid="arenas-empty">{a.none}</p> : (
                 <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="arenas-list">

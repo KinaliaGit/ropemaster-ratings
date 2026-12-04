@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Pager, type PagerLabels } from "@/components/Pager";
 import { Select } from "@/components/Select";
 import { normalize } from "@/lib/registration-filter";
-import { paginate } from "@/lib/pagination";
+import { TABLE_PAGE_SIZE, paginate } from "@/lib/pagination";
 import { inviteToEventAction, removeInvitationAction, resendInvitationAction, suggestInviteEmailsAction } from "@/lib/invitation-actions";
 import type { InvitationRow } from "@/lib/data/invitations";
 import { activeToken, applySuggestion, SUGGEST_MIN_CHARS, visibleSuggestions, type InviteState, type Suggestion } from "@/lib/invitations";
@@ -171,7 +171,7 @@ export function EventInvitations({ eventId, lang, rows, l, pager }: { eventId: s
         </ul>
       )}
 
-      {rows.length > 1 && (
+      {(rows.length > TABLE_PAGE_SIZE || find || state) && (
         <div className="mt-5 flex flex-wrap items-center gap-2" role="search">
           <input type="search" value={find} onChange={(e) => { setFind(e.target.value); setPage(1); }} aria-label={l.table.search} placeholder={l.table.search} autoComplete="off" maxLength={80}
             className="min-h-11 w-full min-w-0 rounded-full border border-line bg-white px-4 text-sm outline-none focus:border-ink sm:w-auto sm:flex-1" />

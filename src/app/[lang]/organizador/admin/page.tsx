@@ -6,7 +6,7 @@ import { Pager } from "@/components/Pager";
 import { ListSearch } from "@/components/ListSearch";
 import { parseSearch } from "@/lib/search";
 import { normalize } from "@/lib/registration-filter";
-import { paginate, parsePage } from "@/lib/pagination";
+import { TABLE_PAGE_SIZE, paginate, parsePage } from "@/lib/pagination";
 import { setOrganizerVerified } from "@/lib/admin-actions";
 import { listOrganizersForAdmin, type OrganizerRow } from "@/lib/data/directory";
 import { fmtDate } from "@/lib/format";
@@ -85,7 +85,7 @@ async function Page(props: PageProps<"/[lang]/organizador/admin">) {
               <h1 className="text-3xl font-semibold">{a.title}</h1>
               <p className="mt-1 text-sm text-muted">{a.blurb}</p>
               {sp.error === "1" && <p role="alert" className="mt-4 rounded-2xl bg-sand p-4 text-sm font-medium">{a.error}</p>}
-              <ListSearch action={`/${lang}/organizador/admin`} query={q} placeholder={a.search} />
+              {(organizers.length > TABLE_PAGE_SIZE || q) && <ListSearch action={`/${lang}/organizador/admin`} query={q} placeholder={a.search} />}
               <h2 className="mt-8 text-xl font-semibold">{a.pending}</h2>
               <Table rows={found.filter((o) => !o.verified)} lang={lang} a={a} verify page={pages.pend} query={query} pager={t.common.pager} href={href("pend")} />
               <h2 className="mt-8 text-xl font-semibold">{a.verifiedTitle}</h2>

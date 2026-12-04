@@ -24,6 +24,7 @@ import { promoteWaitlistEntry, removeRegistration, removeWaitlistEntry, setRemov
 import { RemoveRegistrationDialog } from "@/components/RemoveRegistrationDialog";
 import { fmtDeadline, isNotOpenYet, isRegistrationOpen } from "@/lib/event-time";
 import { Gate } from "@/components/Gate";
+import { TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { listEventRegistrations, listEventRemovals, listEventWaitlist } from "@/lib/data/registrations";
 import { groupRegistrations, type RegistrationGroup } from "@/lib/registration-group";
 import { setRegistrationPayment } from "@/lib/payment-actions";
@@ -393,7 +394,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   <p className="mt-1 text-sm text-muted">{wl.hint}</p>
                   {waitlist.length > 0 && room !== null && <p className="mt-2 text-sm font-medium" data-testid="waitlist-room">{room > 0 ? wl.room(room) : wl.full}</p>}
                   {espMsg && <p role="status" className={`mt-3 rounded-xl p-3 text-sm ${["ok", "removed"].includes(espera!) ? "bg-brand-soft font-medium" : "bg-red-50 text-red-800"}`}>{espMsg}</p>}
-                  <RegistrationList show={waitlist.length > 1} name="espera" payments={false} rows={waitlist.map((w) => ({ id: w.id, search: `${w.name} ${w.email ?? ""}`, paid: false, role: w.role ?? "", category: w.category }))}
+                  <RegistrationList show={waitlist.length > TABLE_PAGE_SIZE} name="espera" payments={false} rows={waitlist.map((w) => ({ id: w.id, search: `${w.name} ${w.email ?? ""}`, paid: false, role: w.role ?? "", category: w.category }))}
                     l={{ ...t.org.ev.filter, pager: t.common.pager, paid: t.org.ev.paid, role: t.org.ev.manualRole, header: t.roles.header, heeler: t.roles.heeler, category: t.org.ev.category }}>
                   <div className="card mt-3 divide-y divide-line">
                     {waitlist.map((w) => {
@@ -428,7 +429,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
               {removals.length > 0 && (
               <section aria-labelledby="removed" className="mt-10">
                 <h2 id="removed" className="text-xl font-semibold">{rm.removedTitle}</h2>
-                <RegistrationList show={removals.length > 1} name="sacados" payments={false} rows={removals.map((x) => ({ id: x.id, search: x.name, paid: false, role: "", category: x.category }))}
+                <RegistrationList show={removals.length > TABLE_PAGE_SIZE} name="sacados" payments={false} rows={removals.map((x) => ({ id: x.id, search: x.name, paid: false, role: "", category: x.category }))}
                   l={{ ...t.org.ev.filter, search: t.org.ev.filter.searchName, pager: t.common.pager, paid: t.org.ev.paid, role: t.org.ev.manualRole, header: t.roles.header, heeler: t.roles.heeler, category: t.org.ev.category }}>
                 <div className="mt-3 space-y-3">
                   {removals.map((x) => (

@@ -29,7 +29,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/series/[i
               <p className="mt-1 text-sm text-muted">{f.editBlurb}</p>
               <SeriesForm
                 lang={lang} labels={{ ...f, errors: { ...t.org.form.errors, ...f.errors } }} capLabels={pickCapacityLabels(t.org.form)} arenas={arenas} arenaLabels={t.org.arenas.picker}
-                initial={{ slug: x.id, name: x.name, description: x.description, startDate: x.startDate, endDate: x.endDate, arenaId: tpl.arenaId, city: tpl.city, venue: tpl.venue, capacity: tpl.capacity, capacityHeaders: tpl.capacityHeaders, capacityHeelers: tpl.capacityHeelers, categories: tpl.categories, paymentInfo: tpl.paymentInfo }}
+                initial={{ slug: x.id, name: x.name, description: x.description, startDate: x.startDate, endDate: x.endDate, arenaId: tpl.arenaId, city: tpl.city, venue: tpl.venue, capacity: tpl.capacity, capacityHeaders: tpl.capacityHeaders, capacityHeelers: tpl.capacityHeelers, categories: tpl.categories, paymentInfo: tpl.paymentInfo, rounds: tpl.rounds, shortGo: tpl.shortGo, visibility: tpl.visibility, drawType: tpl.drawType, shotsPerPackage: tpl.shotsPerPackage, maxTeamRating: tpl.maxTeamRating }}
               />
             </div>
           </>

@@ -1,18 +1,23 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { createSeries, updateSeries } from "@/lib/series-actions";
 import { fieldForError, firstValue, focusSelector, INITIAL_EVENT_FORM_STATE, type FormValues } from "@/lib/event-form-state";
 import { ArenaFields, type ArenaChoice, type ArenaLabels } from "@/components/ArenaFields";
-import { BASE } from "@/components/form-controls";
+import { BASE, Switch } from "@/components/form-controls";
+import { maxRegularRounds } from "@/lib/event-rounds";
 import { CapacityFields, useCapacity, type CapacityLabels } from "@/components/capacity-fields";
 
 export type SeriesLabels = {
   name: string; description: string; start: string; end: string; templateTitle: string; templateHint: string; paymentInfo: string; paymentInfoHint: string; create: string; save: string;
   required: string; optional: string; costLabel: string; costFree: string; errorsHeading: string; capGroup: string; error: string; errors: Record<string, string>;
+  // KIN-869: rondas, visibilidad por defecto y lo avanzado de la plantilla (los textos de sorteo y rating son los mismos del formulario de evento).
+  roundsTitle: string; rounds: string; roundsHint: string; shortGo: string; visibilityTitle: string; visibilityHint: string; visPublic: string; visPrivate: string;
+  advanced: string; advancedHint: string; drawType: string; roundRobin: string; lazadaSorteada: string; shotsPerPackage: string; maxTeamRating: string; maxTeamRatingHint: string;
 };
 export type SeriesInitial = {
   arenaId?: string | null; slug: string; name: string; description: string; startDate: string; endDate: string;
   city: string; venue: string; capacity: number | null; capacityHeaders: number | null; capacityHeelers: number | null; categories: { name: string; fee: number }[]; paymentInfo: string;
+  rounds?: number | null; shortGo?: boolean; visibility?: "publico" | "privado"; drawType?: "round_robin" | "lazada_sorteada"; shotsPerPackage?: number | null; maxTeamRating?: number | null;
 };
 type Invalid = { field: string; message: string };
 const DEFAULT_CATEGORY = "Libre";
@@ -65,6 +70,10 @@ function SeriesFields({ l, capLabels, initial, arenas, arenaLabels, values, inva
   // Costo de inscripción: la categoría única de los eventos de la serie. Se sigue guardando como categoría; su nombre y las extras de una serie vieja viajan ocultas, sin tocarlas.
   const rows = values?.catName ? values.catName.map((name, i) => ({ name, fee: values.catFee?.[i] ?? "" })) : (initial?.categories ?? []).map((c) => ({ name: c.name, fee: String(c.fee) }));
   const first = rows[0] ?? { name: DEFAULT_CATEGORY, fee: "" };
+  // Rondas: el formulario pide las NORMALES y el short-go se suma (se guarda el total), igual que en un evento.
+  const [shortGo, setShortGo] = useState(() => v("shortGo", String(initial?.shortGo ?? true)) !== "false");
+  const [drawType, setDrawType] = useState<"round_robin" | "lazada_sorteada">(() => (v("drawType", initial?.drawType ?? "round_robin") === "lazada_sorteada" ? "lazada_sorteada" : "round_robin"));
+  const regular = initial?.rounds == null ? "" : String(initial.shortGo !== false && initial.rounds >= 2 ? initial.rounds - 1 : initial.rounds);
 
   return (
     <>
@@ -102,6 +111,53 @@ function SeriesFields({ l, capLabels, initial, arenas, arenaLabels, values, inva
           <textarea name="paymentInfo" rows={3} maxLength={1000} defaultValue={v("paymentInfo", initial?.paymentInfo)} {...a("paymentInfo")} />
           <span className="mt-1 block text-xs font-normal text-muted">{l.paymentInfoHint}</span>
         </label>
+      </div>
+
+      <div className="rounded-2xl bg-sand p-4">
+        <h2 className="text-base font-semibold">{l.roundsTitle}</h2>
+        <label className="mt-3 block text-sm font-medium">{l.rounds}{opt}
+          <input name="rounds" type="number" min={1} max={maxRegularRounds(shortGo)} step={1} inputMode="numeric" defaultValue={v("rounds", regular)} {...a("rounds")} />
+        </label>
+        <div className="mt-2 flex items-center justify-between gap-3 text-sm"><span>{l.shortGo}</span><Switch on={shortGo} onChange={setShortGo} label={l.shortGo} /></div>
+        <input type="hidden" name="shortGo" value={String(shortGo)} />
+        <p className="mt-1 text-xs text-muted">{l.roundsHint}</p>
+        {msg("rounds")}
+        <fieldset className="mt-4">
+          <legend className="text-sm font-medium">{l.visibilityTitle}</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {(["publico", "privado"] as const).map((x) => (
+              <label key={x} className="flex cursor-pointer items-center rounded-xl border border-line bg-white p-3 text-sm has-checked:border-ink">
+                <input type="radio" name="defaultVisibility" value={x} defaultChecked={v("defaultVisibility", initial?.visibility ?? "publico") === x} className="mr-2" />{x === "publico" ? l.visPublic : l.visPrivate}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-muted">{l.visibilityHint}</p>
+        </fieldset>
+        <details className="mt-4 rounded-xl border border-line bg-white p-3" open={bad("drawType") || bad("shotsPerPackage") || bad("maxTeamRating")}>
+          <summary className="cursor-pointer text-sm font-medium">{l.advanced}</summary>
+          <p className="mt-1 text-xs text-muted">{l.advancedHint}</p>
+          <fieldset className="mt-3">
+            <legend className="text-sm font-medium">{l.drawType}</legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {(["round_robin", "lazada_sorteada"] as const).map((x) => (
+                <label key={x} className="flex cursor-pointer items-center rounded-xl border border-line p-3 text-sm has-checked:border-ink has-checked:bg-sand">
+                  <input type="radio" name="drawType" value={x} checked={drawType === x} onChange={() => setDrawType(x)} className="mr-2" />{x === "round_robin" ? l.roundRobin : l.lazadaSorteada}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {drawType === "lazada_sorteada" && (
+            <>
+              <label className="mt-3 block text-sm font-medium">{l.shotsPerPackage}{req}
+                <input name="shotsPerPackage" type="number" required min={1} max={999} step={1} inputMode="numeric" defaultValue={v("shotsPerPackage", initial?.shotsPerPackage)} {...a("shotsPerPackage")} />{msg("shotsPerPackage")}
+              </label>
+              <label className="mt-3 block text-sm font-medium">{l.maxTeamRating}{opt}
+                <input name="maxTeamRating" type="number" min={0} max={20} step={0.1} inputMode="decimal" defaultValue={v("maxTeamRating", initial?.maxTeamRating)} {...a("maxTeamRating")} />
+                <span className="mt-1 block text-xs font-normal text-muted">{l.maxTeamRatingHint}</span>{msg("maxTeamRating")}
+              </label>
+            </>
+          )}
+        </details>
       </div>
       <button disabled={pending} className="w-full rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-brand-hot disabled:opacity-60">{initial ? l.save : l.create}</button>
     </>

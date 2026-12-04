@@ -3438,5 +3438,24 @@ console.log("- Cupo por lado en la plantilla de las series (0064, KIN-798)");
   verify("pasado el minuto vuelve a funcionar", (await asSuper(`update private.invite_suggest_hits set hit_at = now() - interval '2 minutes'`), (await sug(A, S(1), "zq845")).err === null));
 }
 
+console.log("- Plantilla de series ampliada: rondas, visibilidad y avanzado (0073, KIN-869)");
+{
+  const S = "5e5e5e5e-0000-0000-0000-0000000073a1";
+  const evs = JSON.stringify([{ id: "5e5e5e5e-0000-0000-0000-0000000073b1", slug: "serie-ampliada-1", name: "Fecha 1", date: "2099-03-01", opens_at: null }]);
+  await as("authenticated", A, `insert into event_series (id, slug, organizer_id, organizer_name, name, start_date, end_date) values ('${S}', 'serie-ampliada', '${A}', 'Org', 'Serie ampliada', '2099-01-01', '2099-12-31')`, "crear la serie", "some");
+  await as("authenticated", A, `insert into event_series_template (series_id, city, venue, disciplines, categories, rounds, short_go, visibility, draw_type, lazada_shots_per_package, max_team_rating)
+    values ('${S}', 'Meoqui', 'Las fuentes', array['lazo'], '[{"name":"Libre","fee_cents":0}]'::jsonb, 4, false, 'privado', 'lazada_sorteada', 8, 7.5)`, "el dueño guarda rondas, visibilidad y sorteo en la plantilla", "some");
+  await as("authenticated", A, `select public.add_series_events('${S}', '${evs}'::jsonb, false)`, "agregar un evento con la plantilla ampliada", "some");
+  const r = await db.query(`select rounds, short_go, visibility, draw_type, lazada_shots_per_package, max_team_rating from events where id = '5e5e5e5e-0000-0000-0000-0000000073b1'`);
+  await check("el evento nuevo copia rondas, short-go, visibilidad privada y sorteo", r.rows[0].rounds === 4 && r.rows[0].short_go === false && r.rows[0].visibility === "privado" && r.rows[0].draw_type === "lazada_sorteada" && r.rows[0].lazada_shots_per_package === 8 && Number(r.rows[0].max_team_rating) === 7.5);
+  await as("authenticated", A, `update event_series_template set visibility = 'secreto' where series_id = '${S}'`, "una visibilidad inventada se rechaza", "deny");
+  await as("authenticated", A, `update event_series_template set rounds = 11 where series_id = '${S}'`, "más de 10 rondas se rechaza", "deny");
+  await as("authenticated", A, `update event_series_template set draw_type = 'round_robin' where series_id = '${S}'`, "tiros por paquete solo con lazada sorteada", "deny");
+  await as("authenticated", B, `update event_series_template set rounds = 2 where series_id = '${S}'`, "otro organizador NO cambia la plantilla ajena", "deny");
+  const old = await db.query(`select count(*)::int n from event_series_template where series_id <> '${S}' and (rounds is not null or visibility <> 'publico' or draw_type <> 'round_robin' or short_go = false)`);
+  await check("las plantillas que ya existían quedan públicas, sin rondas y round robin", old.rows[0].n === 0);
+}
+
 console.log(failures ? `\n${failures} comprobación(es) FALLARON` : "\nTodas las comprobaciones de permisos pasan");
 process.exit(failures ? 1 : 0);
+

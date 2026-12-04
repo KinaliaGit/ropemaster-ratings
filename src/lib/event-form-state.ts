@@ -19,7 +19,7 @@ export type EventFormState = {
 export const INITIAL_EVENT_FORM_STATE: EventFormState = { attempt: 0 };
 
 // Campos que el formulario arma por su cuenta (no son lo que escribió la persona) o que no deben volver a pintarse.
-const SKIP = new Set(["lang", "slug", "intent", "visibility", "photos"]);
+const SKIP = new Set(["lang", "slug", "intent", "visibility", "photos", "seriesId"]);
 
 /** Copia lo que mandó el formulario para devolverlo tal cual en el error. Solo texto: ignora archivos y los campos internos de Next. */
 export function serializeFormValues(formData: FormData): FormValues {

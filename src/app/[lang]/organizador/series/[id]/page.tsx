@@ -54,6 +54,8 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
   const counts = countSeriesEvents(events);
   const shown = filterSeriesEvents(events, list, matchesEvent);
   const at = paginate(shown.length, list.page, SERIES_EVENTS_PAGE_SIZE);
+  // Una serie es privada cuando sus eventos nuevos nacen privados (plantilla) o ya tiene algún evento privado o invitados: solo entonces tiene sentido invitar a la serie.
+  const isPrivate = template.visibility === "privado" || events.some((e) => e.visibility === "privado") || invitees.length > 0;
   const anyPublic = events.some((e) => e.status !== "borrador");
   const errorMsg = flags.error ? (ev.errors as Record<string, string>)[flags.error] ?? ev.errors.failed : null;
   // Los errores de borrado (del_*) se muestran arriba, junto a la lista; los de agregar, dentro del formulario.
@@ -96,7 +98,7 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
           <CopyLink url={shareUrl} copy={t.org.share.copy} copied={t.org.share.copied} whatsappLabel={t.org.share.whatsapp} whatsappText={t.org.share.whatsappText} />
         </section>
 
-        <section aria-labelledby="invitados" className="card mt-6 p-5" data-testid="series-invitees">
+        {isPrivate && <section aria-labelledby="invitados" className="card mt-6 p-5" data-testid="series-invitees">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 id="invitados" className="text-base font-semibold">{inv.title} <span className="font-normal tabular-nums text-muted">({invitees.length})</span></h2>
@@ -112,20 +114,14 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
               <span><span className="tabular-nums font-medium text-ink">{inviteeCounts.rechazo}</span> {inv.counts.declined}</span>
             </p>
           )}
-        </section>
+        </section>}
 
-        <div id="agregar" className="mt-10 scroll-mt-24">
-          {events.length < 30 && (
-            <SeriesEventsForm
-              lang={lang} slug={x.id} seriesName={x.name} startDate={x.startDate} endDate={x.endDate} existing={events.length} error={addError ?? undefined}
-              labels={{ addTitle: ev.addTitle, addHint: ev.addHint, name: ev.name, date: ev.date, addRow: ev.addRow, removeRow: ev.removeRow, createDraft: ev.createDraft, createPublish: ev.createPublish, range: ev.range, defaultName: ev.defaultName, rounds: t.org.form.rounds, roundsHint: t.org.form.roundsHint, shortGo: t.org.form.shortGo }}
-            />
-          )}
-        </div>
+        <section id="eventos" aria-label={ev.title} className="card mt-10 scroll-mt-24 p-5">
+          <SeriesEventsForm
+            lang={lang} slug={x.id} seriesName={x.name} startDate={x.startDate} endDate={x.endDate} existing={events.length} error={addError ?? undefined}
+            labels={{ title: ev.title, createOne: ev.createOne, addMany: ev.addMany, batchNote: ev.batchNote, addTitle: ev.addTitle, addHint: ev.addHint, name: ev.name, date: ev.date, addRow: ev.addRow, removeRow: ev.removeRow, createDraft: ev.createDraft, createPublish: ev.createPublish, range: ev.range, defaultName: ev.defaultName }}
+          />
 
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-3" id="eventos">
-          <h2 className="text-xl font-semibold">{ev.title} <span className="text-base font-normal tabular-nums text-muted">({events.length}/30)</span></h2>
-        </div>
         {events.length === 0 ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{ev.none}</p> : (
           <>
             <form method="get" action={`/${lang}/organizador/series/${x.id}`} role="search" aria-label={ev.searchLabel} className="mt-3 flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink sm:max-w-lg">
@@ -153,7 +149,7 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
                   {shown.slice(at.start, at.end).map((e) => {
                     const phase = eventPhase({ status: e.status, enrolled: e.enrolled, capacity: e.capacity, opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed });
                     return (
-                      <li key={e.uuid} className="card p-4">
+                      <li key={e.uuid} className="rounded-2xl border border-line p-4">
                         <div className="flex items-start gap-3">
                           <input type="checkbox" name="ids" value={e.uuid} disabled={e.status === "finalizado"} aria-label={e.name} className="mt-1 size-4 shrink-0 accent-ink" />
                           <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
@@ -185,6 +181,8 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
             <Pager at={at} l={{ nav: t.common.pager.nav, prev: t.common.pager.prev, next: t.common.pager.next, range: t.common.pager.range }} href={(p) => `${listHref(lang, x.id, { q: list.q, state: list.state }, p)}#eventos`} />
           </>
         )}
+
+        </section>
 
         <section aria-labelledby="danger" className="mt-14 max-w-xl rounded-2xl border border-red-200 p-5">
           <h2 id="danger" className="text-lg font-semibold text-red-800">{t.org.del.zone}</h2>

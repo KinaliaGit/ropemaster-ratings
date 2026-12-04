@@ -13,6 +13,7 @@ import { slugify } from "@/lib/slug";
 import { missingForPublish } from "@/lib/event-publish";
 import { parseRounds } from "@/lib/event-rounds";
 import { resolveArena } from "@/lib/arena-resolve";
+import { parseTemplateExtras } from "@/lib/series-template";
 
 const lang = (v: FormDataEntryValue | null) => (v === "en" ? "en" : "es");
 const text = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -38,11 +39,14 @@ function parseSeries(formData: FormData) {
   const categories = names.map((n, i) => ({ name: n, fee_cents: (fees[i] ?? 0) * 100 })).filter((c) => c.name);
   const errors: string[] = [...missingSeriesBasics({ name, startDate, endDate, city, venue, categories: categories.length })];
   if (!cap.ok) errors.push(cap.error);
+  const extras = parseTemplateExtras((n) => formData.get(n) ?? undefined, parseRounds);
+  if (!extras.ok) errors.push(extras.error);
   return {
     errors, cap, name, startDate, endDate, description: text(formData.get("description"), 1000),
     template: {
       city, venue, capacity: cap.ok ? cap.capacity : null, capacity_headers: cap.ok ? cap.headers : null, capacity_heelers: cap.ok ? cap.heelers : null,
       disciplines: [DEFAULT_DISCIPLINE], categories, payment_info: text(formData.get("paymentInfo"), 1000),
+      ...(extras.ok ? extras.value : {}),
     },
   };
 }
@@ -165,17 +169,20 @@ export async function addSeriesEvents(formData: FormData) {
     }
     items.push({ id: crypto.randomUUID(), slug: slugify(r.name), name: r.name, date: r.date, opens_at: opensAt });
   }
-  // KIN-834: las rondas son obligatorias. La función de la base no las recibe: se crean como borrador, se les ponen las rondas y solo entonces se publican,
-  // así ningún evento queda publicado sin ellas.
-  const rounds = parseRounds(formData.get("rounds"), formData.get("shortGo"));
-  if (!rounds.ok) return back(rounds.error);
-  if (rounds.rounds === null) return back("roundsRequired");
+  // KIN-869: rondas, short-go, visibilidad y lo avanzado vienen de la plantilla de la serie (add_series_events lo copia). KIN-834: las rondas son obligatorias para publicar,
+  // así que si la plantilla no las trae los eventos se quedan como borrador y se avisa cuántos faltan.
   const { error } = await supabase.rpc("add_series_events", { p_series: s.id, p_events: items, p_publish: false });
   if (error) return back(codeOf(error.message));
   const ids = items.map((i) => i.id);
-  const { error: roundsError } = await supabase.from("events").update({ rounds: rounds.rounds, short_go: rounds.shortGo }).in("id", ids);
-  if (!roundsError && formData.get("intent") === "publish") await supabase.from("events").update({ status: "publicado" }).in("id", ids);
+  let incomplete = 0;
+  if (formData.get("intent") === "publish") {
+    const { data: ready } = await supabase.from("events").select("id").in("id", ids).not("rounds", "is", null);
+    const okIds = (ready ?? []).map((r: { id: string }) => r.id);
+    incomplete = ids.length - okIds.length;
+    if (okIds.length) await supabase.from("events").update({ status: "publicado" }).in("id", okIds);
+  }
   updateTag("events");
+  if (incomplete > 0) redirect(`/${l}/organizador/series/${seriesSlug}?agregados=${items.length}&incompletos=${incomplete}#eventos`);
   redirect(`/${l}/organizador/series/${seriesSlug}?agregados=${items.length}#eventos`);
 }
 

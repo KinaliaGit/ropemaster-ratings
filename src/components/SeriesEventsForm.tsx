@@ -5,9 +5,9 @@ import { Switch } from "@/components/form-controls";
 import { maxRegularRounds } from "@/lib/event-rounds";
 
 export type SeriesEventsLabels = {
-  addTitle: string; addHint: string; name: string; date: string; opens: string; opensHint: string; addRow: string; removeRow: string; createDraft: string; createPublish: string; range: string; defaultName: string; rounds: string; roundsHint: string; shortGo: string;
+  addTitle: string; addHint: string; name: string; date: string; addRow: string; removeRow: string; createDraft: string; createPublish: string; range: string; defaultName: string; rounds: string; roundsHint: string; shortGo: string;
 };
-type Row = { name: string; date: string; opens: string };
+type Row = { name: string; date: string };
 
 // Mismo día del mes siguiente (si el mes no llega a ese día, el último), como "YYYY-MM-DD". Sin zonas horarias: solo calendario.
 function nextMonth(date: string): string {
@@ -22,14 +22,14 @@ export function SeriesEventsForm({ lang, slug, seriesName, startDate, endDate, e
   lang: "es" | "en"; slug: string; seriesName: string; startDate: string; endDate: string; existing: number; labels: SeriesEventsLabels; error?: string;
 }) {
   const label = (n: number) => `${seriesName} · ${l.defaultName} ${n}`.slice(0, 120);
-  const [rows, setRows] = useState<Row[]>([{ name: label(existing + 1), date: startDate, opens: "" }]);
+  const [rows, setRows] = useState<Row[]>([{ name: label(existing + 1), date: startDate }]);
   const [rounds, setRounds] = useState("");
   const [shortGo, setShortGo] = useState(true);
   const set = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const add = () => {
     const prev = rows[rows.length - 1];
     const next = prev?.date ? nextMonth(prev.date) : startDate;
-    setRows([...rows, { name: label(existing + rows.length + 1), date: next > endDate ? endDate : next, opens: "" }]);
+    setRows([...rows, { name: label(existing + rows.length + 1), date: next > endDate ? endDate : next }]);
   };
   const field = "w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-ink";
   return (
@@ -37,14 +37,12 @@ export function SeriesEventsForm({ lang, slug, seriesName, startDate, endDate, e
       <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={slug} />
       <h3 className="text-base font-semibold">{l.addTitle}</h3>
       <p className="mt-1 text-sm text-muted">{l.addHint}</p>
-      <p className="mt-1 text-xs text-muted">{l.opensHint}</p>
       {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       <div className="mt-4 space-y-3">
         {rows.map((r, i) => (
-          <div key={i} className="grid gap-2 rounded-2xl border border-line p-3 sm:grid-cols-[1fr_9.5rem_12rem_auto] sm:items-end">
+          <div key={i} className="grid gap-2 rounded-2xl border border-line p-3 sm:grid-cols-[1fr_9.5rem_auto] sm:items-end">
             <label className="block text-xs font-medium text-muted">{l.name}<input required name="evName" maxLength={120} value={r.name} onChange={(e) => set(i, { name: e.target.value })} className={`${field} mt-1 text-ink`} /></label>
             <label className="block text-xs font-medium text-muted">{l.date}<input required name="evDate" type="date" min={startDate} max={endDate} value={r.date} onChange={(e) => set(i, { date: e.target.value })} className={`${field} mt-1 text-ink`} /></label>
-            <label className="block text-xs font-medium text-muted">{l.opens}<input name="evOpens" type="date" value={r.opens} onChange={(e) => set(i, { opens: e.target.value })} className={`${field} mt-1 text-ink`} /></label>
             <button type="button" disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))} className="rounded-full px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-30">{l.removeRow}</button>
           </div>
         ))}

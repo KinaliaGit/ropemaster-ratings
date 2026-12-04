@@ -10,7 +10,13 @@ import { CopyLink } from "@/components/CopyLink";
 import { PhaseBadge } from "@/components/PhaseBadge";
 import { SeriesEventsForm } from "@/components/SeriesEventsForm";
 import { getOrganizerSeries } from "@/lib/data/series";
-import { deleteSeries, deleteSeriesEvent, publishSeriesDrafts } from "@/lib/series-actions";
+import { bulkSeriesEvents, deleteSeries } from "@/lib/series-actions";
+import { SeriesBulkBar } from "@/components/SeriesBulkBar";
+import { SearchInput } from "@/components/SearchInput";
+import { Pager } from "@/components/Pager";
+import { matchesEvent, parseSearch } from "@/lib/search";
+import { paginate, parsePage } from "@/lib/pagination";
+import { countSeriesEvents, filterSeriesEvents, SERIES_EVENTS_PAGE_SIZE, SERIES_EVENT_FILTERS, type SeriesEventFilter } from "@/lib/series-events-list";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { eventPhase, fmtDeadline } from "@/lib/event-time";
 import { fmtDate } from "@/lib/format";
@@ -19,16 +25,29 @@ import type { Session } from "@/lib/session";
 import type { Dict } from "@/dictionaries/es";
 import type { Lang } from "@/lib/format";
 
-type Flags = { nueva: boolean; editada: boolean; evento: boolean; agregados: number; borrado: boolean; publicados: boolean; incompletos: number; error: string | null; borrarError: string | null };
+type ListState = { q: string; state: SeriesEventFilter; page: number };
 
-async function Manage({ s, id, lang, t, flags, shareUrl }: { s: Session; id: string; lang: Lang; t: Dict; flags: Flags; shareUrl: string }) {
+// Dirección de la lista de eventos con su búsqueda, filtro y página (lo vacío no se escribe).
+const listHref = (lang: Lang, id: string, f: { q: string; state: SeriesEventFilter }, page = 1) => {
+  const params = new URLSearchParams();
+  if (f.q) params.set("q", f.q);
+  if (f.state) params.set("estado", f.state);
+  if (page > 1) params.set("page", String(page));
+  const qs = params.toString();
+  return `/${lang}/organizador/series/${id}${qs ? `?${qs}` : ""}`;
+};
+
+type Flags = { nueva: boolean; editada: boolean; evento: boolean; agregados: number; borrado: boolean; publicados: boolean; incompletos: number; error: string | null; borrarError: string | null; masivo: string | null; ok: number; omitidos: number };
+
+async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; id: string; lang: Lang; t: Dict; flags: Flags; shareUrl: string; list: ListState }) {
   // Un organizador solo gestiona sus propias series (la base además lo impone).
   const found = await getOrganizerSeries(s.id, id);
   if (!found) notFound();
   const { series: x, template, events } = found;
   const m = t.org.series, ev = m.ev;
-  const phases = events.map((e) => eventPhase({ status: e.status, enrolled: e.enrolled, capacity: e.capacity, opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed }));
-  const drafts = phases.filter((p) => p === "draft").length;
+  const counts = countSeriesEvents(events);
+  const shown = filterSeriesEvents(events, list, matchesEvent);
+  const at = paginate(shown.length, list.page, SERIES_EVENTS_PAGE_SIZE);
   const anyPublic = events.some((e) => e.status !== "borrador");
   const errorMsg = flags.error ? (ev.errors as Record<string, string>)[flags.error] ?? ev.errors.failed : null;
   // Los errores de borrado (del_*) se muestran arriba, junto a la lista; los de agregar, dentro del formulario.
@@ -55,6 +74,12 @@ async function Manage({ s, id, lang, t, flags, shareUrl }: { s: Session; id: str
         {flags.agregados > 0 && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.agregados} {flags.agregados} {ev.msg.agregadosEnd}</p>}
         {flags.borrado && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.borrado}</p>}
         {flags.publicados && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.publicados}</p>}
+        {flags.masivo === "ninguno" && <p role="status" className="mt-6 rounded-2xl bg-sand p-4 text-sm">{ev.msg.bulk.ninguno}</p>}
+        {flags.masivo && flags.masivo !== "ninguno" && (
+          <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">
+            {flags.ok} {(ev.msg.bulk as Record<string, string>)[flags.masivo] ?? ""}{flags.omitidos > 0 && <span className="font-normal">. {flags.omitidos} {ev.msg.bulk.skipped}</span>}
+          </p>
+        )}
         {flags.incompletos > 0 && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{flags.incompletos} {ev.msg.incompletos}</p>}
         {!template.city.trim() && <p role="status" data-testid="empty-template" className="mt-6 rounded-2xl bg-sand p-4 text-sm">{m.emptyTemplate} <Link href={`/${lang}/organizador/series/${x.id}/editar`} className="font-medium underline">{m.edit} →</Link></p>}
         {delError && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{delError}</p>}
@@ -67,57 +92,73 @@ async function Manage({ s, id, lang, t, flags, shareUrl }: { s: Session; id: str
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-3" id="eventos">
           <h2 className="text-xl font-semibold">{ev.title} <span className="text-base font-normal tabular-nums text-muted">({events.length}/30)</span></h2>
-          <div className="flex flex-wrap items-center gap-2">
-            {events.length < 30 && <a href="#agregar" className="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line" data-testid="series-new-event">{ev.newEvent}</a>}
-            {drafts > 0 && (
-              <form action={publishSeriesDrafts}>
-                <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={x.id} />
-                <button className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hot">{ev.publishDrafts} ({drafts})</button>
-              </form>
-            )}
-          </div>
+          {events.length < 30 && <a href="#agregar" className="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line" data-testid="series-new-event">{ev.newEvent}</a>}
         </div>
         {events.length === 0 ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{ev.none}</p> : (
-          <ul className="mt-3 space-y-3">
-            {events.map((e, i) => (
-              <li key={e.uuid} className="card p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm tabular-nums text-muted">{e.date ? fmtDate(e.date, lang) : "–"}</p>
-                    <p className="font-semibold leading-snug">{e.name}</p>
-                    <p className="mt-1 text-sm text-muted">
-                      {ev.enrolled} <span className="tabular-nums">{fmtEnrolled(e.enrolled, e.capacity)}</span>
-                      {" · "}{e.registrationOpensAt ? `${ev.opensOn} ${fmtDeadline(e.registrationOpensAt, e.timezone, lang)}` : ev.opensNow}
-                      {e.registrationClosesAt && <>{" · "}{ev.closesOn} {fmtDeadline(e.registrationClosesAt, e.timezone, lang)}</>}
-                    </p>
-                  </div>
-                  <PhaseBadge phase={phases[i]} label={t.series.phase[phases[i]]} />
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <Link href={`/${lang}/organizador/eventos/${e.id}`} className="inline-flex min-h-10 items-center rounded-full bg-ink px-4 text-xs font-medium text-white hover:bg-brand-hot">{ev.manage}</Link>
-                  {e.status !== "finalizado" && <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="inline-flex min-h-10 items-center rounded-full bg-sand px-4 text-xs font-medium hover:bg-line">{ev.edit}</Link>}
-                  {e.status !== "finalizado" && e.enrolled === 0 && (
-                    <details className="ml-auto">
-                      <summary className="flex min-h-10 cursor-pointer list-none items-center rounded-full px-3 text-xs font-medium text-red-700 hover:bg-red-50">{ev.delete}</summary>
-                      <form action={deleteSeriesEvent} className="mt-2 rounded-xl bg-red-50 p-3 text-sm">
-                        <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={x.id} /><input type="hidden" name="id" value={e.uuid} />
-                        <p className="font-medium text-red-900">{ev.deleteTitle}</p>
-                        <p className="mt-1 text-red-900">{ev.deleteText}</p>
-                        <button className="mt-2 rounded-full bg-red-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-red-800">{ev.deleteConfirm}</button>
-                      </form>
-                    </details>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <>
+            <form method="get" action={`/${lang}/organizador/series/${x.id}`} role="search" aria-label={ev.searchLabel} className="mt-3 flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink sm:max-w-lg">
+              {list.state && <input type="hidden" name="estado" value={list.state} />}
+              <button aria-label={ev.searchLabel} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-sand hover:text-ink">
+                <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m13.5 13.5 4 4M8.5 15a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13Z" /></svg>
+              </button>
+              <SearchInput applied={list.q} maxLength={80} placeholder={ev.searchPlaceholder} aria-label={ev.searchLabel} autoComplete="off" enterKeyHint="search" className="min-h-10 min-w-0 flex-1 bg-transparent text-sm outline-none" />
+            </form>
+            <nav aria-label={ev.filter.label} className="mt-3 flex overflow-x-auto rounded-full bg-sand p-1 sm:max-w-xl">
+              {SERIES_EVENT_FILTERS.map((f) => (
+                <Link key={f || "all"} href={`${listHref(lang, x.id, { q: list.q, state: f })}#eventos`} scroll={false} aria-current={list.state === f ? "page" : undefined}
+                  className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2.5 text-[13px] transition sm:text-sm ${list.state === f ? "bg-white font-medium shadow-[0_1px_3px_rgba(20,19,17,0.12)]" : "text-muted hover:text-ink"}`}>
+                  {ev.filter[f || "all"]} <span className="tabular-nums">{counts[f]}</span>
+                </Link>
+              ))}
+            </nav>
+            <form action={bulkSeriesEvents}>
+              <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={x.id} />
+              <SeriesBulkBar l={ev.bulk} />
+              {shown.length === 0 ? (
+                <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{ev.noResults} <Link href={`/${lang}/organizador/series/${x.id}#eventos`} className="font-medium underline">{ev.clear}</Link></p>
+              ) : (
+                <ul className="mt-3 space-y-3">
+                  {shown.slice(at.start, at.end).map((e) => {
+                    const phase = eventPhase({ status: e.status, enrolled: e.enrolled, capacity: e.capacity, opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed });
+                    return (
+                      <li key={e.uuid} className="card p-4">
+                        <div className="flex items-start gap-3">
+                          <input type="checkbox" name="ids" value={e.uuid} disabled={e.status === "finalizado"} aria-label={e.name} className="mt-1 size-4 shrink-0 accent-ink" />
+                          <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm tabular-nums text-muted">{e.date ? fmtDate(e.date, lang) : "–"}</p>
+                              <p className="font-semibold leading-snug">{e.name}</p>
+                              <p className="mt-1 text-sm text-muted">
+                                {ev.enrolled} <span className="tabular-nums">{fmtEnrolled(e.enrolled, e.capacity)}</span>
+                                {" · "}{e.registrationOpensAt ? `${ev.opensOn} ${fmtDeadline(e.registrationOpensAt, e.timezone, lang)}` : ev.opensNow}
+                                {e.registrationClosesAt && <>{" · "}{ev.closesOn} {fmtDeadline(e.registrationClosesAt, e.timezone, lang)}</>}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {e.visibility === "privado" && <span className="rounded-full bg-sand px-2.5 py-1 text-xs font-medium">{ev.private}</span>}
+                              <PhaseBadge phase={phase} label={t.series.phase[phase]} />
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-3 flex flex-wrap items-center gap-2 pl-7">
+                          <Link href={`/${lang}/organizador/eventos/${e.id}`} className="inline-flex min-h-10 items-center rounded-full bg-ink px-4 text-xs font-medium text-white hover:bg-brand-hot">{ev.manage}</Link>
+                          {e.status !== "finalizado" && <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="inline-flex min-h-10 items-center rounded-full bg-sand px-4 text-xs font-medium hover:bg-line">{ev.edit}</Link>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </form>
+            <Pager at={at} l={{ nav: t.common.pager.nav, prev: t.common.pager.prev, next: t.common.pager.next, range: t.common.pager.range }} href={(p) => `${listHref(lang, x.id, { q: list.q, state: list.state }, p)}#eventos`} />
+          </>
         )}
 
         <div id="agregar" className="mt-10 scroll-mt-24">
           {events.length < 30 && (
             <SeriesEventsForm
               lang={lang} slug={x.id} seriesName={x.name} startDate={x.startDate} endDate={x.endDate} existing={events.length} error={addError ?? undefined}
-              labels={{ addTitle: ev.addTitle, addHint: ev.addHint, name: ev.name, date: ev.date, opens: ev.opens, opensHint: ev.opensHint, addRow: ev.addRow, removeRow: ev.removeRow, createDraft: ev.createDraft, createPublish: ev.createPublish, range: ev.range, defaultName: ev.defaultName, rounds: t.org.form.rounds, roundsHint: t.org.form.roundsHint, shortGo: t.org.form.shortGo }}
+              labels={{ addTitle: ev.addTitle, addHint: ev.addHint, name: ev.name, date: ev.date, addRow: ev.addRow, removeRow: ev.removeRow, createDraft: ev.createDraft, createPublish: ev.createPublish, range: ev.range, defaultName: ev.defaultName, rounds: t.org.form.rounds, roundsHint: t.org.form.roundsHint, shortGo: t.org.form.shortGo }}
             />
           )}
         </div>
@@ -150,6 +191,7 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/organizador/serie
   const flags: Flags = {
     nueva: sp.nueva === "1", editada: sp.editada === "1", evento: sp.evento === "1", agregados: Math.max(0, Math.floor(Number(sp.agregados)) || 0),
     borrado: sp.borrado === "1", publicados: sp.publicados === "1", incompletos: Math.max(0, Math.floor(Number(sp.incompletos)) || 0), error: typeof sp.error === "string" ? sp.error : null, borrarError: typeof sp.borrarError === "string" ? sp.borrarError : null,
+    masivo: typeof sp.masivo === "string" ? sp.masivo : null, ok: Math.max(0, Math.floor(Number(sp.ok)) || 0), omitidos: Math.max(0, Math.floor(Number(sp.omitidos)) || 0),
   };
   // Enlace sin idioma: cada persona que lo abra llega a su idioma (el proxy elige es/en por su navegador).
   const h = await headers();
@@ -157,9 +199,10 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/organizador/serie
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const shareUrl = `${proto}://${host}/series/${id}`;
   const t = getDictionary(lang);
+  const list: ListState = { q: parseSearch(sp.q), state: SERIES_EVENT_FILTERS.find((f) => f !== "" && f === sp.estado) ?? "", page: parsePage(sp.page) };
   return (
     <Gate lang={lang} role="organizador" next={`/${lang}/organizador/series/${id}`}>
-      {(s) => <Manage s={s} id={id} lang={lang} t={t} flags={flags} shareUrl={shareUrl} />}
+      {(s) => <Manage s={s} id={id} lang={lang} t={t} flags={flags} shareUrl={shareUrl} list={list} />}
     </Gate>
   );
 }

@@ -33,11 +33,13 @@ export async function signIn(formData: FormData) {
   const next = str(formData.get("next"), 300);
   const back = (error: string) => redirect(`/${l}/entrar?role=${role}&error=${error}${next ? `&next=${encodeURIComponent(next)}` : ""}`);
   const supabase = await createServerSupabase();
+  // KIN-877: un intento nuevo (p. ej. desde una pestaña vieja) cierra antes la sesión de este navegador: si falla, se queda como visitante.
+  await supabase.auth.signOut({ scope: "local" });
+  await endRecovery();
   const { data, error } = await supabase.auth.signInWithPassword({ email: str(formData.get("email"), 200), password: str(formData.get("password"), 100) });
   if (error || !data.user) return back(/confirm/i.test(error?.message ?? "") ? "unconfirmed" : "invalid");
   const profile = await ensureProfile(supabase, data.user);
   if (!profile || (role === "organizador" && profile.role !== "organizador")) { await supabase.auth.signOut({ scope: "local" }); return back(profile ? "role" : "invalid"); }
-  await endRecovery();
   redirect(safeNext(next, home(l, role)));
 }
 

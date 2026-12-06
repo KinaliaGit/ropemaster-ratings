@@ -547,6 +547,42 @@ console.log("- Resultados que sube la app (0021)");
   ]);
   await check("rondas inválidas o contadores que no coinciden: cada una se rechaza como invalid_field", invalid.length === 14 && invalid.every((r) => r.r_status === "rejected" && r.r_code === "invalid_field" && r.r_retry === false));
   await check("lo rechazado no dejó nada guardado", (await count("select count(*)::int as n from event_results where id::text like 'a1c2e3f4-0000-4000-8000-0000000001%' and id::text > '" + rid(10) + "'")) === 0);
+  // KIN-871: reenviar resultados NO crea rondas ni filas nuevas. Mismo id y misma revisión = unchanged (N veces); un tiempo corregido o una ronda
+  // capturada después actualiza el MISMO resultado (misma fila, revisión mayor) y lo que lee la web trae una fila por lazador y sus rondas exactas.
+  console.log("- Reenvío de resultados sin duplicar rondas (KIN-871)");
+  {
+    const rowsOf = async () => (await db.query(`select id, revision, jsonb_array_length(rounds) as n from event_results where id in ('${rid(97)}','${rid(98)}','${rid(99)}') order by id`)).rows;
+    const batch = (rev, r1, r2, r3) => [
+      withRounds(97, r1, { revision: rev }), withRounds(98, r2, { revision: rev, roper_global_id: R2 }), withRounds(99, r3, { revision: rev, roper_global_id: undefined, participant_name: "Sin cuenta" }),
+    ];
+    const afterRound1 = [[round(1, "completed", 8000)], [round(1, "completed", 8100)], [round(1, "no_time")]];
+    const first1 = await upload(A, batch(1, ...afterRound1));
+    await check("primer envío con la ronda 1: 3 resultados aceptados", first1.every((r) => r.r_status === "accepted") && (await rowsOf()).length === 3);
+    let allUnchanged = true;
+    for (let i = 0; i < 5; i++) allUnchanged = allUnchanged && (await upload(A, batch(1, ...afterRound1))).every((r) => r.r_status === "unchanged" && r.r_revision === 1);
+    await check("reenviar lo mismo 5 veces: siempre unchanged, sin filas nuevas y con la misma revisión", allUnchanged
+      && JSON.stringify((await rowsOf()).map((r) => [r.revision, r.n])) === JSON.stringify([[1, 1], [1, 1], [1, 1]]));
+
+    const fixed = await upload(A, batch(2, [round(1, "completed", 7900)], afterRound1[1], afterRound1[2]));
+    await check("corregir un tiempo actualiza la MISMA ronda (updated; las otras dos siguen unchanged)", JSON.stringify(fixed.map((r) => r.r_status)) === JSON.stringify(["updated", "unchanged", "unchanged"])
+      && (await rowsOf()).length === 3 && JSON.stringify(flat((await stored(97)).rounds)) === JSON.stringify([[1, "preliminary", "completed", 7900, 0]]));
+
+    const twoRounds = [[round(1, "completed", 7900), round(2, "completed", 8200)], [round(1, "completed", 8100), round(2, "completed", 8300)], [round(1, "no_time"), round(2, "completed", 9000)]];
+    const round2 = await upload(A, batch(3, ...twoRounds));
+    await check("capturar la ronda 2: cada lazador pasa a tener 2 rondas en SU fila (updated), sin filas nuevas", round2.every((r) => r.r_status === "updated")
+      && (await rowsOf()).length === 3 && (await rowsOf()).every((r) => r.n === 2));
+    const resend2 = await upload(A, batch(3, ...twoRounds));
+    await check("reenviar la ronda 2 otra vez: unchanged", resend2.every((r) => r.r_status === "unchanged"));
+
+    // Lo que lee la web (público y organizador): una fila por lazador y las rondas exactas de cada una.
+    const visible = async (role, uid) => {
+      await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ""}', false); set role ${role}`);
+      try { return (await db.query(`select r.id, jsonb_array_length(er.rounds) as n from public.public_event_results('${EV}', 'lazo', null, 101) r join public.event_results er on er.id = r.id where r.id in ('${rid(97)}','${rid(98)}','${rid(99)}') order by r.id`)).rows; }
+      finally { await db.exec("reset role"); }
+    };
+    const publicRows = await visible("anon", null), organizerRows = await visible("authenticated", A);
+    await check("organizador y público ven lo mismo: 3 lazadores con 2 rondas cada uno", publicRows.length === 3 && publicRows.every((r) => r.n === 2) && JSON.stringify(publicRows) === JSON.stringify(organizerRows));
+  }
   // Lazada Sorteada (0047): un lazador corre tantos tiros como paquetes compró, así que el tope subió de 20 a 100 rondas por resultado.
   const hundred = await upload(A, [withRounds(30, Array.from({ length: 100 }, (_, i) => round(i + 1, "completed", 8000 + i)))]);
   await check("100 rondas es el máximo permitido (Lazada Sorteada)", hundred[0].r_status === "accepted" && (await stored(30)).completed_runs === 100);

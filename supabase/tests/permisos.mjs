@@ -2749,6 +2749,92 @@ console.log("\n— Regenerar el enlace de evento (0070, KIN-843)");
 }
 
 
+console.log("— Reemplazar el enlace de conexión del evento en un paso (0074, KIN-866)");
+{
+  const OA = "f8660000-0000-0000-0000-0000000000a1", OB = "f8660000-0000-0000-0000-0000000000b1";
+  const E = (n) => `e8660000-0000-0000-0000-00000000000${n}`;
+  await db.exec(`
+    insert into auth.users (id, email, email_confirmed_at) values ('${OA}','ol-866a@x.com',now()), ('${OB}','ol-866b@x.com',now());
+    insert into profiles (user_id, role, display_name, organizer_verified) values ('${OA}','organizador','Org 866 A',true), ('${OB}','organizador','Org 866 B',true);
+    insert into events (id, name, organizer_id, status, slug, event_date) values
+      ('${E(1)}','Reemplazar uno','${OA}','publicado','e866-1', current_date + 10),
+      ('${E(2)}','Reemplazar dos','${OA}','publicado','e866-2', current_date + 10),
+      ('${E(3)}','Reemplazar tres','${OA}','publicado','e866-3', current_date + 10),
+      ('${E(4)}','Terminó hace 10 días','${OA}','finalizado','e866-4', current_date - 10),
+      ('${E(5)}','Terminó hace 3 días','${OA}','finalizado','e866-5', current_date - 3),
+      ('${E(6)}','Borrador','${OA}','borrador','e866-6', current_date + 10),
+      ('${E(7)}','Sin fecha','${OA}','publicado','e866-7', null);
+  `);
+  const svc = async (sql, params = []) => { await db.exec("reset role; set role service_role"); try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role"); } };
+  const fails = async (sql, params, code) => { try { await svc(sql, params); return false; } catch (e) { return String(e.message ?? e).includes(code); } };
+  const arr = (s) => `{${s.join(",")}}`;
+  const W = ["event:read", "results:write", "payments:write"];
+  const create = async (org, ev, hash, scopes = W, label = "Lector") => (await svc("select public.create_event_connection($1, $2, $3, $4, $5::text[]) as id", [org, ev, hash, label, arr(scopes)]))[0].id;
+  const replace = async (org, ev, hash, scopes = W, label = "App local") => (await svc("select public.replace_event_connection($1, $2, $3, $4, $5::text[]) as id", [org, ev, hash, label, arr(scopes)]))[0].id;
+  const failReplace = (org, ev, hash, code, scopes = W) => fails("select public.replace_event_connection($1, $2, $3, 'App local', $4::text[])", [org, ev, hash, arr(scopes)], code);
+  const redeem = (invite, token) => svc("select * from public.redeem_event_connection($1, $2, 'Laptop')", [invite, token]);
+  const verify = (hash) => svc("select * from public.verify_event_token($1)", [hash]);
+  const revoked = async (id) => (await db.query(`select revoked_at is not null as r from event_connections where id = '${id}'`)).rows[0].r;
+  const activeWriters = async (ev) => Number((await db.query(`select count(*) as n from event_connections where event_id = '${ev}' and revoked_at is null and 'results:write' = any (scopes)`)).rows[0].n);
+  const check = async (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+
+  // Sin enlace previo: funciona igual que crear
+  await replace(OA, E(1), "inv-866-1");
+  await check("sin enlace previo crea la invitación (un escritor activo) y se canjea una sola vez", (await activeWriters(E(1))) === 1 && (await redeem("inv-866-1", "tok-866-1")).length === 1 && (await redeem("inv-866-1", "tok-866-1b")).length === 0);
+
+  // El caso que fallaba: el código se perdió (invitación sin canjear) y se vuelve a generar
+  const b1 = await replace(OA, E(2), "inv-866-2");
+  const b2 = await replace(OA, E(2), "inv-866-3");
+  await check("con una invitación sin canjear, generar otra NO falla (antes writer_exists): revoca la anterior y deja un solo escritor", (await revoked(b1)) === true && (await revoked(b2)) === false && (await activeWriters(E(2))) === 1);
+  await check("la invitación anterior ya no se canjea y la nueva sí", (await redeem("inv-866-2", "tok-866-2")).length === 0 && (await redeem("inv-866-3", "tok-866-3")).length === 1);
+  await check("la invitación conserva 72 h, los tres permisos y el nombre pedido", (await db.query(`select (invite_expires_at - created_at) = interval '72 hours' as h72, scopes, label from event_connections where id = '${b2}'`)).rows.every((r) => r.h72 && r.scopes.length === 3 && r.label === "App local"));
+
+  // Con la App conectada: pierde el acceso al instante y queda una invitación nueva
+  const b3 = await replace(OA, E(2), "inv-866-4");
+  await check("con la App conectada se revoca su token al instante y queda una invitación nueva", (await verify("tok-866-3")).length === 0 && (await revoked(b2)) === true && (await revoked(b3)) === false && (await activeWriters(E(2))) === 1);
+  await check("un código ya canjeado no vuelve a servir como invitación", (await redeem("inv-866-3", "tok-866-3b")).length === 0);
+
+  // Repetido: solo el último sirve
+  let last; for (let i = 0; i < 5; i++) last = await replace(OA, E(3), `inv-866-r${i}`);
+  await check("generar varias veces seguidas deja un solo escritor activo: el último", (await activeWriters(E(3))) === 1 && (await revoked(last)) === false);
+  await check("de los códigos repetidos solo el último se canjea", (await redeem("inv-866-r0", "tok-866-r0")).length === 0 && (await redeem("inv-866-r4", "tok-866-r4")).length === 1);
+
+  // Los enlaces de solo lectura no se tocan
+  const lector = await create(OA, E(1), "inv-866-lector", ["event:read"], "Lector");
+  await replace(OA, E(1), "inv-866-5");
+  await check("reemplazar no revoca un enlace de solo lectura", (await revoked(lector)) === false);
+  await check("con permisos de solo lectura tampoco revoca al escritor", await (async () => { const w = await replace(OA, E(1), "inv-866-6"); await replace(OA, E(1), "inv-866-7", ["event:read"]); return (await revoked(w)) === false; })());
+
+  // Quién puede
+  const antes = await activeWriters(E(2));
+  await check("otro organizador NO reemplaza el enlace de un evento ajeno (not_found) y nada se revoca", await failReplace(OB, E(2), "inv-866-x", "not_found") && (await activeWriters(E(2))) === antes);
+  await check("un evento que no existe da not_found", await failReplace(OA, "00000000-0000-0000-0000-000000000000", "inv-866-y", "not_found"));
+  await db.exec("reset role; set role authenticated");
+  let denied = false; try { await db.query(`select public.replace_event_connection('${OA}', '${E(2)}', 'inv-866-w', 'x', '{event:read}')`); } catch { denied = true; }
+  await db.exec("reset role");
+  await check("solo el servidor (service_role) puede ejecutarla: un organizador con su sesión no", denied && (await activeWriters(E(2))) === antes);
+
+  // Evento que no se puede conectar: se avisa antes de generar un código que no serviría
+  await check("evento terminado hace 10 días: event_closed (antes generaba un código que la app no podía canjear)", await failReplace(OA, E(4), "inv-866-c", "event_closed"));
+  await check("evento terminado hace 3 días sí se puede conectar", (await redeem("inv-866-d", "tok-866-d")).length === 0 && !!(await replace(OA, E(5), "inv-866-d")) && (await redeem("inv-866-d", "tok-866-d")).length === 1);
+  await check("evento sin fecha sí se puede conectar", !!(await replace(OA, E(7), "inv-866-e")));
+  const prev = await activeWriters(E(2));
+  await db.exec(`update events set event_date = current_date - 10, status = 'finalizado' where id = '${E(2)}'`);
+  await check("si el evento ya no se puede conectar falla (event_closed) y el enlace anterior NO se revoca", await failReplace(OA, E(2), "inv-866-f", "event_closed") && (await activeWriters(E(2))) === prev);
+  await check("un evento en borrador falla (not_published)", await failReplace(OA, E(6), "inv-866-g", "not_published"));
+  await check("sin permisos válidos falla (invalid_scopes) y no revoca", await failReplace(OA, E(3), "inv-866-h", "invalid_scopes", ["event:read", "admin"]) && (await activeWriters(E(3))) === 1);
+
+  // Límite de frecuencia
+  await db.exec(`insert into events (id, name, organizer_id, status, slug, event_date) values ('${E(8)}','Ciclo','${OA}','publicado','e866-8', current_date + 10)`);
+  let ok = 0; let limited = false;
+  for (let i = 0; i < 12; i++) {
+    try { await replace(OA, E(8), `inv-866-l${i}`); ok++; } catch (e) { limited = String(e.message ?? e).includes("rate_limited"); break; }
+  }
+  await check("generar sin freno se corta: 10 pasan y el siguiente da rate_limited", ok === 10 && limited && (await activeWriters(E(8))) === 1);
+  await db.exec(`update event_connections set created_at = now() - interval '2 hours' where event_id = '${E(8)}'`);
+  await check("pasada la hora vuelve a funcionar", !!(await replace(OA, E(8), "inv-866-m")));
+}
+
 console.log("— Resultados en vivo (0063, KIN-787)");
 {
   const OL = "f6300000-0000-0000-0000-0000000000a1", OL2 = "f6300000-0000-0000-0000-0000000000b1";

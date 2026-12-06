@@ -5,8 +5,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { CopyLink } from "@/components/CopyLink";
-import { EventLinkCreate } from "@/components/EventLinkCreate";
-import { EventLinkActions } from "@/components/EventLinkActions";
+import { EventLinkCard, type EventLinkCardLink } from "@/components/EventLinkCard";
 import { listEventConnections } from "@/lib/event-connections";
 import { EventInvitations } from "@/components/EventInvitations";
 import { EventVisibilityControl } from "@/components/EventVisibilityControl";
@@ -95,7 +94,15 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const links = allLinks.filter((l) => l.eventId === e.uuid);
   const ln = t.org.app.links;
   const linkDay = (iso: string) => fmtDate(iso.slice(0, 10), lang);
-  const canText = (scopes: string[]) => [ln.canRead, ...(scopes.includes("results:write") ? [ln.canResults] : []), ...(scopes.includes("payments:write") ? [ln.canPayments] : [])].join(", ");
+  // KIN-866: el panel maneja UN enlace por evento, el que escribe resultados (el más reciente); su estado ya viaja con el texto listo.
+  const writer = links.find((l) => l.scopes.includes("results:write"));
+  const writerLinkDevice = writer?.deviceName ?? ln.device;
+  const writerLink: EventLinkCardLink | null = writer ? {
+    id: writer.id, state: writer.state,
+    summary: writer.state === "invited"
+      ? `${ln.invited} ${linkDay(writer.inviteExpiresAt)}.`
+      : `${ln.connected}: ${writerLinkDevice}. ${ln.lastUsed}: ${writer.lastUsedAt ? linkDay(writer.lastUsedAt) : ln.neverUsed}. ${ln.expires} ${linkDay(writer.expiresAt ?? writer.inviteExpiresAt)}.`,
+  } : null;
   const rm = t.org.ev.remove;
   const wl = t.org.ev.waitlist;
   const espMsg = espera ? (wl.msg as Record<string, string>)[espera] ?? wl.msg.failed : null;
@@ -186,34 +193,14 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                         </div>
                         <CopyLink compact url={shareUrl} copy={t.org.share.copy} copied={t.org.share.copied} whatsappLabel={t.org.share.whatsapp} whatsappText={t.org.share.whatsappText} />
                       </div>
-                      <div className="group flex flex-wrap items-center justify-between gap-3 pt-4" data-testid="event-local-link">
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-4" data-testid="event-local-link">
                         <div className="min-w-0">
                           <h4 className="text-sm font-semibold">{ln.localTitle}</h4>
-                          <p className="mt-0.5 text-sm text-muted group-has-[[data-testid=event-link-created]]:hidden">{e.status === "borrador" || !e.uuid ? ln.needsPublished : ln.localHint}</p>
+                          <p className="mt-0.5 text-sm text-muted">{e.status === "borrador" || !e.uuid ? ln.needsPublished : ln.localHint}</p>
                         </div>
                         {e.status !== "borrador" && e.uuid && (
-                          <EventLinkCreate eventId={e.uuid} l={{ defaultLabel: ln.defaultLabel, create: ln.create, creating: ln.creating, code: ln.code, copy: ln.copy, copied: ln.copied, codeHint: ln.codeHint, regenerate: ln.regenerate, regenerating: ln.regenerating, regenerateCode: ln.regenerateCode, regenerateNote: ln.regenerateNote, errors: ln.errors }} />
-                        )}
-                        {links.length > 0 && (
-                          <div className="basis-full">
-                            <h5 className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted">{ln.active}</h5>
-                          <ul className="mt-2 divide-y divide-line">
-                            {links.map((link) => (
-                              <li key={link.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                                <div className="min-w-0">
-                                  <p className="truncate font-medium">{link.label}</p>
-                                  <p className="mt-0.5 text-sm text-muted">
-                                    {ln.can}: {canText(link.scopes)}.{" "}
-                                    {link.state === "invited"
-                                      ? `${ln.invited} ${linkDay(link.inviteExpiresAt)}.`
-                                      : `${ln.connected}: ${link.deviceName ?? ln.device}. ${ln.lastUsed}: ${link.lastUsedAt ? linkDay(link.lastUsedAt) : ln.neverUsed}. ${ln.expires} ${linkDay(link.expiresAt ?? link.inviteExpiresAt)}.`}
-                                  </p>
-                                </div>
-                                <EventLinkActions id={link.id} connected={link.state === "connected"} device={link.deviceName ?? ln.device} l={{ revoke: ln.revoke, revokeConfirm: ln.revokeConfirm, revokeError: ln.revokeError, regenerate: ln.regenerate, regenerating: ln.regenerating, regenerateInvited: ln.regenerateInvited, regenerateConnected: ln.regenerateConnected, regenerateCode: ln.regenerateCode, regenerateNote: ln.regenerateNote, code: ln.code, copy: ln.copy, copied: ln.copied, codeHint: ln.newCodeHint, newCodeHint: ln.newCodeHint, done: ln.done, errors: ln.errors }} />
-                              </li>
-                            ))}
-                          </ul>
-                          </div>
+                          <EventLinkCard eventId={e.uuid} link={writerLink} l={{ defaultLabel: ln.defaultLabel, empty: ln.empty, generate: ln.generate, newCode: ln.newCode, reconnect: ln.reconnect, working: ln.working, code: ln.code, copy: ln.copy, copied: ln.copied, codeHint: ln.codeHint, revoke: ln.revoke,
+                            confirmReconnect: ln.confirmReconnect.replace("{device}", writerLinkDevice), confirmRevoke: ln.revokeConfirm, confirmYes: ln.confirmYes, confirmNo: ln.confirmNo, revokeError: ln.revokeError, errors: ln.errors }} />
                         )}
                       </div>
                     </div>

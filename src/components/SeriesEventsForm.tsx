@@ -4,7 +4,7 @@ import { addSeriesEvents } from "@/lib/series-actions";
 import Link from "next/link";
 
 export type SeriesEventsLabels = {
-  addTitle: string; addHint: string; name: string; date: string; addRow: string; removeRow: string; createDraft: string; createPublish: string; range: string; defaultName: string; createOne: string; addMany: string; title: string; batchNote: string;
+  addTitle: string; addHint: string; name: string; date: string; addRow: string; removeRow: string; createDraft: string; createPublish: string; range: string; defaultName: string; createOne: string; addMany: string; title: string;
 };
 type Row = { name: string; date: string };
 
@@ -58,7 +58,7 @@ export function SeriesEventsForm({ lang, slug, seriesName, startDate, endDate, e
             ))}
           </div>
           <button type="button" onClick={add} disabled={rows.length >= 30 - existing} className="mt-3 min-h-10 text-sm font-medium text-brand-hot disabled:opacity-40">{l.addRow}</button>
-          <p className="mt-1 text-xs text-muted">{l.range} {startDate} → {endDate}. {l.batchNote}</p>
+          <p className="mt-1 text-xs text-muted">{l.range} {startDate} → {endDate}</p>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
             <button name="intent" value="draft" className="flex-1 rounded-full bg-sand py-3 text-sm font-medium transition hover:bg-line">{l.createDraft}</button>
             <button name="intent" value="publish" className="flex-1 rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-brand-hot">{l.createPublish}</button>

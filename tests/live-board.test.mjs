@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aggregateAt, goalFor, headCount, phaseOf, placeOf, ropersOf, roundBest, roundsWithTurns, teamKey, teamRounds, turnsOf } from "../src/lib/live-board.ts";
+import { aggregateAt, finalBoardOf, goalFor, headCount, phaseOf, placeOf, ropersOf, roundBest, roundsWithTurns, teamKey, teamRounds, turnsOf } from "../src/lib/live-board.ts";
 import { demoSnapshot } from "../src/lib/live-demo.ts";
 
 const team = (n, header, heeler, totalMs = null) => ({ n, header, heeler, totalMs });
@@ -78,4 +78,12 @@ test("KIN-849: los tiempos por ronda de un equipo; nada si la pareja corre dos v
   assert.deepEqual(teamRounds({ ...live, results: undefined }, live.standings[0]), []);
   const twice = { ...live, results: [{ round: 1, runs: [run(1, ...A, 17000), run(9, ...A, 16000)] }] };
   assert.deepEqual(teamRounds(twice, live.standings[0]), []);
+});
+
+test("KIN-878: la vista por equipos solo sale con el evento terminado y la foto final", () => {
+  const final = { ...live, done: 4, current: null };
+  assert.equal(finalBoardOf("finalizado", final), final);
+  assert.equal(finalBoardOf("publicado", final), null);
+  assert.equal(finalBoardOf("finalizado", live), null); // la foto se quedó a medias
+  assert.equal(finalBoardOf("finalizado", null), null); // evento individual o sin foto
 });

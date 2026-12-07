@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { replaceEventLinkAction, revokeEventLinkAction, type CreateLinkResult } from "@/lib/event-link-actions";
 
@@ -23,6 +23,14 @@ export function EventLinkCard({ eventId, link, l }: { eventId: string; link: Eve
   const [code, setCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState<"replace" | "revoke" | null>(null);
+
+  const dialog = useRef<HTMLDialogElement>(null);
+  // KIN-879: la confirmación es una ventana modal (foco atrapado y Esc de fábrica), como las demás de la web.
+  useEffect(() => {
+    if (confirming && !dialog.current?.open) dialog.current?.showModal();
+    if (!confirming && dialog.current?.open) dialog.current.close();
+  }, [confirming]);
+  const title = confirming === "revoke" ? l.revoke : l.reconnect;
 
   async function replace() {
     setConfirming(null); setBusy(true); setError(null);
@@ -72,26 +80,28 @@ export function EventLinkCard({ eventId, link, l }: { eventId: string; link: Eve
         </div>
       )}
 
-      {confirming ? (
-        <div className="mt-3 rounded-2xl bg-sand p-4" role="alertdialog" aria-label={confirming === "replace" ? l.reconnect : l.revoke} data-testid="event-link-confirm-box">
-          <p className="text-sm">{confirming === "replace" ? l.confirmReconnect : l.confirmRevoke}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={confirming === "replace" ? replace : revoke} data-testid="event-link-confirm"
-              className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-hot">{l.confirmYes}</button>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" disabled={busy} data-testid="event-link-generate" onClick={() => (connected ? setConfirming("replace") : replace())}
+          className={`min-h-11 rounded-full px-6 text-sm font-medium transition disabled:opacity-60 ${link ? "border border-line hover:border-ink" : "bg-ink text-white hover:bg-brand-hot"}`}>{busy ? l.working : primary}</button>
+        {link && (
+          <button type="button" disabled={busy} data-testid="event-link-revoke" onClick={() => setConfirming("revoke")}
+            className="rounded-full px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-60">{l.revoke}</button>
+        )}
+      </div>
+      <dialog ref={dialog} role="alertdialog" aria-labelledby={`link-confirm-${eventId}`} aria-describedby={`link-confirm-text-${eventId}`} data-testid="event-link-confirm-box"
+        onClose={() => setConfirming(null)} onClick={(e) => { if (e.target === dialog.current) setConfirming(null); }}
+        className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-0 text-ink shadow-[0_12px_32px_-12px_rgba(20,19,17,0.35)] backdrop:bg-black/40">
+        <div className="p-6">
+          <h3 id={`link-confirm-${eventId}`} className="text-lg font-semibold">{title}</h3>
+          <p id={`link-confirm-text-${eventId}`} className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{confirming === "revoke" ? l.confirmRevoke : l.confirmReconnect}</p>
+          <div className="mt-5 flex gap-3">
             <button type="button" onClick={() => setConfirming(null)} data-testid="event-link-cancel"
-              className="rounded-full border border-line px-4 py-2 text-sm font-medium transition hover:border-ink">{l.confirmNo}</button>
+              className="flex-1 rounded-full bg-sand py-3 text-sm font-medium transition hover:bg-line">{l.confirmNo}</button>
+            <button type="button" onClick={confirming === "revoke" ? revoke : replace} data-testid="event-link-confirm"
+              className={`flex-1 rounded-full py-3 text-sm font-medium text-white transition ${confirming === "revoke" ? "bg-red-700 hover:bg-red-800" : "bg-brand hover:bg-brand-hot"}`}>{l.confirmYes}</button>
           </div>
         </div>
-      ) : (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" disabled={busy} data-testid="event-link-generate" onClick={() => (connected ? setConfirming("replace") : replace())}
-            className={`min-h-11 rounded-full px-6 text-sm font-medium transition disabled:opacity-60 ${link ? "border border-line hover:border-ink" : "bg-ink text-white hover:bg-brand-hot"}`}>{busy ? l.working : primary}</button>
-          {link && (
-            <button type="button" disabled={busy} data-testid="event-link-revoke" onClick={() => setConfirming("revoke")}
-              className="rounded-full px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-60">{l.revoke}</button>
-          )}
-        </div>
-      )}
+      </dialog>
       {error && <p role="alert" className="mt-2 text-sm text-red-700" data-testid="event-link-error">{error}</p>}
     </div>
   );

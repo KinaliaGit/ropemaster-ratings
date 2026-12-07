@@ -758,10 +758,10 @@ console.log("- Eventos con inscritos y pagos para la app (0024)");
     insert into auth.users (id, email, email_confirmed_at) values ('${U}','u24@x.com',now()), ('${OA}','oa24@x.com',now()), ('${OB}','ob24@x.com',now());
     insert into profiles (user_id, role, display_name, organizer_verified) values ('${U}','participante','Participante 24',false), ('${OA}','organizador','Org 24 A',true), ('${OB}','organizador','Org 24 B',true);
     insert into events (id, name, organizer_id, status, slug, event_date, city, venue, capacity) values
-      ('${E1}','Evento Uno','${OA}','publicado','e24-1','2026-12-06','Monterrey','Lienzo',100),
+      ('${E1}','Evento Uno','${OA}','publicado','e24-1','2099-12-06','Monterrey','Lienzo',100),
       ('${E2}','Borrador Dos','${OA}','borrador','e24-2',null,null,null,null),
       ('${E3}','Finalizado Tres','${OA}','finalizado','e24-3','2026-10-01','Saltillo','Arena',null),
-      ('${E4}','Evento Ajeno','${OB}','publicado','e24-4','2026-12-07','Torreón','Plaza',50);
+      ('${E4}','Evento Ajeno','${OB}','publicado','e24-4','2099-12-07','Torreón','Plaza',50);
     insert into event_categories (id, event_id, name, fee_cents) values ('${K1}','${E1}','Libre',80000), ('${K2}','${E1}','Segunda fuerza',60000), ('${K4}','${E4}','Abierta',50000);
     insert into ropers (id, full_name) values ('${R1}','Ana Uno'), ('${R2}','Beto Dos'), ('${R4}','Eva Ajena');
     insert into ropers (id, full_name, merged_into) values ('${R3}','Ana Duplicada','${R1}');

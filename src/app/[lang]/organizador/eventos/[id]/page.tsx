@@ -29,6 +29,10 @@ import { setRegistrationPayment } from "@/lib/payment-actions";
 import { getOrganizerEvent } from "@/lib/data/events";
 import { getResultsSyncInfo } from "@/lib/data/event-results";
 import { EventResultsSection } from "@/components/EventResultsSection";
+import { LiveBoard } from "@/components/LiveBoard";
+import { finalBoardOf } from "@/lib/live-board";
+import { toLiveSnapshot } from "@/lib/app-live";
+import { readLiveRow } from "@/lib/data/live";
 import { EnrolledSkeleton } from "@/components/EventSkeleton";
 import { ACTIVE_DISCIPLINES, DEFAULT_DISCIPLINE, type DisciplineId } from "@/lib/disciplines";
 import type { Session } from "@/lib/session";
@@ -39,7 +43,7 @@ import { formatRounds } from "@/lib/event-rounds";
 import { fmtEnrolled, hasCapacityLimit, roomBlock } from "@/lib/event-capacity";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 
-type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string>; tab: "inscritos" | "resultados" };
+type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string>; tab: "inscritos" | "resultados"; vista: "equipos" | "individual" };
 
 type Reg = Awaited<ReturnType<typeof listEventRegistrations>>[number];
 
@@ -86,7 +90,7 @@ function RegistrationList({ show, children, ...props }: React.ComponentProps<typ
   return show ? <RegistrationFilter {...props}>{children}</RegistrationFilter> : <>{children}</>;
 }
 
-async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdited, pagoError, sacado, espera, missing, borrarError, shareUrl, stateLabel, tab }: ManageProps) {
+async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdited, pagoError, sacado, espera, missing, borrarError, shareUrl, stateLabel, tab, vista }: ManageProps) {
   // Un organizador solo gestiona sus propios eventos (la base además lo impone).
   const e = await getOrganizerEvent(s.id, id);
   if (!e) notFound();
@@ -139,6 +143,11 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const groupPayText = (g: RegistrationGroup<Reg>) => (g.paidCents > 0 ? t.org.ev.groupPaid(mxn(g.paidCents / 100, lang), mxn(g.totalCents / 100, lang)) : t.org.ev.groupPending(mxn(g.totalCents / 100, lang)));
   const regDetail = (r: Reg) => [manyCategories ? r.category : "", roleText(r)].filter(Boolean).join(" · ");
   const sync = e.uuid ? await getResultsSyncInfo(e.uuid) : { count: 0, lastSyncAt: null, closedAt: null };
+  // KIN-878: la misma vista por equipos que la ficha pública. La foto se lee con la sesión del organizador (puede ser un evento privado).
+  const liveRow = tab === "resultados" && e.uuid && e.status === "finalizado" ? (await readLiveRow(e.uuid, { tryViewer: true })).row : null;
+  const teamBoard = finalBoardOf(e.status, liveRow ? toLiveSnapshot(liveRow) : null);
+  const hasIndividual = sync.count > 0;
+  const showTeams = teamBoard !== null && (vista === "equipos" || !hasIndividual);
   // KIN-834: a un evento que se creó sin algún dato hoy obligatorio se le avisa qué falta (con resultados ya no se pueden poner rondas: no se pide).
   const gaps = e.status === "finalizado" ? [] : missingForPublish({ city: e.city, venue: e.venue, categories: e.categories.length, rounds: e.rounds ?? (sync.count > 0 ? 0 : null) });
   // KIN-753: visibilidad e invitaciones. Un borrador siempre nace público y no se invita; solo un evento privado tiene lista de invitados.
@@ -454,7 +463,15 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   <p className="mt-2">{t.org.res.lastSync}: <span className="font-medium">{sync.lastSyncAt ? fmtDeadline(sync.lastSyncAt, e.timezone, lang) : t.org.res.never}</span>{sync.count > 0 && <span className="text-muted"> · {t.org.res.count(sync.count)}</span>}</p>
                   {sync.count > 0 && <p className="mt-1">{sync.closedAt ? `${t.org.res.closed} ${fmtDeadline(sync.closedAt, e.timezone, lang)}` : t.org.res.open}</p>}
                 </div>
-                {e.uuid && e.status !== "borrador" && sync.count > 0 ? (
+                {teamBoard && hasIndividual && (
+                  <nav aria-label={t.org.res.viewLabel} className="mt-4 flex w-full rounded-full bg-sand p-1 sm:w-72" data-testid="org-results-view">
+                    {([["equipos", t.org.res.byTeam], ["individual", t.org.res.byRoper]] as const).map(([key, label]) => (
+                      <Link key={key} href={`/${lang}/organizador/eventos/${e.id}?tab=resultados${key === "individual" ? "&vista=individual" : ""}`} scroll={false} aria-current={vista === key ? "page" : undefined}
+                        className={`flex min-h-10 flex-1 items-center justify-center rounded-full px-3 text-sm ${vista === key ? "bg-white font-medium shadow-[0_1px_3px_rgba(20,19,17,0.12)]" : "text-muted hover:text-ink"}`}>{label}</Link>
+                    ))}
+                  </nav>
+                )}
+                {showTeams ? <div className="mt-3" data-testid="org-team-results"><LiveBoard data={teamBoard} labels={t.live} embedded /></div> : e.uuid && e.status !== "borrador" && hasIndividual ? (
                   <Suspense fallback={<EnrolledSkeleton />}>
                     <EventResultsSection slug={e.id} uuid={e.uuid} disciplines={resultDisciplines} lang={lang} t={t} viewer />
                   </Suspense>
@@ -484,11 +501,12 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/organizador/event
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const shareUrl = `${proto}://${host}/eventos/${id}`;
   const tab = sp.tab === "resultados" ? sp.tab : "inscritos";
+  const vista = sp.vista === "individual" ? sp.vista : "equipos";
   const t = getDictionary(lang);
   const stateLabel: Record<string, string> = { publicado: t.status.published, borrador: t.status.draft, finalizado: t.status.finished };
   return (
     <Gate lang={lang} role="organizador" next={`/${lang}/organizador/eventos/${id}`}>
-      {(s) => <Manage s={s} id={id} lang={lang} t={t} justCreated={justCreated} justCreatedPrivate={justCreatedPrivate} justEdited={justEdited} pagoError={pagoError} sacado={sacado} espera={espera} missing={missing} borrarError={borrarError} shareUrl={shareUrl} stateLabel={stateLabel} tab={tab} />}
+      {(s) => <Manage s={s} id={id} lang={lang} t={t} justCreated={justCreated} justCreatedPrivate={justCreatedPrivate} justEdited={justEdited} pagoError={pagoError} sacado={sacado} espera={espera} missing={missing} borrarError={borrarError} shareUrl={shareUrl} stateLabel={stateLabel} tab={tab} vista={vista} />}
     </Gate>
   );
 }

@@ -119,7 +119,7 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
         <section id="eventos" aria-label={ev.title} className="card mt-10 scroll-mt-24 p-5">
           <SeriesEventsForm
             lang={lang} slug={x.id} seriesName={x.name} startDate={x.startDate} endDate={x.endDate} existing={events.length} error={addError ?? undefined}
-            labels={{ title: ev.title, createOne: ev.createOne, addMany: ev.addMany, batchNote: ev.batchNote, addTitle: ev.addTitle, addHint: ev.addHint, name: ev.name, date: ev.date, addRow: ev.addRow, removeRow: ev.removeRow, createDraft: ev.createDraft, createPublish: ev.createPublish, range: ev.range, defaultName: ev.defaultName }}
+            labels={{ title: ev.title, createOne: ev.createOne, addMany: ev.addMany, addTitle: ev.addTitle, addHint: ev.addHint, name: ev.name, date: ev.date, addRow: ev.addRow, removeRow: ev.removeRow, createDraft: ev.createDraft, createPublish: ev.createPublish, range: ev.range, defaultName: ev.defaultName }}
           />
 
         {events.length === 0 ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{ev.none}</p> : (

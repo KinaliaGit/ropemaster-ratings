@@ -26,7 +26,7 @@ import { EnrolledList } from "@/components/EnrolledList";
 import { RatingInfo } from "@/components/RatingInfo";
 import { EventResultsSection } from "@/components/EventResultsSection";
 import { LiveBoard } from "@/components/LiveBoard";
-import { phaseOf } from "@/lib/live-board";
+import { finalBoardOf } from "@/lib/live-board";
 import { EnrolledSkeleton, EventSkeleton } from "@/components/EventSkeleton";
 import { EventCover } from "@/components/EventCover";
 import { getDictionary, hasLocale, resolveLang } from "@/lib/i18n";
@@ -81,8 +81,7 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
   const liveRow = e.uuid ? (await readLiveRow(e.uuid, { tryViewer: viewer })).row : null;
   const publishingLive = isPublishingLive(liveRow ? [liveRow] : null);
   // Terminado y con la foto final publicada: se ve por equipos (la lista por lazador no sabe quién fue la pareja).
-  const snapshot = e.status === "finalizado" && liveRow ? toLiveSnapshot(liveRow) : null;
-  const finalBoard = snapshot && phaseOf(snapshot) === "final" ? snapshot : null;
+  const finalBoard = finalBoardOf(e.status, liveRow ? toLiveSnapshot(liveRow) : null);
   const resultDisciplines: DisciplineId[] = ACTIVE_DISCIPLINES.filter((d) => e.disciplines.includes(d.id)).map((d) => d.id);
   if (resultDisciplines.length === 0) resultDisciplines.push(DEFAULT_DISCIPLINE);
   const gallery = e.photos.filter((p) => p.url !== e.cover); // el flyer de portada ya se ve arriba

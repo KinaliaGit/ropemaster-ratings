@@ -16,6 +16,11 @@ export function phaseOf(s: LiveSnapshot): LivePhase {
   return "live";
 }
 
+/** KIN-815/KIN-878: la vista por equipos de un evento TERMINADO. Solo con la foto final de la app; si no, null (se muestra por lazador).
+ * La usan la ficha pública y el panel del organizador para que ambos enseñen siempre lo mismo. */
+export const finalBoardOf = (eventStatus: string, snapshot: LiveSnapshot | null): LiveSnapshot | null =>
+  eventStatus === "finalizado" && snapshot && phaseOf(snapshot) === "final" ? snapshot : null;
+
 export type TurnState = { state: "done"; run: LiveRun } | { state: "current" } | { state: "pending"; ahead: number };
 export type Turn = { n: number; header: string; heeler: string } & TurnState;
 

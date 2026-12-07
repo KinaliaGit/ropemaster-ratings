@@ -33,7 +33,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/eventos/[
               {e.series ? <BackLink href={`/${lang}/organizador/series/${e.series.slug}`}>{e.series.name}</BackLink> : <BackLink href={`/${lang}/organizador/eventos/${id}`}>{e.name}</BackLink>}
               <h1 className="mt-2 text-3xl font-semibold">{f.editTitle}</h1>
               <p className="mt-1 text-sm text-muted">{f.editBlurb}</p>
-              {e.series && <p role="note" data-testid="event-series-notice" className="mt-3 rounded-2xl bg-sand p-4 text-sm">{f.seriesNotice(e.series.name)}</p>}
+              {e.series && <p role="note" data-testid="event-series-notice" className="mt-3 rounded-2xl bg-sand p-4 text-sm">{t.org.seriesNotice(e.series.name)}</p>}
               <EventForm
                 lang={lang} labels={f} arenas={arenas} arenaLabels={t.org.arenas.picker}
                 disciplines={ACTIVE_DISCIPLINES.map((d) => ({ id: d.id, label: t.disc[d.id].label }))}

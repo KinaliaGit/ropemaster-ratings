@@ -2,7 +2,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pager, type PagerLabels } from "@/components/Pager";
-import { paginate } from "@/lib/pagination";
+import { Select } from "@/components/Select";
+import { normalize } from "@/lib/registration-filter";
+import { TABLE_PAGE_SIZE, paginate } from "@/lib/pagination";
 import { inviteToEventAction, removeInvitationAction, resendInvitationAction, suggestInviteEmailsAction } from "@/lib/invitation-actions";
 import type { InvitationRow } from "@/lib/data/invitations";
 import { activeToken, applySuggestion, SUGGEST_MIN_CHARS, visibleSuggestions, type InviteState, type Suggestion } from "@/lib/invitations";
@@ -23,7 +25,11 @@ const BADGE: Record<InviteState, string> = {
 // todo (que el evento sea suyo y privado, los topes, el reenvío cada 24 h); aquí solo se muestra lo que contesta.
 export function EventInvitations({ eventId, lang, rows, l, pager }: { eventId: string; lang: string; rows: InvitationItem[]; l: InvitationsLabels; pager: PagerLabels }) {
   const [page, setPage] = useState(1);
-  const at = paginate(rows.length, page);
+  // Búsqueda por correo y filtro por estado: un evento puede tener cientos de invitados.
+  const [find, setFind] = useState("");
+  const [state, setState] = useState<InviteState | "">("");
+  const matching = rows.filter((r) => (!state || r.state === state) && normalize(r.email).includes(normalize(find.trim())));
+  const at = paginate(matching.length, page);
   const router = useRouter();
   const removeDialog = useRef<HTMLDialogElement>(null);
   const [raw, setRaw] = useState("");
@@ -165,12 +171,24 @@ export function EventInvitations({ eventId, lang, rows, l, pager }: { eventId: s
         </ul>
       )}
 
-      <div className="mt-5 overflow-x-auto">
+      {(rows.length > TABLE_PAGE_SIZE || find || state) && (
+        <div className="mt-5 flex flex-wrap items-center gap-2" role="search">
+          <input type="search" value={find} onChange={(e) => { setFind(e.target.value); setPage(1); }} aria-label={l.table.search} placeholder={l.table.search} autoComplete="off" maxLength={80}
+            className="min-h-11 w-full min-w-0 rounded-full border border-line bg-white px-4 text-sm outline-none focus:border-ink sm:w-auto sm:flex-1" />
+          <Select aria-label={l.table.state} size="compact" wrapperClassName="min-w-0" value={state} onChange={(e) => { setState(e.target.value as InviteState | ""); setPage(1); }}>
+            <option value="">{l.table.allStates}</option>
+            {(Object.keys(BADGE) as InviteState[]).map((s) => <option key={s} value={s}>{l.state[s]}</option>)}
+          </Select>
+        </div>
+      )}
+      {rows.length > 0 && matching.length === 0 && <p role="status" className="mt-3 rounded-2xl bg-sand p-4 text-sm text-muted">{l.table.noMatch}</p>}
+
+      <div className="mt-5 overflow-x-auto" hidden={rows.length > 0 && matching.length === 0}>
         {rows.length === 0 ? <p className="rounded-2xl bg-sand p-4 text-sm text-muted" data-testid="invite-empty">{l.table.empty}</p> : (
           <table className="w-full text-left text-sm" data-testid="invite-table">
             <thead><tr className="text-xs uppercase tracking-wider text-muted"><th className="py-2 pr-3 font-semibold">{l.table.email}</th><th className="py-2 pr-3 font-semibold">{l.table.state}</th><th className="py-2 pr-3 font-semibold">{l.table.sent}</th><th className="py-2 text-right font-semibold">{l.table.actions}</th></tr></thead>
             <tbody>
-              {rows.slice(at.start, at.end).map((r) => (
+              {matching.slice(at.start, at.end).map((r) => (
                 <tr key={r.email} data-testid={`invite-row-${r.email}`} className="border-t border-line">
                   <td className="py-3 pr-3 break-all font-medium">{r.email}</td>
                   <td className="py-3 pr-3">

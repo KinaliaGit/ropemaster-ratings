@@ -28,7 +28,7 @@ export const es = {
   status: { open: "Inscripciones abiertas", full: "Cupo lleno", finished: "Finalizado", draft: "Borrador", published: "Publicado", paid: "Pagado", pending: "Pendiente" },
   home: {
     privateBadge: "Privado",
-    phase: { draft: "Borrador", upcoming: "Próximo", open: "Abierto", full: "Lleno", closed: "Cerrado", finished: "Finalizado" }, tabEmpty: "No hay eventos en esta pestaña.", live: "En vivo", searchLabel: "Buscar eventos", searchPlaceholder: "Nombre, arena, ciudad o mes", searchBtn: "Buscar", searchEmpty: (q: string) => `No encontramos eventos con «${q}». Prueba con otro nombre, la ciudad o el mes.`,
+    phase: { draft: "Borrador", upcoming: "Próximo", open: "Abierto", full: "Lleno", closed: "Cerrado", finished: "Finalizado" }, tabEmpty: "No hay eventos en esta pestaña.", all: "Todos", live: "En vivo", searchLabel: "Buscar eventos", searchPlaceholder: "Nombre, arena, ciudad o mes", searchBtn: "Buscar", searchEmpty: (q: string) => `No encontramos eventos con «${q}». Prueba con otro nombre, la ciudad o el mes.`,
     empty: "Aún no hay eventos publicados.",
     title: "Eventos", subtitle: "Encuentra tu próximo evento, inscríbete y sigue tu rating.",
     openEvents: "eventos abiertos", registered: "inscritos", participants: "participantes", upcoming: "Próximos", finished: "Finalizados",
@@ -147,7 +147,7 @@ export const es = {
         created: "Invitaciones enviadas: {n}.", already: "Ya estaban invitados: {n}.", invalid: "No parecen correos y se omitieron: {list}.",
         overLimit: "Sin lugar por el tope de 200 invitados: {n}.", mailFailed: "No se pudo mandar el correo a {n}: usa «Reenviar» en su fila.",
       },
-      table: { email: "Correo", state: "Estado", sent: "Enviada", actions: "Acciones", empty: "Todavía no invitas a nadie.", resend: "Reenviar", remove: "Quitar", resendWait: "Ya se envió hace poco: se puede reenviar una vez cada 24 horas." },
+      table: { search: "Buscar por correo", allStates: "Todos los estados", noMatch: "Nadie coincide.", email: "Correo", state: "Estado", sent: "Enviada", actions: "Acciones", empty: "Todavía no invitas a nadie.", resend: "Reenviar", remove: "Quitar", resendWait: "Ya se envió hace poco: se puede reenviar una vez cada 24 horas." },
       state: { inscrita: "Inscrita", en_espera: "En espera", sin_responder: "Sin responder", rechazo: "Rechazó" },
       mail: { fallido: "Correo no enviado", pendiente: "Enviando correo…", omitido: "Sin correo (ya estaba inscrita)" },
       resent: "Invitación reenviada.", resentNoMail: "Se reactivó la invitación, pero el correo no salió: vuelve a intentarlo con «Reenviar».",
@@ -166,7 +166,7 @@ export const es = {
         closed: "No se puede quitar: el evento ya está cerrado.", failed: "No se pudo completar. Inténtalo de nuevo.",
       },
     },
-    panel: { hello: "Hola,", toCollect: "por cobrar", tabs: { proximos: "Próximos", pasados: "Pasados", borradores: "Borradores", series: "Series" }, seriesEvents: (n: number) => `${n} ${n === 1 ? "evento" : "eventos"}`, seriesOpen: (n: number) => `${n} ${n === 1 ? "abierto" : "abiertos"}`, tabEmpty: "No hay eventos en esta pestaña.", noEnrolled: "Sin inscripciones", paidOf: (a: number, b: number) => `${a} de ${b} pagados`, spots: (a: number, b: number) => `${a}/${b} lugares`, waiting: (n: number) => `${n} en espera` },
+    panel: { search: "Buscar evento o serie", hello: "Hola,", toCollect: "por cobrar", tabs: { proximos: "Próximos", pasados: "Pasados", borradores: "Borradores", series: "Series" }, seriesEvents: (n: number) => `${n} ${n === 1 ? "evento" : "eventos"}`, seriesOpen: (n: number) => `${n} ${n === 1 ? "abierto" : "abiertos"}`, tabEmpty: "No hay eventos en esta pestaña.", noEnrolled: "Sin inscripciones", paidOf: (a: number, b: number) => `${a} de ${b} pagados`, spots: (a: number, b: number) => `${a}/${b} lugares`, waiting: (n: number) => `${n} en espera` },
     overview: {
       title: "Resumen", nextSeries: "Próxima serie", nextEvent: "Siguiente evento", events: "eventos", enrolledInSeries: "inscritos en la serie", inDays: (n: number) => n === 0 ? "es hoy" : n === 1 ? "mañana" : `en ${n} días`,
       noNextEvent: "No tienes un evento próximo publicado.", enrolled: "Inscritos", capacity: "cupo", spotsLeft: (n: number) => `${n} lugares libres`, full: "Cupo lleno",
@@ -201,6 +201,7 @@ export const es = {
     accountType: "Cuenta de organizador", newSeries: "+ Serie nueva", newEvent: "+ Evento individual", events: "Eventos", enrolled: "Inscritos", collected: "Cobrado", myEvents: "Mis eventos", manage: "Gestionar",
     tabs: { series: "Series", adminShort: "Admin", admin: "Administración", summary: "Resumen", participants: "Participantes", payments: "Pagos", arenas: "Arenas" },
     arenas: {
+      search: "Buscar por arena o ciudad",
       title: "Arenas", blurb: "Los lugares donde haces tus eventos. Guárdalos una vez y reutilízalos al crear eventos y series; cada arena tiene su historial.",
       newTitle: "Agregar arena", name: "Nombre", city: "Ciudad", notes: "Datos básicos (dirección, contacto, notas)", add: "Agregar arena",
       none: "Aún no tienes arenas. Se crean solas al crear un evento, o agrégalas aquí.", events: "eventos", series: "series", open: "Ver historial", back: "Mis arenas",
@@ -233,7 +234,7 @@ export const es = {
         title: "Lista de espera", hint: "Quienes quedaron fuera por el cupo, en orden de llegada. No cuentan en el cupo ni en los pagos. Pasa al siguiente cuando se abra un lugar: queda pendiente de pago y se le avisa.", place: "Lugar", joined: "Se anotó", promote: "Pasar a inscrito", remove: "Quitar", empty: "Nadie está en lista de espera.", full: "El cupo está lleno: libera un lugar para pasar a alguien.", sideFull: { header: "No quedan lugares de cabecero.", heeler: "No quedan lugares de pialador." }, room: (n: number) => (n === 1 ? "Hay 1 lugar libre." : `Hay ${n} lugares libres.`),
         msg: { ok: "Listo: lo pasaste a inscrito y le avisamos.", removed: "Listo: lo quitaste de la lista de espera.", full: "El cupo está lleno: libera un lugar primero.", closed: "El evento ya finalizó.", already: "Esa persona ya está inscrita.", rating_limit: "Su rating supera el máximo individual de este evento.", invalid_category: "Esa categoría ya no existe.", not_found: "No encontramos esa persona en la lista de espera.", failed: "No se pudo completar. Intenta de nuevo." },
       },
-      filter: { search: "Buscar por nombre o correo", all: "Todos", pending: "Pendientes", allRoles: "Todos los roles", none: "Nadie coincide.", clear: "Quitar filtros" }, share: "Compartir", more: "Más opciones", settings: "Ajustes", enrolledTitle: "Inscritos", participant: "Participante", rating: "Rating", category: "Categoría", payment: "Pago", paidAmount: "Pagado", pending: "Pendiente", groupPaid: (paid: string, total: string) => `Pagado ${paid} de ${total}`, groupPending: (total: string) => `Pendiente ${total}`, removeAs: { header: "Sacar como cabecero", heeler: "Sacar como pialador" }, noneEnrolled: "Aún no hay inscritos.",
+      filter: { searchName: "Buscar por nombre", search: "Buscar por nombre o correo", all: "Todos", pending: "Pendientes", allRoles: "Todos los roles", allCategories: "Todas las categorías", none: "Nadie coincide.", clear: "Quitar filtros" }, share: "Compartir", more: "Más opciones", settings: "Ajustes", enrolledTitle: "Inscritos", participant: "Participante", rating: "Rating", category: "Categoría", payment: "Pago", paidAmount: "Pagado", pending: "Pendiente", groupPaid: (paid: string, total: string) => `Pagado ${paid} de ${total}`, groupPending: (total: string) => `Pendiente ${total}`, removeAs: { header: "Sacar como cabecero", heeler: "Sacar como pialador" }, noneEnrolled: "Aún no hay inscritos.",
       registration: "Inscripciones", regOpen: "Abiertas", regClosed: "Cerradas", regNotYet: "Próximamente", opensAt: "Abren el", partOfSeries: "Parte de la serie", closesAt: "Cierran el", closesAtPast: "Cerraron el", noDeadline: "Sin fecha límite: abiertas hasta que las cierres.", closeNow: "Cerrar inscripciones", reopen: "Reabrir inscripciones", reopenHint: "Si ya pasó la fecha límite, al reabrir se quita; puedes poner otra al editar el evento.",
       role: "Rol", manualPackages: "Paquetes", manualRole: "Rol",
       remove: {
@@ -318,7 +319,7 @@ export const es = {
       publishedPrivateText: "Es privado: no sale en el listado y solo lo ven las personas que invites con su correo. Agrégalas en «Invitaciones», más abajo. Tu app lo descargará al sincronizar. El enlace solo lo abre quien esté invitado:",
       draftTitle: "Guardado como borrador", draftText: "Todavía no es visible para nadie. Publícalo cuando esté listo y aquí tendrás el enlace.", draftLink: "El enlace funcionará cuando publiques el evento.",
     },
-    admin: {
+    admin: { search: "Buscar por nombre o correo",
       license: "Licencia", noLicense: "Sin licencia", licenseNoExpiry: "Vigente, sin vencimiento", licenseUntil: "Vigente hasta", licenseExpired: "Vencida",
       title: "Administración", blurb: "Aprueba a los organizadores que pueden ver correos y registrar participantes.", pending: "Pendientes de verificación", verifiedTitle: "Verificados", none: "No hay organizadores en esta lista.",
       name: "Nombre", email: "Correo", since: "Registro", verify: "Verificar", revoke: "Revocar", audit: "Historial", auditNone: "Aún no hay movimientos.", actionVerify: "verificó a", actionRevoke: "revocó a", error: "No se pudo completar el cambio.",
@@ -376,16 +377,16 @@ export const es = {
   },
   live: {
     live: "En vivo", updated: "hace {a} s", final: "Finalizado", drawReady: "Sorteo listo", round: "Ronda {a} de {b}", shortGoRound: "Short-go (ronda {a} de {b})", teams: "van {a} de {b} equipos", notStarted: "Aún no empieza",
-    tabNow: "Ahora", tabAverage: "Promedio", tabRound: "Ronda", tabDraw: "Sorteo", roundShort: "R{a}", shortGo: "Short-go",
-    justRoped: "Acaba de lazar", onDeck: "En turno", next: "Siguen", waiting: "La ronda todavía no empieza.", roundOver: "Terminó la ronda.", totalOn: "{total} {on}", onOne: "en 1 ronda", onCount: "en {n} rondas", withAggregate: "Acumulado {a}", withPenalty: "con {a} de castigo", noAverage: "Sin promedio", placeInAverage: "{a}º del promedio",
-    toLead: "Para ir 1º necesita menos de", leadAny: "Con cualquier tiempo va 1º", leadOut: "Ya no alcanza el 1º del promedio", leadNone: "Ya no entra al promedio", leadFirst: "Abre la ronda", leadFirstHint: "Su tiempo será el primero a vencer",
+    tabNow: "Ahora", tabAverage: "Podio", tabRound: "Ronda", tabDraw: "Sorteo", roundShort: "R{a}", shortGo: "Short-go",
+    justRoped: "Acaba de lazar", onDeck: "En turno", next: "Siguen", waiting: "La ronda todavía no empieza.", roundOver: "Terminó la ronda.", totalOn: "{total} {on}", onOne: "en 1 ronda", onCount: "en {n} rondas", withAggregate: "Acumulado {a}", withPenalty: "con {a} de castigo", noAverage: "Sin podio", placeInAverage: "{a}º del podio",
+    toLead: "Para ir 1º necesita menos de", leadAny: "Con cualquier tiempo va 1º", leadOut: "Ya no alcanza el 1º del podio", leadNone: "Ya no entra al podio", leadFirst: "Abre la ronda", leadFirstHint: "Su tiempo será el primero a vencer",
     winRound: "Para ganar la ronda: menos de {a}", toTop3: "Para el top 3: menos de {a}", top3Any: "Con cualquier tiempo entra al top 3", top3Out: "Ya no alcanza el top 3",
-    average: "Promedio", finalAverage: "Promedio final", totalTime: "Tiempo total", averagePartial: "Equipos que ya pasaron en esta ronda.", roundLeaders: "Mejores de la ronda", noTimes: "Todavía no hay tiempos.",
+    average: "Podio", finalAverage: "Podio final", totalTime: "Tiempo total", averagePartial: "Equipos que ya pasaron en esta ronda.", roundLeaders: "Mejores de la ronda", noTimes: "Todavía no hay tiempos.",
     draw: "Equipos sorteados", byNumber: "Por número", byRoper: "Por lazador", search: "Buscar mi nombre o número", noMatch: "No encontramos ese nombre o número.", headsWith: "Cabecea con {a}", heelsWith: "Piala con {a}", opens: "Abre", turn: "Turno {a}", nowShort: "En turno", isNext: "Sigue", ahead: "Faltan {a}", toRope: "Por correr", noTimeShort: "Sin tiempo", dqShort: "Descalificado",
     mine: "Tú", askRoper: "¿Vas a lazar?", askRoperHint: "Busca tu nombre y ve cuándo te toca.", typeName: "Escribe tu nombre", noName: "No encontramos ese nombre en este evento.", moreNames: "Sigue escribiendo para ver más.", myTurns: "Mis turnos", change: "Cambiar",
-    myNone: "No tienes turnos en esta ronda", myNow: "Es tu turno", myNext: "Eres el siguiente", myIn: "Te toca en {a} turnos", myNotPlaced: "Fuera del promedio final", myDone: "Ya lazaste en esta ronda", myCount: "Turnos en esta ronda: {a}", myResults: "Tus resultados", statRound: "Esta ronda", statTotal: "Acumulado", statTotalOn: "Acumulado en {n}", statPlace: "Lugar", statLead: "1º con menos de", statWinRound: "Gana la ronda con menos de", myPlace: "{a}º", seconds: "{a} s",
-    goalAny: "Cualquier tiempo te pone 1º", goalOut: "Ya no alcanzas el 1º", goalNone: "Ya no entras al promedio", goalFirst: "Marca el tiempo a vencer",
-    demo: "Demostración: los turnos y tiempos son inventados.", noData: "El evento aún no empieza. Cuando arranque verás aquí los turnos y las posiciones; esta pantalla se actualiza sola.", allResults: "Ver todos los resultados", topOnly: "Ver solo el top 10", outsideFinal: "Fuera del promedio final", watchFinal: "Ver resultados", offline: "Sin conexión. Seguimos intentando…", watch: "Ver resultados en vivo", details: "Detalles del evento e inscripción",
+    myNone: "No tienes turnos en esta ronda", myNow: "Es tu turno", myNext: "Eres el siguiente", myIn: "Te toca en {a} turnos", myNotPlaced: "Fuera del podio final", myDone: "Ya lazaste en esta ronda", myCount: "Turnos en esta ronda: {a}", myResults: "Tus resultados", statRound: "Esta ronda", statTotal: "Acumulado", statTotalOn: "Acumulado en {n}", statPlace: "Lugar", statLead: "1º con menos de", statWinRound: "Gana la ronda con menos de", myPlace: "{a}º", seconds: "{a} s",
+    goalAny: "Cualquier tiempo te pone 1º", goalOut: "Ya no alcanzas el 1º", goalNone: "Ya no entras al podio", goalFirst: "Marca el tiempo a vencer",
+    demo: "Demostración: los turnos y tiempos son inventados.", noData: "El evento aún no empieza. Cuando arranque verás aquí los turnos y las posiciones; esta pantalla se actualiza sola.", allResults: "Ver todos los resultados", topOnly: "Ver solo el top 10", outsideFinal: "Fuera del podio final", watchFinal: "Ver resultados", offline: "Sin conexión. Seguimos intentando…", watch: "Ver resultados en vivo", details: "Detalles del evento e inscripción",
   },
 };
 export type Dict = typeof es;

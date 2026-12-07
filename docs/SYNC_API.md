@@ -50,12 +50,13 @@ contraseña (por ejemplo, la persona que captura en la arena). Decisiones en KIN
    El organizador lo revoca al instante desde su panel, o la app con `POST /api/app/logout` (revoca solo ese enlace). Si el evento deja de estar publicado, responde `404`.
 5. Mientras haya un enlace con `results:write` activo y los resultados estén abiertos, la web **no deja borrar resultados** del evento (error `connected_event`
    en la base): ciérralos, o revoca el enlace de escritura. Hoy la web no tiene un botón para borrarlos; el candado cubre cualquier otro camino.
-6. **Regenerar (KIN-843).** Si el enlace ya se usó, se perdió o hay que reemplazarlo, el organizador pulsa *Regenerar* en ese enlace (panel del evento → Enlaces). En UNA transacción
-   (`regenerate_event_connection`, migración 0070) se **revoca ese enlace** y se crea otra invitación con las reglas de siempre (un solo uso, 72 h, mismos permisos, hasta 5 activos, un
-   solo escritor). Qué pasa con lo anterior: una invitación sin canjear deja de servir al instante; **una App ya conectada con ese enlace pierde el acceso al instante** (su token se
-   revoca: la siguiente llamada responde `401 invalid_token`) y se reconecta con el código nuevo; lo que ya envió no se pierde. Si algo falla (límite, otro escritor, evento sin publicar)
-   no se revoca nada. Un enlace ya revocado no se regenera. Límite: a lo más 10 enlaces nuevos por evento en una hora (`rate_limited`). El código nuevo se muestra una sola vez; en la base
-   solo queda su hash. No cambia ningún endpoint de la App: el contrato de `POST /api/app/conexion` sigue igual, y los equipos que entran con correo y contraseña (`/api/app/login`) no se tocan.
+6. **Código nuevo (KIN-843, KIN-866).** El panel del evento (Compartir → App en otra computadora) maneja UN enlace por evento con un solo control: *Generar código* (sin enlace), *Código nuevo* (invitación sin usar o perdida) o
+   *Desconectar y generar código nuevo* (App ya conectada, con aviso en pantalla). En UNA transacción (`replace_event_connection`, migración 0074) se **revoca el enlace escritor activo** del evento (si lo hay) y se crea otra
+   invitación con las reglas de siempre (un solo uso, 72 h, mismos permisos). Así ya no existe el callejón `writer_exists` al volver a generar tras perder el código. Qué pasa con lo anterior: una invitación sin canjear deja de servir al
+   instante; **una App ya conectada con ese enlace pierde el acceso al instante** (su token se revoca: la siguiente llamada responde `401 invalid_token`) y se reconecta con el código nuevo; lo que ya envió no se pierde. Los enlaces de solo
+   lectura no se tocan. Si algo falla no se revoca nada. Errores: `not_found` (no es del organizador), `not_published`, `event_closed` (pasaron 7 días de la fecha del evento: la App ya no podría canjear el código, así que no se
+   genera), `rate_limited` (a lo más 10 enlaces nuevos por evento en una hora). El código nuevo se muestra una sola vez; en la base solo queda su hash. `regenerate_event_connection` (0070) sigue existiendo pero el panel ya no la usa.
+   No cambia ningún endpoint de la App: el contrato de `POST /api/app/conexion` sigue igual, y los equipos que entran con correo y contraseña (`/api/app/login`) no se tocan.
 
 Qué responde cada endpoint con un token de evento:
 

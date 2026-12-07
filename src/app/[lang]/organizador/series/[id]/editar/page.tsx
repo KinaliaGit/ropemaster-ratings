@@ -26,7 +26,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/series/[i
             <div className="page">
               <BackLink href={`/${lang}/organizador/series/${id}`}>{x.name}</BackLink>
               <h1 className="mt-2 text-3xl font-semibold">{f.editTitle}</h1>
-              <p role="note" data-testid="series-inherit-notice" className="mt-3 rounded-2xl bg-sand p-4 text-sm">{f.inheritNotice(events.length)}</p>
+              <p role="note" data-testid="series-inherit-notice" className="mt-3 rounded-2xl bg-sand p-4 text-sm">{t.org.series.inheritNotice(events.length)}</p>
               <SeriesForm
                 lang={lang} labels={{ ...f, errors: { ...t.org.form.errors, ...f.errors } }} capLabels={pickCapacityLabels(t.org.form)} arenas={arenas} arenaLabels={t.org.arenas.picker}
                 initial={{ slug: x.id, name: x.name, description: x.description, startDate: x.startDate, endDate: x.endDate, arenaId: tpl.arenaId, city: tpl.city, venue: tpl.venue, capacity: tpl.capacity, capacityHeaders: tpl.capacityHeaders, capacityHeelers: tpl.capacityHeelers, categories: tpl.categories, paymentInfo: tpl.paymentInfo, rounds: tpl.rounds, shortGo: tpl.shortGo, visibility: tpl.visibility, drawType: tpl.drawType, shotsPerPackage: tpl.shotsPerPackage, maxTeamRating: tpl.maxTeamRating }}

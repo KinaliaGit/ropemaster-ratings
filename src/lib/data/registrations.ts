@@ -112,23 +112,23 @@ export async function getEventsRoleRoom(eventUuids: string[]): Promise<Record<st
   return out;
 }
 
-export type EventRegistration = { id: string; roperId: string; name: string; category: string; role: string | null; packages: number; paymentStatus: string; paymentMethod: string | null; amountCents: number; email: string | null };
+export type EventRegistration = { id: string; roperId: string; name: string; category: string; role: string | null; packages: number; paymentStatus: string; paymentMethod: string | null; amountCents: number; paidAt: string | null; email: string | null };
 
 // Inscritos de un evento del organizador. El correo solo llega si es organizador verificado (la base lo decide).
 export async function listEventRegistrations(eventUuid: string): Promise<EventRegistration[]> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.from("registrations")
-    .select("id, roper_id, payment_status, payment_method, amount_cents, role, packages, event_categories(name), ropers!roper_id(full_name)")
+    .select("id, roper_id, payment_status, payment_method, amount_cents, paid_at, role, packages, event_categories(name), ropers!roper_id(full_name)")
     .eq("event_id", eventUuid).order("created_at", { ascending: true });
   if (error) throw new Error(`No se pudieron leer los inscritos: ${error.message}`);
-  type Row = { id: string; roper_id: string; payment_status: string; payment_method: string | null; amount_cents: number; role: string | null; packages: number; event_categories: { name: string } | null; ropers: { full_name: string } | null };
+  type Row = { id: string; roper_id: string; payment_status: string; payment_method: string | null; amount_cents: number; paid_at: string | null; role: string | null; packages: number; event_categories: { name: string } | null; ropers: { full_name: string } | null };
   const rows = data as unknown as Row[];
   const ids = [...new Set(rows.map((r) => r.roper_id))];
   const { data: contacts } = ids.length ? await supabase.from("roper_contacts").select("roper_id, email").in("roper_id", ids) : { data: [] };
   const emails = new Map((contacts ?? []).map((c) => [c.roper_id, c.email]));
   return rows.map((r) => ({
     id: r.id, roperId: r.roper_id, name: r.ropers?.full_name ?? "—", category: r.event_categories?.name ?? "", role: r.role, packages: r.packages ?? 1,
-    paymentStatus: r.payment_status, paymentMethod: r.payment_method, amountCents: r.amount_cents, email: emails.get(r.roper_id) ?? null,
+    paymentStatus: r.payment_status, paymentMethod: r.payment_method, amountCents: r.amount_cents, paidAt: r.paid_at, email: emails.get(r.roper_id) ?? null,
   }));
 }
 

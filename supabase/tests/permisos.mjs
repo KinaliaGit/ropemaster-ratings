@@ -284,6 +284,46 @@ await as("authenticated", P2, `select public.confirm_stripe_payment('${REG}','cs
 await as("anon", null, `select public.confirm_stripe_payment('${REG}','cs_x',100)`, "anónimo NO confirma pagos de Stripe", "deny");
 await as("service_role", null, `select public.confirm_stripe_payment('${REG}','cs_1',120000)`, "el servidor SÍ confirma (idempotente, mismo id)", "some");
 await db.exec(`update registrations set payment_status = 'pendiente', payment_method = null, provider_payment_id = null where id = '${REG}'`);
+// KIN-888: cobro por persona (las dos inscripciones de quien corre ambos lados, en una sola operación)
+console.log("— Cobro por persona (0075)");
+{
+  const BOTH = "9e000000-0000-0000-0000-000000000002";
+  await db.exec(`insert into registrations (id, event_id, roper_id, category_id) values ('${BOTH}','${EV}','22222222-0000-0000-0000-000000000002','${CAT2}')`);
+  const pair = `array['${REG}','${BOTH}']::uuid[]`;
+  const state = async () => (await db.query(`select id, payment_status s, payment_method m, paid_at::text t from registrations where id in ('${REG}','${BOTH}') order by id`)).rows;
+  const verify = async (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+  const pay = async (list, method) => {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${A}', false); set role authenticated`);
+    try { return (await db.query(`select public.set_person_payment(${list}, ${method ? `'${method}'` : "null"}) n`)).rows[0].n; }
+    finally { await db.exec("reset role"); }
+  };
+  await as("authenticated", P2, `select public.set_person_payment(${pair},'efectivo')`, "el participante NO se cobra a sí mismo", "deny");
+  await as("authenticated", B, `select public.set_person_payment(${pair},'efectivo')`, "otro organizador NO cobra en un evento ajeno", "deny");
+  await as("anon", null, `select public.set_person_payment(${pair},'efectivo')`, "anónimo NO cobra", "deny");
+  await as("authenticated", A, `select public.set_person_payment(${pair},'tarjeta')`, "método inválido se rechaza", "deny");
+  await as("authenticated", A, `select public.set_person_payment('{}'::uuid[],'efectivo')`, "una lista vacía se rechaza", "deny");
+  await as("authenticated", A, `select public.set_person_payment(array['${REG}','${BOTH}',gen_random_uuid()]::uuid[],'efectivo')`, "con una inscripción que no existe no se cobra ninguna", "deny");
+  const [someoneElse] = (await db.query(`select id from registrations where event_id = '${EV}' and roper_id <> '22222222-0000-0000-0000-000000000002' limit 1`)).rows;
+  await as("authenticated", A, `select public.set_person_payment(array['${REG}','${someoneElse.id}']::uuid[],'efectivo')`, "no junta inscripciones de dos personas", "deny");
+  await verify("tras los rechazos las dos siguen pendientes", (await state()).every((r) => r.s === "pendiente"));
+
+  await verify("un clic cobra las dos", (await pay(pair, "efectivo")) === 2);
+  const first = await state();
+  await verify("quedan pagadas en efectivo con la MISMA hora (así se reconoce el clic)", first.every((r) => r.s === "pagado" && r.m === "efectivo") && first[0].t === first[1].t);
+  await verify("repetir (doble clic), aun con otra forma de pago, no cambia nada", (await pay(pair, "transferencia")) === 0 && JSON.stringify(await state()) === JSON.stringify(first));
+  await verify("deshacer regresa las dos", (await pay(pair, null)) === 2 && (await state()).every((r) => r.s === "pendiente" && r.m === null && r.t === null));
+  await verify("repetir el deshacer no hace nada", (await pay(pair, null)) === 0);
+
+  await db.exec(`update registrations set payment_status = 'pagado', payment_method = 'stripe', provider_payment_id = 'cs_p', paid_at = now() where id = '${REG}'`);
+  const online = (await state())[0];
+  await verify("con un rol pagado en línea cobra solo el otro", (await pay(pair, "transferencia")) === 1 && (await state())[1].m === "transferencia");
+  await verify("el pago en línea queda intacto", JSON.stringify((await state())[0]) === JSON.stringify(online));
+  await verify("deshacer no toca el pago en línea, ni mandándolo", (await pay(pair, null)) === 1 && JSON.stringify((await state())[0]) === JSON.stringify(online) && (await state())[1].s === "pendiente");
+
+  await db.exec(`update registrations set payment_status = 'reembolsado', payment_method = null, provider_payment_id = null where id = '${REG}'`);
+  await verify("una reembolsada no se vuelve a cobrar", (await pay(pair, "efectivo")) === 1 && (await state())[0].s === "reembolsado");
+  await db.exec(`delete from registrations where id = '${BOTH}'; update registrations set payment_status = 'pendiente', payment_method = null, paid_at = null where id = '${REG}'`);
+}
 // instrucciones de pago
 await as("authenticated", A, `insert into event_payment_info (event_id, instructions) values ('${EV}', 'CLABE 012345678901234567 · Banco X · Juan Pérez')`, "el organizador escribe las instrucciones de pago", "some");
 await as("authenticated", P2, `select instructions from event_payment_info where event_id = '${EV}'`, "un INSCRITO ve las instrucciones", "some");
@@ -3580,4 +3620,4 @@ console.log("- Plantilla de series ampliada: rondas, visibilidad y avanzado (007
 
 console.log(failures ? `\n${failures} comprobación(es) FALLARON` : "\nTodas las comprobaciones de permisos pasan");
 process.exit(failures ? 1 : 0);
-
+

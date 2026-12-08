@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_PASSWORD, MIN_PASSWORD, isEmailShape, isRecoveryType, recoveryDestination, resetLang, resetUpdateError, validateNewPassword, isChoosingPassword, recoveryHold } from "../src/lib/password-reset.ts";
+import { MAX_PASSWORD, MIN_PASSWORD, isEmailShape, isRecoveryType, recoveryDestination, resetLang, resetUpdateError, validateNewPassword, isChoosingPassword, recoveryHold, recoveryBlocksApi } from "../src/lib/password-reset.ts";
 
 test("la contraseña nueva pide 8 a 72 caracteres y que las dos coincidan", () => {
   assert.equal(validateNewPassword("a".repeat(MIN_PASSWORD), "a".repeat(MIN_PASSWORD)), null);
@@ -55,4 +55,9 @@ test("KIN-838: sin guardar la contraseña, las demás páginas regresan a elegir
   for (const p of ["/es", "/es/organizador", "/es/entrar", "/es/recuperar", "/es/eventos/x"]) assert.equal(recoveryHold(p), "/es/recuperar/nueva");
   assert.equal(recoveryHold("/en/mi-cuenta"), "/en/recuperar/nueva");
   for (const p of ["/es/recuperar/nueva", "/en/terminos", "/es/privacidad", "/api/avisos", "/auth/confirm", "/eventos/x"]) assert.equal(recoveryHold(p), null);
+});
+
+test("KIN-877: con la recuperación sin terminar, las API que usan la sesión web se rechazan; las demás no", () => {
+  for (const p of ["/api/avisos", "/api/checkout", "/api/organizador/stripe", "/api/organizador/eventos/x/poster", "/api/eventos/x/en-vivo", "/api/eventos/x/inscritos", "/api/eventos/x/resultados/y/rondas"]) assert.equal(recoveryBlocksApi(p), true, p);
+  for (const p of ["/api/app/login", "/api/app/eventos", "/api/app/eventos/x/en-vivo", "/api/stripe/webhook", "/api/ranking", "/api/directorio", "/api/participantes/x/resultados", "/api/avisosx", "/auth/confirm", "/es/recuperar/nueva"]) assert.equal(recoveryBlocksApi(p), false, p);
 });

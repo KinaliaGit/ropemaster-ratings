@@ -61,3 +61,9 @@ export function recoveryHold(pathname: string): string | null {
   if (!page || /^\/(recuperar\/nueva|terminos|privacidad)\/?$/.test(page[2] ?? "")) return null;
   return `/${page[1]}/recuperar/nueva`;
 }
+
+/**
+ * KIN-877: las rutas `/api` que leen con la sesión web. Con una recuperación sin terminar responden 401. No entran las que no usan sesión
+ * (ranking, directorio, historial), las de la app de escritorio (`/api/app/*`, con su propio token) ni el aviso de pagos de Stripe.
+ */
+export const recoveryBlocksApi = (pathname: string) => /^\/api\/(avisos|checkout|organizador|eventos)(\/|$)/.test(pathname);

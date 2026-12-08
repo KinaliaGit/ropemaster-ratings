@@ -73,10 +73,10 @@ export function guardBatchEvent(grant: EventGrant | null, items: unknown[]): Res
 }
 
 export type ConnectFailure = { ok: false; status: 400 | 413 | 426; code: string; error: string };
-export type ConnectInput = { ok: true; invite: string; device: unknown };
+export type ConnectInput = { ok: true; invite: string; device: unknown; eventId: string | null };
 const fail = (status: ConnectFailure["status"], code: string, error: string): ConnectFailure => ({ ok: false, status, code, error });
 
-/** Cuerpo de POST /api/app/conexion: { contract_version, invite, device_name? }. */
+/** Cuerpo de POST /api/app/conexion: { contract_version, invite, device_name?, event_id? }. */
 export function parseConnectBody(text: string, contractVersion: number): ConnectInput | ConnectFailure {
   if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return fail(413, "payload_too_large", "El cuerpo es demasiado grande.");
   let data: unknown;
@@ -90,7 +90,10 @@ export function parseConnectBody(text: string, contractVersion: number): Connect
   if (typeof body.invite !== "string") return fail(400, "invalid_field", "invite debe ser texto.");
   const invite = body.invite.trim();
   if (!isInviteToken(invite) || invite.length < 20 || invite.length > 100) return fail(400, "invalid_field", "La invitación no tiene el formato esperado.");
-  return { ok: true, invite, device: body.device_name };
+  // `event_id` (KIN-892): la app reconecta UN evento y no quiere gastar un código de otro. Si no es texto con forma de uuid, es un error.
+  if (body.event_id === undefined || body.event_id === null) return { ok: true, invite, device: body.device_name, eventId: null };
+  if (!isUuid(body.event_id)) return fail(400, "invalid_field", "event_id debe ser un uuid.");
+  return { ok: true, invite, device: body.device_name, eventId: body.event_id.toLowerCase() };
 }
 
 /** Extrae la invitación de lo que pegó el operador: el enlace completo (`…#rmi_…`, `…?invite=rmi_…`) o solo el código. */

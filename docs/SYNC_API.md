@@ -41,7 +41,7 @@ contraseña (por ejemplo, la persona que captura en la arena). Decisiones en KIN
 
 1. El organizador crea el enlace en el panel (*App local → Enlaces por evento*): elige el evento (solo `publicado` o `finalizado`), para quién es y los permisos.
    La web entrega una **invitación** (`rmi_…`) que se muestra una sola vez. Es de un solo uso y **vence a las 72 h**. En la base solo queda su hash.
-2. La app (o el operador) la canjea sin `Authorization`: `POST /api/app/conexion` con `{ contract_version, invite, device_name? }`
+2. La app (o el operador) la canjea sin `Authorization`: `POST /api/app/conexion` con `{ contract_version, invite, device_name?, event_id? }`
    (ejemplos: `sync-examples/conexion.request.json` y `conexion.response.json`). Responde el **token del evento** (`rme_…`, también una sola vez), el evento,
    los `scopes` y `expires_at`. Con ese token se usa `Authorization: Bearer <token>` como siempre.
 3. Permisos (`scopes`): `event:read` (siempre: ver el evento, sus inscritos y quién ya pagó), `results:write` (subir resultados, cerrar y reabrir)
@@ -73,6 +73,11 @@ Códigos nuevos: `403 scope_denied` (el token no tiene el permiso o la ruta no a
 uno que dejó de ser público: no se distinguen). Al canjear: `401 invalid_invite` cuando la invitación no existe, ya se usó, venció, se revocó o su evento ya no está publicado
 (todos se ven igual y gastan el límite de intentos: 20 por IP en 5 minutos, `429 rate_limited` con `Retry-After`); además `400`, `413` (más de 4 KB) y `426` como en el login.
 La respuesta 200 incluye `organizer` (id y nombre del dueño del evento).
+
+**`event_id` al reconectar (KIN-892).** Cuando la app vuelve a conectar un evento que ya tiene, manda su `event_id`. Si la invitación todavía sirve pero es de
+**otro** evento, la web responde `409 invite_other_event` con `event: { id, name }` y **no la canjea** (sigue sirviendo para su evento, y no gasta el límite de
+intentos). Una invitación que ya no sirve responde `401 invalid_invite` como siempre. Sin `event_id` nada cambia. Campo agregado sin subir `contract_version`:
+una web anterior lo ignora y canjea, y la app descarta ese acceso al ver que el evento no es el suyo.
 
 ## `POST /api/app/logout`
 `Authorization: Bearer <token>`. Revoca **solo** el token con el que se llama (ese equipo, o ese enlace si es un token de evento). Siempre responde `200 { "ok": true, "revoked": <boolean> }`:

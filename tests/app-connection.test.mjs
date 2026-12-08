@@ -70,7 +70,16 @@ test("guardBatchEvent: todo el lote debe ser del evento; uno ajeno, sin event_id
 test("parseConnectBody: cuerpo válido devuelve la invitación y el nombre del equipo sin limpiar", () => {
   const invite = newInviteToken();
   const r = parseConnectBody(JSON.stringify({ contract_version: 1, invite: `  ${invite} `, device_name: "Laptop" }), 1);
-  assert.deepEqual(r, { ok: true, invite, device: "Laptop" });
+  assert.deepEqual(r, { ok: true, invite, device: "Laptop", eventId: null });
+});
+
+test("parseConnectBody: event_id opcional (KIN-892), en minúsculas y solo con forma de uuid", () => {
+  assert.equal(parseConnectBody(body({ event_id: EV.toUpperCase() }), 1).eventId, EV);
+  assert.equal(parseConnectBody(body({ event_id: null }), 1).eventId, null);
+  for (const bad of ["no-es-uuid", 5, ""]) {
+    const r = parseConnectBody(body({ event_id: bad }), 1);
+    assert.deepEqual([r.ok, r.status, r.code], [false, 400, "invalid_field"], String(bad));
+  }
 });
 
 test("parseConnectBody: errores con su código", () => {

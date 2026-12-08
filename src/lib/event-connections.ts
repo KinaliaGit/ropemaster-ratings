@@ -33,6 +33,15 @@ export async function replaceEventInvite(organizer: string, eventId: string, lab
   return { invite, id: data as string };
 }
 
+/** Evento de una invitación que todavía se puede canjear, SIN gastarla (KIN-892). null si no existe, ya se usó, venció o se revocó. */
+export async function pendingInviteEventId(invite: string): Promise<string | null> {
+  const { data, error } = await db().from("event_connections").select("event_id")
+    .eq("invite_hash", hashToken(invite)).is("redeemed_at", null).is("revoked_at", null).gt("invite_expires_at", new Date().toISOString())
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo leer la invitación (${error.code ?? "error"})`);
+  return (data as { event_id: string } | null)?.event_id ?? null;
+}
+
 export type Redeemed = { token: string; eventId: string; organizerId: string; scopes: string[]; expiresAt: string };
 
 /** Canjea una invitación por el token del evento. null si no existe, ya se usó, venció, se revocó o el evento ya no está publicado. */

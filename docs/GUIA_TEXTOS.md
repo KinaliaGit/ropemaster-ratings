@@ -18,7 +18,7 @@ La pantalla debe entenderse sola. Un texto explicativo es el último recurso, no
 2. **Resolverlo con el diseño.** Un buen valor por defecto, ocultar lo que no aplica, una etiqueta más clara.
 3. **Mostrarlo solo cuando importa.** Al elegir la opción o al fallar, no siempre.
 4. **Guardarlo tras un «¿?»** si solo lo necesita quien tiene la duda (como el rating).
-5. **Escribirlo** en una sola frase.
+5. **Escribirlo** lo más corto posible.
 
 | En lugar de | Haz |
 |---|---|
@@ -48,7 +48,7 @@ Máximo **un** aviso a la vez en una pantalla. Colores: rojo, algo falló o se v
 |---|---|
 | Botón | 3 palabras |
 | Título | 6 palabras |
-| Ayuda de campo | 1 frase, 60 caracteres |
+| Ayuda de campo | hasta 2 frases cortas, 80 caracteres |
 | Error o aviso | 2 frases, 100 caracteres |
 | Confirmación | título + 2 frases |
 
@@ -63,7 +63,7 @@ En el diccionario en español hay 172 textos de más de 60 caracteres, 62 de má
 |---|---|---|
 | `enroll.packagesSidesHint` | 240 caracteres | «Elige al menos 1 paquete de {shots} tiros. Cada lado es una inscripción.» |
 | `org.form.closesHint` | 236 caracteres | «Cierran al terminar ese día o a la hora del evento. Tú puedes inscribir a mano.» |
-| `org.share.publishedPrivateText` | 208 caracteres | «Solo lo ven tus invitados. Agrégalos en «Invitaciones».» |
+| `org.share.publishedPrivateText` | 208 caracteres | «Solo lo ven tus invitados. Agrégalos en Invitaciones.» |
 | `org.invites.form.suggest.hint` | 170 caracteres | Quitar: las sugerencias aparecen solas |
 | `enroll.pendingNote` | 168 caracteres | «Apartamos tu lugar. Puedes cancelar mientras no pagues.» |
 | `org.poster.hint` | 166 caracteres | «También quedará como portada del evento.» |

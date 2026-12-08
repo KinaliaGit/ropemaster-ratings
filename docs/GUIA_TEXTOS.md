@@ -3,15 +3,77 @@
 **Estado: propuesta, pendiente de aprobación del equipo.** Revisado: diccionarios de la web (`src/dictionaries/`, unas 1,500 entradas por idioma) y los
 correos de invitación y de aviso. **No revisado:** los textos legales y la App (`demoapp`). Esta guía no cambia ningún texto: eso va en KIN-913 a KIN-916.
 
-Índice: [1. Antes de escribir](#1-antes-de-escribir) · [2. Voz](#2-voz) · [3. Escritura](#3-reglas-de-escritura) · [4. Formatos](#4-fechas-horas-dinero-y-tiempos) ·
+Índice: [0. Menos texto](#0-lo-primero-menos-texto-y-menos-avisos) · [1. Antes de escribir](#1-antes-de-escribir) · [2. Voz](#2-voz) · [3. Escritura](#3-reglas-de-escritura) · [4. Formatos](#4-fechas-horas-dinero-y-tiempos) ·
 [5. Glosario](#5-glosario) · [6. Acciones](#6-acciones) · [7. Estados](#7-estados) · [8. Por tipo de texto](#8-por-tipo-de-texto) ·
 [9. Información obligatoria](#9-información-que-no-puede-faltar) · [10. Dónde viven](#10-dónde-viven-los-textos) · [11. Variantes de hoy](#11-variantes-que-hay-hoy) ·
 [12. Cómo aplicarla](#12-cómo-aplicarla) · [13. Decisiones pendientes](#13-decisiones-pendientes)
+
+## 0. Lo primero: menos texto y menos avisos
+
+La pantalla debe entenderse sola. Un texto explicativo es el último recurso, no el primero.
+
+### Antes de escribir una explicación, en este orden
+
+1. **Quitarla.** ¿El título, la etiqueta o el botón ya lo dicen?
+2. **Resolverlo con el diseño.** Un buen valor por defecto, ocultar lo que no aplica, una etiqueta más clara.
+3. **Mostrarlo solo cuando importa.** Al elegir la opción o al fallar, no siempre.
+4. **Guardarlo tras un «¿?»** si solo lo necesita quien tiene la duda (como el rating).
+5. **Escribirlo** en una sola frase.
+
+| En lugar de | Haz |
+|---|---|
+| Ayuda que explica un límite («No puede ser después del evento») | No dejar elegir esa fecha, o decirlo solo si falla |
+| Ayuda que dice qué pasa al dejar vacío | El valor visible en el campo («Sin límite») |
+| Aviso de que algo no está disponible | Ocultar la opción; si debe verse, desactivarla con el motivo en pocas palabras |
+| Confirmar una acción que se puede revertir | Hacerla y ofrecer «Deshacer» (requiere desarrollo si no existe) |
+| Instrucciones de cómo usar una lista o un buscador | Nada |
+
+### Cuándo sí poner un aviso o pedir confirmación
+
+Solo si pasa al menos una de estas cosas:
+
+- No se puede deshacer.
+- Involucra dinero.
+- Afecta a otras personas (se les avisa, pierden acceso o su lugar).
+- Cambia quién puede ver algo.
+- Algo falló y la persona tiene que actuar.
+
+Si no, no hay aviso. Un éxito que ya se ve en pantalla tampoco necesita mensaje.
+
+Máximo **un** aviso a la vez en una pantalla. Colores: rojo, algo falló o se va a eliminar; ámbar, requiere atención; neutro, todo lo demás.
+
+### Largo máximo
+
+| Texto | Máximo |
+|---|---|
+| Botón | 3 palabras |
+| Título | 6 palabras |
+| Ayuda de campo | 1 frase, 60 caracteres |
+| Error o aviso | 2 frases, 100 caracteres |
+| Confirmación | título + 2 frases |
+
+Pasarse solo se vale para conservar la información de la sección 9, los textos legales y los correos.
+
+### Punto de partida
+
+En el diccionario en español hay 172 textos de más de 60 caracteres, 62 de más de 100 y 24 de más de 150. Estos son ejemplos de cómo recortar
+(son propuestas: cada una necesita revisar su pantalla antes de aplicarse):
+
+| Clave | Hoy | Propuesto |
+|---|---|---|
+| `enroll.packagesSidesHint` | 240 caracteres | «Elige al menos 1 paquete de {shots} tiros. Cada lado es una inscripción.» |
+| `org.form.closesHint` | 236 caracteres | «Cierran al terminar ese día o a la hora del evento. Tú puedes inscribir a mano.» |
+| `org.share.publishedPrivateText` | 208 caracteres | «Solo lo ven tus invitados. Agrégalos en «Invitaciones».» |
+| `org.invites.form.suggest.hint` | 170 caracteres | Quitar: las sugerencias aparecen solas |
+| `enroll.pendingNote` | 168 caracteres | «Apartamos tu lugar. Puedes cancelar mientras no pagues.» |
+| `org.poster.hint` | 166 caracteres | «También quedará como portada del evento.» |
 
 ## 1. Antes de escribir
 
 Revisa esto con cada texto nuevo o cambiado:
 
+- [ ] ¿Hace falta este texto, o el diseño puede resolverlo (sección 0)?
+- [ ] Si es un aviso, ¿cumple uno de los casos que lo justifican?
 - [ ] ¿Usa las palabras del glosario?
 - [ ] ¿Sobra algo que el título o el botón ya dicen?
 - [ ] ¿La persona sabe qué pasó y qué puede hacer?
@@ -190,7 +252,7 @@ Concuerdan con lo que describen: evento (masculino), serie e inscripciones (feme
 | Tipo | Patrón | Ejemplo |
 |---|---|---|
 | Título de pantalla | Nombre de la cosa, sin verbo si es una lista | Pagos · Editar evento |
-| Subtítulo | Solo si agrega algo que el título no dice | |
+| Subtítulo | Por defecto no lleva | |
 | Etiqueta de campo | Sustantivo, sin dos puntos | Nombre del evento |
 | Ayuda de campo | Una frase: qué pasa si lo llenas o lo dejas vacío | Vacío = sin límite. |
 | Campo obligatorio | Marcar lo opcional, no repetir «obligatorio» en cada campo | (opcional) |
@@ -213,7 +275,7 @@ Concuerdan con lo que describen: evento (masculino), serie e inscripciones (feme
 
 ## 9. Información que no puede faltar
 
-Acortar un texto nunca quita estos datos.
+Acortar un texto nunca quita estos datos. Se dicen **en el momento de decidir** (la confirmación o el error), no repetidos antes en la pantalla.
 
 **Al eliminar o sacar:** qué se elimina (con su nombre) y qué se va con ello; si se puede deshacer; a quién se avisa y si verá el motivo; si hay dinero pagado y cómo se devuelve.
 
@@ -271,18 +333,19 @@ Al revisar KIN-913 a KIN-916 hay que buscar también textos escritos dentro de c
 ## 12. Cómo aplicarla
 
 1. El equipo responde la sección 13 y aprueba el glosario.
-2. Primero los errores que confunden (verbos de eliminar, arena/lugar, mensaje técnico).
-3. Después, por pantalla: KIN-913 y KIN-914 (web), KIN-915 y KIN-916 (App).
-4. Cada PR con textos usa la lista de la sección 1.
-5. Para que no regresen las variantes: una prueba automática que falle si un diccionario usa una palabra de la columna «No usar». **Todavía no existe** y no está en KIN-909.
+2. Quitar y recortar (sección 0), empezando por los textos de más de 150 caracteres.
+3. Después los errores que confunden (verbos de eliminar, arena/lugar, mensaje técnico).
+4. Luego, por pantalla: KIN-913 y KIN-914 (web), KIN-915 y KIN-916 (App).
+5. Cada PR con textos usa la lista de la sección 1.
+6. Para que no regresen las variantes: una prueba automática que falle si un diccionario usa una palabra de la columna «No usar». **Todavía no existe** y no está en KIN-909.
 
 ### Ejemplo completo: eliminar un evento
 
 | Parte | Hoy | Propuesto |
 |---|---|---|
-| Título | Borrar este evento | ¿Eliminar este evento? |
-| Explicación | Borrar el evento es definitivo: se borran también sus inscripciones y se libera el cupo. Lo que pasó queda registrado para auditoría. | Se eliminan también sus inscripciones y se libera el cupo. No se puede deshacer. Queda un registro para auditoría. |
-| Aviso | Se avisará a los 3 inscritos, dentro de la web y por correo, con el motivo. | Igual |
+| Título | Borrar este evento | ¿Eliminar «Fecha 1»? |
+| Explicación | Borrar el evento es definitivo: se borran también sus inscripciones y se libera el cupo. Lo que pasó queda registrado para auditoría. | Se eliminan sus inscripciones. No se puede deshacer. |
+| Aviso | Se avisará a los 3 inscritos, dentro de la web y por correo, con el motivo. | Avisaremos a los 3 inscritos con tu motivo. |
 | Botón | Borrar definitivamente | Eliminar evento |
 
 ## 13. Decisiones pendientes
@@ -294,6 +357,7 @@ Al revisar KIN-913 a KIN-916 hay que buscar también textos escritos dentro de c
 5. «Equipo» significa cabecero + pialador y también computadora conectada. ¿Se cambia el segundo por «computadora»?
 6. En una serie, ¿se puede llamar «fecha» a cada evento (hoy es el nombre por defecto)?
 7. ¿Qué términos usa la App que no estén aquí?
+8. Al eliminar un evento, ¿hay que seguir diciendo que se libera el cupo y que queda un registro para auditoría?
 
 ### Aprobación
 

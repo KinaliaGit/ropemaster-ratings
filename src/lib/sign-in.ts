@@ -4,3 +4,12 @@ export function signedInDestination(lang: "es" | "en", accountRole: "organizador
   if (typeof next === "string" && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") && !/^\/(es|en)\/entrar(?![^/?#])/.test(next)) return next;
   return `/${lang}/${accountRole === "organizador" && asked !== "participante" ? "organizador" : "mi-cuenta"}`;
 }
+
+/**
+ * KIN-877: qué error se muestra cuando Supabase no deja entrar. Sin respuesta (red caída) o con falla del servidor no se culpa a la contraseña:
+ * `generic` es «No se pudo completar. Intenta de nuevo.».
+ */
+export function signInError(error: { name?: string; status?: number; message?: string } | null | undefined): "unconfirmed" | "generic" | "invalid" {
+  if (error?.name === "AuthRetryableFetchError" || (error?.status ?? 0) >= 500) return "generic";
+  return /confirm/i.test(error?.message ?? "") ? "unconfirmed" : "invalid";
+}

@@ -5,16 +5,16 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { cancelRecovery, setNewPassword } from "@/lib/auth-actions";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 import { MAX_PASSWORD, MIN_PASSWORD } from "@/lib/password-reset";
+import { hasPendingRecovery } from "@/lib/recovery";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 const field = "mt-1 w-full rounded-xl border border-line bg-white px-4 py-2.5 outline-none focus:border-ink";
 
-// Elegir la contraseña nueva (KIN-601). Se llega por el enlace del correo, que dejó la sesión; sin sesión (enlace ya usado o vencido) se pide otro.
+// Elegir la contraseña nueva (KIN-601). Se llega por el enlace del correo, que deja un permiso pendiente (no una sesión, KIN-877); sin él ni sesión se pide otro.
 async function Form({ props }: { props: PageProps<"/[lang]/recuperar/nueva"> }) {
   await connection();
   const lang = await resolveLang(props.params);
-  const { data } = await (await createServerSupabase()).auth.getUser();
-  if (!data.user) redirect(`/${lang}/recuperar?error=expired`);
+  if (!(await hasPendingRecovery()) && !(await (await createServerSupabase()).auth.getUser()).data.user) redirect(`/${lang}/recuperar?error=expired`);
   const r = getDictionary(lang).recovery;
   const sp = await props.searchParams;
   const errors: Record<string, string> = { short: r.errorShort, long: r.errorLong, mismatch: r.errorMismatch, same: r.errorSame, weak: r.errorWeak };

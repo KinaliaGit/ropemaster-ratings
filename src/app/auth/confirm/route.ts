@@ -1,12 +1,12 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { ensureProfile } from "@/lib/account";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { isRecoveryType, recoveryDestination, RECOVERY_COOKIE } from "@/lib/password-reset";
+import { isRecoveryType, recoveryDestination } from "@/lib/password-reset";
+import { startRecovery } from "@/lib/recovery";
 
 // Enlace del correo de confirmación (y el de recuperar la contraseña, `type=recovery`). Acepta el formato con `token_hash` (plantilla de correo propia) y el de `code` (PKCE).
-// Confirma, deja la sesión iniciada, crea el perfil si hace falta y lleva a su espacio.
+// La confirmación del registro confirma, deja la sesión iniciada, crea el perfil si hace falta y lleva a su espacio.
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const lang = url.searchParams.get("lang") === "en" ? "en" : "es";
@@ -14,17 +14,14 @@ export async function GET(request: Request) {
   const type = url.searchParams.get("type") as EmailOtpType | null;
   const code = url.searchParams.get("code");
 
-  const supabase = await createServerSupabase();
-  // KIN-601: el enlace de «olvidé mi contraseña» deja la sesión y lleva a elegir la nueva; nunca a «bienvenido» ni al panel.
+  // KIN-601: el enlace de «olvidé mi contraseña» lleva a elegir la nueva; nunca a «bienvenido» ni al panel.
+  // KIN-877: no inicia sesión (se abre al guardar), y si el navegador tenía una abierta se cierra para no mostrarla junto al formulario.
   if (isRecoveryType(type)) {
-    let verified = false;
-    if (tokenHash) verified = !(await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash })).error;
-    else if (code) verified = !(await supabase.auth.exchangeCodeForSession(code)).error;
-    // KIN-838: se anota que falta guardar la contraseña; mientras, la web no deja usar la sesión en otras páginas (ver proxy).
-    const userId = verified ? (await supabase.auth.getUser()).data.user?.id : undefined;
-    if (userId) (await cookies()).set(RECOVERY_COOKIE, userId, { httpOnly: true, sameSite: "lax", secure: url.protocol === "https:", path: "/", maxAge: 60 * 60 * 24 * 30 });
+    const verified = await startRecovery(tokenHash, code);
+    if (verified) await (await createServerSupabase()).auth.signOut({ scope: "local" });
     redirect(recoveryDestination(lang, verified));
   }
+  const supabase = await createServerSupabase();
   let ok = false;
   if (tokenHash && type) ok = !(await supabase.auth.verifyOtp({ type, token_hash: tokenHash })).error;
   else if (code) ok = !(await supabase.auth.exchangeCodeForSession(code)).error;

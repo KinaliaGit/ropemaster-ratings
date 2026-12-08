@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aggregateAt, finalBoardOf, goalFor, headCount, phaseOf, placeOf, ropersOf, roundBest, roundsWithTurns, teamKey, teamRounds, turnsOf } from "../src/lib/live-board.ts";
+import { aggregateAt, finalBoardOf, goalFor, headCount, phaseOf, placeOf, ropersOf, roundBest, roundsWithTurns, showsLiveTab, teamKey, teamRounds, turnsOf } from "../src/lib/live-board.ts";
 import { demoSnapshot } from "../src/lib/live-demo.ts";
 
 const team = (n, header, heeler, totalMs = null) => ({ n, header, heeler, totalMs });
@@ -86,4 +86,15 @@ test("KIN-878: la vista por equipos solo sale con el evento terminado y la foto 
   assert.equal(finalBoardOf("publicado", final), null);
   assert.equal(finalBoardOf("finalizado", live), null); // la foto se quedó a medias
   assert.equal(finalBoardOf("finalizado", null), null); // evento individual o sin foto
+});
+
+test("KIN-889: la pestaña «Sorteo y en vivo» del organizador sale mientras hay algo que seguir", () => {
+  const final = { ...live, done: 4, current: null };
+  assert.equal(showsLiveTab("publicado", "publicado", null), true); // aún sin sorteo: se ve el estado vacío
+  assert.equal(showsLiveTab("publicado", "publicado", live), true);
+  assert.equal(showsLiveTab("publicado", "finalizado", live), true); // pasó la medianoche y la app sigue capturando
+  assert.equal(showsLiveTab("publicado", "finalizado", final), false);
+  assert.equal(showsLiveTab("publicado", "finalizado", null), false);
+  assert.equal(showsLiveTab("finalizado", "finalizado", final), false);
+  assert.equal(showsLiveTab("borrador", "borrador", null), false);
 });

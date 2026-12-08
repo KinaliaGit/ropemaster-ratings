@@ -65,9 +65,6 @@ export function statusByDate<S extends string>(e: { status: S; date: string; tim
   return e.status === "publicado" && hasEventPassed(e, now) ? "finalizado" : e.status;
 }
 
-// KIN-889: ¿el evento es HOY en su zona horaria? Solo entonces sus pantallas se actualizan cada rato.
-export const isEventDay = (e: { status: string; date: string; timezone: string }, now: number = Date.now()) => e.status !== "borrador" && e.date === todayIn(e.timezone, now);
-
 // KIN-865: «En vivo» = la app está mandando resultados ahora (hay foto en vivo, KIN-787) de un evento todavía publicado. Antes (KIN-768) bastaba con que la fecha
 // fuera hoy; así un evento de hoy cuyo organizador no ha empezado, o ya dejó de compartir, seguía en «En vivo». Sin foto se queda en «Próximos».
 // `liveIds`: los `uuid` de los eventos que tienen foto en vivo (`listLiveEventIds`). Un evento cuya fecha ya pasó cuenta como finalizado (KIN-656), aunque conserve su foto final.

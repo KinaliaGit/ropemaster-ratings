@@ -5,7 +5,7 @@ import { errorText } from "@/dictionaries/error";
 
 const RETRY_MS = 15_000;
 
-// KIN-889: como las pantallas se actualizan solas, una falla pasajera del servidor puede caer en una que ya se estaba viendo.
+// KIN-889: como las pantallas piden sus datos de nuevo, una falla pasajera del servidor puede caer en una que ya se estaba viendo.
 // En vez de quedarse en el error hasta que alguien recargue, vuelve a intentar sola.
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
   const t = errorText[useParams().lang === "en" ? "en" : "es"];

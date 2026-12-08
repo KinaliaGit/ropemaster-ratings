@@ -1,4 +1,4 @@
-// KIN-889: qué pantallas se actualizan solas. Todas las que muestran datos; las de capturar (formularios, acceso) y los textos legales no,
+// KIN-889: qué pantallas piden sus datos de nuevo al volver a la pestaña. Todas las que muestran datos; las de capturar (formularios, acceso) y los textos legales no,
 // para no mover nada mientras alguien escribe.
 const STATIC_SECTIONS = ["entrar", "registro", "recuperar", "terminos", "privacidad"];
 const FORM_PAGES = ["nuevo", "nueva", "editar", "inscribirse"];

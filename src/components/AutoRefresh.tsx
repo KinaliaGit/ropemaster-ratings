@@ -3,10 +3,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { pageRefreshes } from "@/lib/auto-refresh";
 
-const REFRESH_MS = 30_000;
-
-// KIN-889: ninguna pantalla con datos se queda congelada hasta recargar. Al volver a la pestaña vuelve a pedir los datos del servidor y, si muestra un
-// evento de hoy (`data-event-today`), además cada 30 s; así el costo se concentra en el día del evento. Se actualiza sin recargar: se conservan la posición, la pestaña elegida y lo escrito. No lo hace mientras alguien escribe o tiene un cuadro abierto,
+// KIN-889: al volver a la pestaña, las pantallas con datos los piden de nuevo al servidor, para no quedarse con lo viejo hasta que alguien recargue.
+// No hay consulta periódica (costaría una visita al servidor por persona cada rato); lo que se mira en vivo ya consulta por su cuenta.
+// Se actualiza sin recargar: se conservan la posición, la pestaña elegida y lo escrito. No lo hace mientras alguien escribe o tiene un cuadro abierto,
 // ni donde la pantalla ya consulta por su cuenta (`data-self-updating`, la vista en vivo).
 export function AutoRefresh() {
   const router = useRouter();
@@ -20,9 +19,8 @@ export function AutoRefresh() {
       const online = await fetch("/logo.png", { method: "HEAD", cache: "no-store" }).then((r) => r.ok, () => false);
       if (online && !busy()) router.refresh();
     };
-    const timer = setInterval(() => { if (shown("[data-event-today]")) void refresh(); }, REFRESH_MS);
     document.addEventListener("visibilitychange", refresh);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+    return () => document.removeEventListener("visibilitychange", refresh);
   }, [pathname, router]);
 
   return null;

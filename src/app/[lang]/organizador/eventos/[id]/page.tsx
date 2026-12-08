@@ -21,7 +21,7 @@ import { deleteEvent, setEventStatus, setRegistrationOpen } from "@/lib/event-ac
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { promoteWaitlistEntry, removeRegistration, removeWaitlistEntry, setRemovalReenroll, setRemovalRefunded } from "@/lib/registration-actions";
 import { RemoveRegistrationDialog } from "@/components/RemoveRegistrationDialog";
-import { fmtDeadline, isNotOpenYet, isRegistrationOpen, isEventDay } from "@/lib/event-time";
+import { fmtDeadline, isNotOpenYet, isRegistrationOpen } from "@/lib/event-time";
 import { Gate } from "@/components/Gate";
 import { TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { listEventRegistrations, listEventRemovals, listEventWaitlist } from "@/lib/data/registrations";
@@ -181,7 +181,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const posterLabels = Object.fromEntries(Object.entries(t.org.poster).filter(([k]) => k !== "image")) as Omit<typeof t.org.poster, "image">;
   return (
           <>
-            <div className="page" data-event-today={isEventDay(e) || (snapshot !== null && viewStatus === "publicado") || undefined}>
+            <div className="page">
               {e.series ? <BackLink href={`/${lang}/organizador/series/${e.series.slug}`}>{e.series.name}</BackLink> : <BackLink href={`/${lang}/organizador`}>{t.org.ev.back}</BackLink>}
               <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">

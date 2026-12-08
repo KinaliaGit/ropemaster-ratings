@@ -26,7 +26,7 @@ async function SerieInner({ params }: { params: PageProps<"/[lang]/series/[id]">
   const privateEvents = session ? (await listPrivateEventsForViewer()).filter((e) => e.series?.slug === id) : [];
   const x = found?.series ?? (privateEvents.length > 0 ? await getSeriesRowForViewer(id) : null);
   if (!x) notFound();
-  const { main: events, privates, total } = groupSeriesEvents(found?.events ?? [], privateEvents);
+  const { main: events, privates, total } = groupSeriesEvents(found?.events ?? [], privateEvents, (e) => statusByDate(e) === "finalizado");
   if (total === 0) notFound(); // nada visible para quien visita: la serie no existe para esa persona
   const renderEvents = (list: EventItem[]) => (
     <ol className="mt-4 space-y-3">

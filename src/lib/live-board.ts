@@ -1,7 +1,7 @@
 // Lo que muestra la pantalla en vivo, derivado de la foto que manda la app (ver src/lib/live.ts y docs/SYNC_API.md). Puro, para probarlo con
 // `node --test` (tests/live-board.test.mjs). La web NO reordena el promedio: usa el orden de `standings` tal como lo calculó la app.
 // La app solo manda nombres, así que un equipo se reconoce por la pareja y un lazador por su nombre.
-import type { LiveKind, LiveRun, LiveSnapshot, LiveTeam } from "./live.ts";
+import type { LiveRun, LiveSnapshot, LiveTeam } from "./live.ts";
 
 type Pair = { header: string; heeler: string };
 export const teamKey = (t: Pair) => `${t.header}\n${t.heeler}`;
@@ -27,7 +27,7 @@ export const showsLiveTab = (eventStatus: string, statusByDate: string, snapshot
   eventStatus === "publicado" && (statusByDate === "publicado" || (snapshot !== null && phaseOf(snapshot) !== "final"));
 
 export type TurnState = { state: "done"; run: LiveRun } | { state: "current" } | { state: "pending"; ahead: number };
-export type Turn = { n: number; header: string; heeler: string; kind?: LiveKind } & TurnState;
+export type Turn = { n: number; header: string; heeler: string } & TurnState;
 
 /** Las rondas de las que hay algo que mostrar: las capturadas y la que se está corriendo. */
 export const roundsWithTurns = (s: LiveSnapshot) =>
@@ -35,10 +35,10 @@ export const roundsWithTurns = (s: LiveSnapshot) =>
 
 /** Los turnos de una ronda en orden de número. En la ronda que se corre incluye a quien está lazando y a los que faltan. */
 export function turnsOf(s: LiveSnapshot, round: number): Turn[] {
-  const turns: Turn[] = (s.results?.find((r) => r.round === round)?.runs ?? []).map((run) => ({ n: run.n, header: run.header, heeler: run.heeler, ...(run.kind ? { kind: run.kind } : {}), state: "done", run }));
+  const turns: Turn[] = (s.results?.find((r) => r.round === round)?.runs ?? []).map((run) => ({ n: run.n, header: run.header, heeler: run.heeler, state: "done", run }));
   if (round === s.round) {
     const seen = new Set(turns.map((t) => t.n)); // el número de turno es único en la ronda
-    const add = (team: LiveTeam, rest: TurnState) => { if (!seen.has(team.n)) turns.push({ n: team.n, header: team.header, heeler: team.heeler, ...(team.kind ? { kind: team.kind } : {}), ...rest }); };
+    const add = (team: LiveTeam, rest: TurnState) => { if (!seen.has(team.n)) turns.push({ n: team.n, header: team.header, heeler: team.heeler, ...rest }); };
     if (s.current) add(s.current, { state: "current" });
     s.pending.forEach((team, i) => add(team, { state: "pending", ahead: i + 1 }));
   }

@@ -5,7 +5,7 @@
 // una `revision` que solo sube; reenviar la misma es inofensivo y una más vieja no pisa a una más nueva. Aquí NO viaja nada privado: solo números de turno,
 // nombres y tiempos, que ya son públicos en los resultados.
 
-import type { LiveKind, LiveLast, LiveRound, LiveRun, LiveSnapshot, LiveTeam } from "./live.ts";
+import type { LiveLast, LiveRound, LiveRun, LiveSnapshot, LiveTeam } from "./live.ts";
 
 export const CONTRACT_VERSION = 1;
 export const MAX_LIVE_BYTES = 256 * 1024;
@@ -23,9 +23,6 @@ const fail = (status: LiveFailure["status"], code: string, error: string): LiveF
 const isInt = (v: unknown, min: number, max = Number.MAX_SAFE_INTEGER): v is number => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** KIN-908: etiqueta opcional de una ayuda o corrida extra. Un valor que esta web no conoce se ignora (no rechaza la foto): queda como regular. */
-const kindOf = (v: unknown): { kind: LiveKind } | Record<string, never> => (v === "extra" || v === "help" ? { kind: v } : {});
-
 /** Nombre limpio: sin caracteres de control, espacios colapsados y recortado. */
 const cleanName = (v: unknown): string | null => {
   if (typeof v !== "string") return null;
@@ -41,7 +38,7 @@ function parseTeam(raw: unknown, where: string): LiveTeam | LiveFailure {
   if (!header || !heeler) return fail(400, "invalid_field", `${where}: header y heeler deben ser texto no vacío.`);
   const total = raw.total_ms;
   if (total !== null && total !== undefined && !isInt(total, 0, 3_600_000)) return fail(400, "invalid_field", `${where}: total_ms debe ser un entero en milisegundos o null.`);
-  return { n: raw.n, header, heeler, totalMs: total ?? null, ...kindOf(raw.kind) };
+  return { n: raw.n, header, heeler, totalMs: total ?? null };
 }
 
 function parseTeams(raw: unknown, where: string): LiveTeam[] | LiveFailure {
@@ -72,7 +69,7 @@ function parseRun(raw: unknown, where: string): LiveRun | LiveFailure {
   const penalty = raw.penalty_ms;
   if (penalty !== null && penalty !== undefined && !isInt(penalty, 0, 3_600_000)) return fail(400, "invalid_field", `${where}: penalty_ms debe ser un entero en milisegundos o null.`);
   const withPenalty = status === "ok" && typeof penalty === "number" && penalty > 0 ? { penaltyMs: penalty } : {};
-  return { n: raw.n, header, heeler, timeMs: time ?? null, status: status as LiveRun["status"], ...withPenalty, ...kindOf(raw.kind) };
+  return { n: raw.n, header, heeler, timeMs: time ?? null, status: status as LiveRun["status"], ...withPenalty };
 }
 
 function parseLast(raw: unknown): LiveLast | null | LiveFailure {

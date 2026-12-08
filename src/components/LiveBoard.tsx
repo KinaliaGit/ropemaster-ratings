@@ -453,12 +453,12 @@ function total(data: LiveSnapshot, team: Pair, ms: number, l: Labels) {
   return count > 0 ? fill(l.totalOn, { total: fmtTime(ms), on: onRounds(l, count) }) : fmtTime(ms);
 }
 
-function Row({ team, me, labels: l, place, sub, end, open, onToggle, children }: { team: Pair & { n: number; kind?: "extra" | "help" }; me: string; labels: Labels; place?: number | string; sub?: React.ReactNode; end?: React.ReactNode; open?: boolean; onToggle?: () => void; children?: React.ReactNode }) {
+function Row({ team, me, labels: l, place, sub, end, open, onToggle, children }: { team: Pair & { n: number }; me: string; labels: Labels; place?: number | string; sub?: React.ReactNode; end?: React.ReactNode; open?: boolean; onToggle?: () => void; children?: React.ReactNode }) {
   const body = (
     <>
       {place !== undefined && <span className="w-5 shrink-0 font-semibold tabular-nums text-brand-hot">{place}</span>}
       <Turn n={team.n} label={l.turn} />
-      <span className="min-w-0 flex-1 break-words"><Names team={team} me={me} labels={l} inline />{team.kind && <span className="ml-2 rounded-full bg-sand px-2 py-0.5 align-middle text-xs font-medium text-muted" data-testid="live-kind">{team.kind === "help" ? l.tagHelp : l.tagExtra}</span>}{sub && <span className="block text-xs">{sub}</span>}</span>
+      <span className="min-w-0 flex-1 break-words"><Names team={team} me={me} labels={l} inline />{sub && <span className="block text-xs">{sub}</span>}</span>
       {end && <span className="shrink-0 text-right">{end}</span>}
     </>
   );

@@ -98,13 +98,3 @@ test("KIN-889: la pestaña «Sorteo y en vivo» del organizador sale mientras ha
   assert.equal(showsLiveTab("finalizado", "finalizado", final), false);
   assert.equal(showsLiveTab("borrador", "borrador", null), false);
 });
-
-test("KIN-908: los turnos conservan la etiqueta de ayuda o extra sin cambiar el orden ni los números", async () => {
-  const { turnsOf } = await import("../src/lib/live-board.ts");
-  const snap = { name: "E", venue: "", round: 1, rounds: 1, total: 3, done: 1, updatedAt: "",
-    current: { n: 1, header: "A", heeler: "B", totalMs: null },
-    pending: [{ n: 2, header: "C", heeler: "D", totalMs: null }, { n: 3, header: "A", heeler: "D", totalMs: null, kind: "help" }],
-    standings: [], results: [{ round: 1, runs: [{ n: 4, header: "E", heeler: "F", timeMs: 9000, status: "ok", kind: "extra" }] }] };
-  const turns = turnsOf(snap, 1);
-  assert.deepEqual(turns.map((t) => [t.n, t.kind ?? null]), [[1, null], [2, null], [3, "help"], [4, "extra"]]);
-});

@@ -380,7 +380,7 @@ export const en: Dict = {
   live: {
     live: "Live", updated: "{a}s ago", final: "Finished", drawReady: "Draw is ready", round: "Round {a} of {b}", shortGoRound: "Short Go (round {a} of {b})", teams: "{a} of {b} teams done", notStarted: "Not started yet",
     tabNow: "Now", tabAverage: "Podium", tabRound: "Round", tabDraw: "Draw", roundShort: "R{a}", shortGo: "Short Go",
-    justRoped: "Just roped", onDeck: "Up now", next: "Coming up", waiting: "The round has not started yet.", roundOver: "The round is over.", totalOn: "{total} {on}", onOne: "in 1 round", onCount: "in {n} rounds", withAggregate: "Total {a}", withPenalty: "incl. {a} penalty", noAverage: "Not on the podium", tagHelp: "Help", tagExtra: "Extra", placeInAverage: "#{a} on the podium",
+    justRoped: "Just roped", onDeck: "Up now", next: "Coming up", waiting: "The round has not started yet.", roundOver: "The round is over.", totalOn: "{total} {on}", onOne: "in 1 round", onCount: "in {n} rounds", withAggregate: "Total {a}", withPenalty: "incl. {a} penalty", noAverage: "Not on the podium", placeInAverage: "#{a} on the podium",
     toLead: "To take the lead, beat", leadAny: "Any time takes the lead", leadOut: "Can no longer lead the podium", leadNone: "Out of the podium", leadFirst: "Opens the round", leadFirstHint: "Their time will be the one to beat",
     winRound: "To win the round, beat {a}", toTop3: "To make the top 3, beat {a}", top3Any: "Any time makes the top 3", top3Out: "Can no longer make the top 3",
     average: "Podium", finalAverage: "Final podium", totalTime: "Total time", averagePartial: "Teams that have already roped this round.", roundLeaders: "Round leaders", noTimes: "No times yet.",

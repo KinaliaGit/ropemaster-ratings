@@ -1,12 +1,10 @@
 // KIN-558 y KIN-787: los datos de la pantalla de un evento en vivo, tal como los manda la app. Lo que se deriva de ellos está en live-board.ts.
 /** Un equipo en la ronda: `n` es su número de turno; `totalMs`, su tiempo acumulado (null si aún no tiene). */
-/** KIN-908: `kind` etiqueta una ayuda o una corrida extra; NO dice si cuenta o no (eso lo decide `standings`, que la web no recalcula). Ausente = regular. */
-export type LiveKind = "extra" | "help";
-export type LiveTeam = { n: number; header: string; heeler: string; totalMs: number | null; kind?: LiveKind };
+export type LiveTeam = { n: number; header: string; heeler: string; totalMs: number | null };
 
 /** Un tiempo ya capturado. `timeMs` es el de ESA corrida (no el acumulado); sin tiempo (null) si fue No Time o descalificación (`status`). */
 /** `penaltyMs` (KIN-815): el castigo que `timeMs` ya lleva dentro; ausente = sin castigo (o una app anterior que no lo manda). */
-export type LiveRun = { n: number; header: string; heeler: string; timeMs: number | null; status: "ok" | "no_time" | "dq"; penaltyMs?: number; kind?: LiveKind };
+export type LiveRun = { n: number; header: string; heeler: string; timeMs: number | null; status: "ok" | "no_time" | "dq"; penaltyMs?: number };
 /** La corrida capturada más recientemente: la ronda en que fue y lo que lleva acumulado el equipo. */
 export type LiveLast = LiveRun & { round: number; totalMs: number | null };
 /** Lo capturado en una ronda, en orden de turno. */

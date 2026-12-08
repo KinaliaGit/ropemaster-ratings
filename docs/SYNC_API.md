@@ -539,12 +539,6 @@ tiempo (`status: ok`); ausente = sin castigo o una app anterior. Es solo informa
 tiempo («con +5.00 de castigo») para que el tiempo de la pantalla en vivo y el de la lista por lazador (que va sin castigo y con `+castigo` aparte) se puedan comparar. Campo nuevo
 y opcional: no sube `contract_version`.
 
-**`kind` (KIN-908, opcional).** Etiqueta de una ayuda o de una corrida extra, en cada equipo de `current`/`pending`/`standings` y en cada corrida de `runs[]`/`last`:
-`"extra"` (corrida extra) o `"help"` (ayuda, ya sea por vacante o la de Lazada Sorteada). Ausente = regular (o una app anterior). **La etiqueta NO dice si el tiro cuenta o
-no**: eso lo decide `standings`, que la web no recalcula (las de `extra_run_team` no entran a `standings`; la ayuda de Lazada sí cuenta, igual que en la App). Las ayudas y
-corridas extra SÍ viajan en la foto como turnos reales (con 12 equipos sorteados llegan 12). La pantalla las muestra con la etiqueta «Ayuda» o «Extra». Un valor que la web no
-conoce se ignora (la foto no se rechaza). Campo nuevo y opcional: no sube `contract_version`.
-
 **Foto final (KIN-815).** Al terminar el evento la app manda **una última foto aunque «En vivo web» esté apagado**, y la web la conserva (apagar «En vivo web» en un evento
 terminado ya no pide `/en-vivo/retirar`). Con ella la ficha del evento terminado se ve **por equipos** (con quién fue la pareja); un evento terminado sin foto se ve por lazador,
 que no sabe quién fue la pareja. La foto no agrega nada que los resultados finales no hagan público ya (nombres y tiempos). Las corridas extra y las ayudas **no** viajan en la foto:

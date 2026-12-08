@@ -137,3 +137,17 @@ test("KIN-815: penalty_ms inválido se rechaza y una app anterior sin el campo s
   assert.equal(parseLiveBody(bad(null)).ok, true);
   assert.equal(parseLiveBody(body()).ok, true);
 });
+
+test("KIN-908: kind (ayuda o extra) viaja en equipos y corridas, un valor desconocido se ignora y sin él todo sigue igual", () => {
+  const parsed = parseLiveBody(body({
+    pending: [team(2, { kind: "help" }), team(3, { kind: "extra" }), team(4, { kind: "otra-cosa" }), team(5)],
+    results: [{ round: 1, runs: [run(1, { kind: "help" }), run(2, { kind: 7 }), run(3)] }],
+  }));
+  assert.equal(parsed.ok, true);
+  const { pending, results } = parsed.snapshot;
+  assert.deepEqual(pending.map((t) => t.kind), ["help", "extra", undefined, undefined]);
+  assert.equal("kind" in pending[2], false, "un valor que la web no conoce no se guarda");
+  assert.deepEqual(results[0].runs.map((r) => r.kind), ["help", undefined, undefined]);
+  // La etiqueta no toca las posiciones: standings sale tal cual lo mandó la app.
+  assert.equal(parseLiveBody(body({ standings: [team(1, { total_ms: 21720 })] })).snapshot.standings[0].totalMs, 21720);
+});

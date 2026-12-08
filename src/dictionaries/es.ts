@@ -381,7 +381,7 @@ export const es = {
   live: {
     live: "En vivo", updated: "hace {a} s", final: "Finalizado", drawReady: "Sorteo listo", round: "Ronda {a} de {b}", shortGoRound: "Short-go (ronda {a} de {b})", teams: "van {a} de {b} equipos", notStarted: "Aún no empieza",
     tabNow: "Ahora", tabAverage: "Podio", tabRound: "Ronda", tabDraw: "Sorteo", roundShort: "R{a}", shortGo: "Short-go",
-    justRoped: "Acaba de lazar", onDeck: "En turno", next: "Siguen", waiting: "La ronda todavía no empieza.", roundOver: "Terminó la ronda.", totalOn: "{total} {on}", onOne: "en 1 ronda", onCount: "en {n} rondas", withAggregate: "Acumulado {a}", withPenalty: "con {a} de castigo", noAverage: "Sin podio", placeInAverage: "{a}º del podio",
+    justRoped: "Acaba de lazar", onDeck: "En turno", next: "Siguen", waiting: "La ronda todavía no empieza.", roundOver: "Terminó la ronda.", totalOn: "{total} {on}", onOne: "en 1 ronda", onCount: "en {n} rondas", withAggregate: "Acumulado {a}", withPenalty: "con {a} de castigo", noAverage: "Sin podio", tagHelp: "Ayuda", tagExtra: "Extra", placeInAverage: "{a}º del podio",
     toLead: "Para ir 1º necesita menos de", leadAny: "Con cualquier tiempo va 1º", leadOut: "Ya no alcanza el 1º del podio", leadNone: "Ya no entra al podio", leadFirst: "Abre la ronda", leadFirstHint: "Su tiempo será el primero a vencer",
     winRound: "Para ganar la ronda: menos de {a}", toTop3: "Para el top 3: menos de {a}", top3Any: "Con cualquier tiempo entra al top 3", top3Out: "Ya no alcanza el top 3",
     average: "Podio", finalAverage: "Podio final", totalTime: "Tiempo total", averagePartial: "Equipos que ya pasaron en esta ronda.", roundLeaders: "Mejores de la ronda", noTimes: "Todavía no hay tiempos.",

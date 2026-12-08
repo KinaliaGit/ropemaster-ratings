@@ -16,7 +16,7 @@ type Entry = { rows: ResultItem[]; next: number | null; total: number };
 // cada resultado se piden solo al abrirlo. Las pestañas por modalidad solo aparecen si el evento tiene más de una.
 export function EventResults({ slug, lang, sets, labels }: { slug: string; lang: string; sets: ResultSet[]; labels: Labels }) {
   const [current, setCurrent] = useState(sets[0]?.id ?? "");
-  const [data, setData] = useState<Record<string, Entry>>(() => Object.fromEntries(sets.map((s) => [s.id, { rows: s.rows, next: s.next, total: s.total }])));
+  const [data, setData] = useState<Record<string, Entry>>(() => entries(sets));
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -48,6 +48,17 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
       .catch((e: unknown) => { if (!(e instanceof DOMException && e.name === "AbortError")) setSearchFailed(key); });
     return () => controller.abort();
   }, [pending, key, slug, current, lang, query]);
+  // KIN-889: cuando el servidor trae resultados nuevos (otro tiempo, una corrección) se muestran sin recargar; se conserva la pestaña y la búsqueda.
+  const stamp = JSON.stringify(sets);
+  const [seenStamp, setSeenStamp] = useState(stamp);
+  if (stamp !== seenStamp) {
+    setSeenStamp(stamp);
+    setData(entries(sets));
+    setFound({});
+    setSearchFailed(null);
+    setRounds({});
+    setFull(false);
+  }
   const searching = q.trim() !== "";
   // Mientras llega la respuesta se queda a la vista lo anterior (la búsqueda de antes o la lista completa): vaciarla hacía parpadear la pantalla.
   const [previous, setPrevious] = useState<{ set: string; rows: ResultItem[] } | null>(null);
@@ -84,6 +95,13 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
       setLoadingMore(false);
     }
   }
+
+  const incomplete = (all || tab === "round") && entry?.next != null && !moreFailed;
+  useEffect(() => {
+    if (!incomplete) return;
+    const timer = setTimeout(() => void loadAll(), 0);
+    return () => clearTimeout(timer);
+  }, [incomplete, stamp]); // eslint-disable-line react-hooks/exhaustive-deps -- `loadAll` lee el estado del momento
 
   async function loadRounds(id: string) {
     setRounds((r) => ({ ...r, [id]: { status: "loading" } }));
@@ -226,6 +244,8 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
     </>
   );
 }
+
+const entries = (sets: ResultSet[]): Record<string, Entry> => Object.fromEntries(sets.map((s) => [s.id, { rows: s.rows, next: s.next, total: s.total }]));
 
 // Para ordenar una ronda: el tiempo con su castigo; sin tiempo, al final.
 const timeOf = (x: ResultRound) => (x.timed ? Number(x.value) + (x.penalty ? Number(x.penalty) : 0) : Number.POSITIVE_INFINITY);

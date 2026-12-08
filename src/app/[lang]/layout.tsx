@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Inter } from "next/font/google";
 import "../globals.css";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { KeepScroll } from "@/components/KeepScroll";
@@ -36,6 +37,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         <LangSwitch lang={lang} label={t.nav.language} />
         <PhotoUploadToast labels={{ uploading: t.uploader.toastUploading, done: t.uploader.toastDone, failed: t.uploader.toastFailed, close: t.uploader.toastClose }} />
         <Suspense fallback={null}><KeepScroll /></Suspense>
+        <Suspense fallback={null}><AutoRefresh /></Suspense>
       </body>
     </html>
   );

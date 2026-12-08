@@ -92,6 +92,8 @@ export type WaitlistRow = {
   category: string | null;
   role: "header" | "heeler" | null;
   packages: number;
+  /** Medios paquetes (KIN-890; 2 = un paquete). Ausente = `packages * 2`. */
+  package_halves?: number | null;
   /** Cuándo se anotó (ISO). */
   joined_at: string;
 };
@@ -112,6 +114,8 @@ export type EventRow = {
   draw_type?: DrawType;
   /** Tiros que trae un paquete en Lazada Sorteada (KIN-649). `null` fuera de ese tipo o mientras no se define. La ruta lo agrega. */
   lazada_shots_per_package?: number | null;
+  /** Cantidades de paquetes en venta en Lazada Sorteada (KIN-890), en MEDIOS paquetes (2 = un paquete); `null` = cualquier cantidad. La ruta lo agrega. */
+  lazada_allowed_halves?: number[] | null;
   /** Rondas del evento (KIN-655), 1 a 10; `null` = el organizador aún no las define. La ruta lo agrega. */
   rounds?: number | null;
   /** Quién puede ver el evento (KIN-753): `privado` = solo lo ven su organizador y quienes tienen invitación. La función SQL no lo trae: la ruta lo agrega. Ausente (web anterior) o desconocido = `publico`. */
@@ -146,6 +150,8 @@ export type EventRow = {
     role: "header" | "heeler" | null;
     /** Paquetes de tiros que compró (KIN-649). 1 fuera de Lazada Sorteada. */
     packages?: number;
+    /** Medios paquetes (KIN-890; 2 = un paquete); ausente o null = `packages * 2`. La ruta lo agrega. */
+    package_halves?: number | null;
   }[] | null;
 };
 
@@ -175,6 +181,8 @@ export function buildEventsPage(rows: EventRow[], organizer: string, snapshot: s
       max_roper_rating: row.max_roper_rating === undefined || row.max_roper_rating === null ? null : Number(row.max_roper_rating),
       draw_type: row.draw_type ?? "round_robin",
       lazada_shots_per_package: row.lazada_shots_per_package === undefined || row.lazada_shots_per_package === null ? null : Number(row.lazada_shots_per_package),
+      // KIN-890: cantidades en venta, en medios paquetes (2 = un paquete). `null` = cualquier cantidad (también una web anterior). Una app anterior lo ignora.
+      lazada_allowed_halves: Array.isArray(row.lazada_allowed_halves) && row.lazada_allowed_halves.length > 0 ? row.lazada_allowed_halves.map(Number) : null,
       // KIN-776: el tope por equipo solo aplica a Lazada Sorteada; en Round Robin viaja `null` aunque la base tenga un valor de antes.
       max_team_rating: row.draw_type === "lazada_sorteada" && row.max_team_rating !== undefined && row.max_team_rating !== null ? Number(row.max_team_rating) : null,
       rounds: row.rounds === undefined || row.rounds === null ? null : Number(row.rounds),
@@ -198,6 +206,8 @@ export function buildEventsPage(rows: EventRow[], organizer: string, snapshot: s
         payment_method: r.payment_method,
         role: r.role ?? null,
         packages: r.packages ?? 1,
+        // KIN-890: medios paquetes comprados (2 = un paquete). `packages` va redondeado hacia arriba para una app anterior; sin medios es `packages * 2`.
+        package_halves: r.package_halves ?? (r.packages ?? 1) * 2,
       })),
       // KIN-726: quienes esperan lugar, en orden de llegada. `position` es su lugar en la fila del evento (1 = el siguiente). No cuentan como inscritos.
       waitlist: (row.waitlist ?? []).map((w, i) => ({
@@ -208,6 +218,7 @@ export function buildEventsPage(rows: EventRow[], organizer: string, snapshot: s
         category: w.category,
         role: w.role ?? null,
         packages: w.packages ?? 1,
+        package_halves: w.package_halves ?? (w.packages ?? 1) * 2,
         position: i + 1,
         joined_at: new Date(w.joined_at).toISOString(),
       })),

@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { LEGAL } from "@/lib/legal";
+import { signInError } from "@/lib/sign-in";
 import { ensureProfile } from "@/lib/account";
 import { parseRatingInput } from "@/lib/rating-input";
 import { parseRoleChoice } from "@/lib/roles";
@@ -37,7 +38,7 @@ export async function signIn(formData: FormData) {
   await supabase.auth.signOut({ scope: "local" });
   await endRecovery();
   const { data, error } = await supabase.auth.signInWithPassword({ email: str(formData.get("email"), 200), password: str(formData.get("password"), 100) });
-  if (error || !data.user) return back(/confirm/i.test(error?.message ?? "") ? "unconfirmed" : "invalid");
+  if (error || !data.user) return back(signInError(error));
   const profile = await ensureProfile(supabase, data.user);
   if (!profile || (role === "organizador" && profile.role !== "organizador")) { await supabase.auth.signOut({ scope: "local" }); return back(profile ? "role" : "invalid"); }
   redirect(safeNext(next, home(l, role)));

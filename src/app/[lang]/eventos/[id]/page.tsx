@@ -18,7 +18,7 @@ import { toEnrolledItem } from "@/lib/enrolled-view";
 import { fmtDate, mxn, type Lang } from "@/lib/format";
 import { formatRounds } from "@/lib/event-rounds";
 import { fmtEnrolled, isFull } from "@/lib/event-capacity";
-import { fmtDeadline, isNotOpenYet, isRegistrationOpen, statusByDate } from "@/lib/event-time";
+import { fmtDeadline, isNotOpenYet, isRegistrationOpen, statusByDate, isEventDay } from "@/lib/event-time";
 import { isPublishingLive, toLiveSnapshot } from "@/lib/app-live";
 import { readLiveRow } from "@/lib/data/live";
 import Image from "next/image";
@@ -88,7 +88,7 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
   const fromFee = e.categories.length ? Math.min(...e.categories.map((c) => c.fee)) : 0;
   const meta = [e.date ? [fmtDate(e.date, lang), e.time].filter(Boolean).join(" · ") : "", [e.venue, e.city].filter(Boolean).join(", ")].filter(Boolean);
   return (
-    <div className="page">
+    <div className="page" data-event-today={isEventDay(found) || (publishingLive && e.status === "publicado") || undefined}>
       {/* Celular: barra fija abajo con el botón de inscripción siempre a la mano (a todo el ancho; el selector de idioma en celular va en el pie). */}
       {open && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-cream/90 p-3 backdrop-blur-xl lg:hidden">

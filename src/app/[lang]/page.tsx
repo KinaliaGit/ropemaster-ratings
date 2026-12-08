@@ -9,7 +9,7 @@ import { EventSearch } from "@/components/EventSearch";
 import { matchesEvent, parseSearch } from "@/lib/search";
 import { arenaKey, collectArenas, parseArenaParam } from "@/lib/arena";
 import { RopeMasterPromo } from "@/components/RopeMasterPromo";
-import { isLiveNow, statusByDate } from "@/lib/event-time";
+import { isLiveNow, statusByDate, isEventDay } from "@/lib/event-time";
 import { eventTab } from "@/lib/event-tabs";
 import { listLiveEventIds } from "@/lib/data/live";
 import type { Lang } from "@/lib/format";
@@ -45,6 +45,7 @@ async function Events({ lang, t, searchParams }: { lang: Lang; t: Dict; searchPa
   const asked = params.ver === "vivo" || params.ver === "finalizados" || params.ver === "proximos" ? params.ver : "";
   const view = eventTab(asked, query, { live: live.length, open: open.length, past: past.length });
   const shown = view === "todos" ? [...live, ...open, ...past] : view === "vivo" ? live : view === "finalizados" ? past : open;
+  const eventToday = live.length > 0 || all.some((e) => isEventDay(e));
   const tabHref = (ver: string) => `/${lang}?${new URLSearchParams({ ...(query ? { q: query } : {}), ...(arena ? { arena } : {}), ...(ver === "todos" ? {} : { ver }) })}`;
   const tabs = [...(query ? [["todos", t.home.all, all.length] as const] : []), ...(live.length > 0 ? [["vivo", t.home.live, live.length] as const] : []), ["proximos", t.home.upcoming, open.length] as const, ["finalizados", t.home.finished, past.length] as const];
   return (
@@ -56,7 +57,7 @@ async function Events({ lang, t, searchParams }: { lang: Lang; t: Dict; searchPa
           <Link href={`/${lang}`} className="inline-block py-1.5 font-medium text-brand-hot hover:underline">{t.org.arenas.filter.clear}</Link>
         </p>
       )}
-      <nav aria-label={t.home.title} className="mt-3 flex rounded-full bg-sand p-1 sm:max-w-sm">
+      <nav aria-label={t.home.title} data-event-today={eventToday || undefined} className="mt-3 flex rounded-full bg-sand p-1 sm:max-w-sm">
         {tabs.map(([id, label, n]) => (
           <Link key={id} href={tabHref(id)} scroll={false} aria-current={view === id ? "page" : undefined}
             className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-1 py-2.5 text-[13px] transition sm:text-sm ${view === id ? "bg-white font-medium shadow-[0_1px_3px_rgba(20,19,17,0.12)]" : "text-muted hover:text-ink"}`}>{id === "vivo" && <span aria-hidden className="size-2 shrink-0 animate-pulse rounded-full bg-red-600 motion-reduce:animate-none" />}{label} <span className="tabular-nums">{n}</span></Link>

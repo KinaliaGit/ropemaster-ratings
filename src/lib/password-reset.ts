@@ -43,27 +43,10 @@ export function recoveryDestination(lang: "es" | "en", verified: boolean): strin
   return verified ? `/${lang}/recuperar/nueva` : `/${lang}/recuperar?error=expired`;
 }
 
-/**
- * KIN-838: ¿es la pantalla de elegir la contraseña nueva? El enlace del correo ya dejó la sesión, pero la persona todavía no termina
- * de entrar: ahí no se muestran invitaciones ni avisos encima del formulario; salen al guardar.
- */
+/** KIN-838: en la pantalla de elegir la contraseña nueva no se muestran invitaciones ni avisos encima del formulario. */
 export const isChoosingPassword = (pathname: string) => /^\/(es|en)\/recuperar\/nueva\/?$/.test(pathname);
 
-/** KIN-838: marca (con el id de la cuenta) de que se entró con el enlace de recuperación y todavía no se guarda la contraseña nueva. */
-export const RECOVERY_COOKIE = "rm-recuperando";
-
-/**
- * Mientras no guarde la contraseña (o cancele), cualquier otra página regresa a elegirla: el enlace no cuenta como haber entrado.
- * Quedan libres los textos legales. Devuelve a dónde mandar, o `null` si puede seguir.
- */
-export function recoveryHold(pathname: string): string | null {
-  const page = /^\/(es|en)(\/.*)?$/.exec(pathname);
-  if (!page || /^\/(recuperar\/nueva|terminos|privacidad)\/?$/.test(page[2] ?? "")) return null;
-  return `/${page[1]}/recuperar/nueva`;
-}
-
-/**
- * KIN-877: las rutas `/api` que leen con la sesión web. Con una recuperación sin terminar responden 401. No entran las que no usan sesión
- * (ranking, directorio, historial), las de la app de escritorio (`/api/app/*`, con su propio token) ni el aviso de pagos de Stripe.
- */
-export const recoveryBlocksApi = (pathname: string) => /^\/api\/(avisos|checkout|organizador|eventos)(\/|$)/.test(pathname);
+/** KIN-877: cookie (solo servidor) con el permiso para elegir la contraseña nueva. No es una sesión: ver `lib/recovery.ts`. */
+export const RECOVERY_COOKIE = "rm-recuperacion";
+/** Marca anterior a KIN-877, cuando el enlace sí iniciaba sesión: el proxy cierra las que quedaron a medias. */
+export const LEGACY_RECOVERY_COOKIE = "rm-recuperando";

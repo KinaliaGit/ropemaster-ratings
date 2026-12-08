@@ -1,5 +1,5 @@
 "use server";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { LEGAL } from "@/lib/legal";
@@ -7,7 +7,8 @@ import { signInError } from "@/lib/sign-in";
 import { ensureProfile } from "@/lib/account";
 import { parseRatingInput } from "@/lib/rating-input";
 import { parseRoleChoice } from "@/lib/roles";
-import { isEmailShape, RECOVERY_COOKIE, resetUpdateError, validateNewPassword } from "@/lib/password-reset";
+import { isEmailShape, resetUpdateError, validateNewPassword } from "@/lib/password-reset";
+import { clearRecovery, hasPendingRecovery, openRecovery } from "@/lib/recovery";
 
 const lang = (v: FormDataEntryValue | null) => (v === "en" ? "en" : "es");
 const str = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -20,7 +21,6 @@ function safeNext(next: FormDataEntryValue | null, fallback: string) {
 // ---- Cuentas reales (organizadores y participantes) con correo y contraseña ----
 
 type Role = "organizador" | "participante";
-const endRecovery = async () => { (await cookies()).delete(RECOVERY_COOKIE); }; // KIN-838
 const roleOf = (v: FormDataEntryValue | null): Role => (v === "participante" ? "participante" : "organizador");
 const home = (l: string, role: Role) => `/${l}/${role === "organizador" ? "organizador" : "mi-cuenta"}`;
 
@@ -36,7 +36,7 @@ export async function signIn(formData: FormData) {
   const supabase = await createServerSupabase();
   // KIN-877: un intento nuevo (p. ej. desde una pestaña vieja) cierra antes la sesión de este navegador: si falla, se queda como visitante.
   await supabase.auth.signOut({ scope: "local" });
-  await endRecovery();
+  await clearRecovery();
   const { data, error } = await supabase.auth.signInWithPassword({ email: str(formData.get("email"), 200), password: str(formData.get("password"), 100) });
   if (error || !data.user) return back(signInError(error));
   const profile = await ensureProfile(supabase, data.user);
@@ -113,32 +113,44 @@ export async function requestPasswordReset(formData: FormData) {
   redirect(`/${l}/recuperar?role=${role}&sent=1`);
 }
 
-// Guarda la contraseña nueva de quien llegó por el enlace del correo (la sesión la dejó `/auth/confirm`). Cierra sus otras sesiones y lo
-// deja dentro con un aviso. Sin sesión (enlace ya usado o vencido) vuelve a pedir otro.
+// Guarda la contraseña nueva. Con el enlace del correo (KIN-877) todavía no hay sesión: se cambia con el permiso pendiente y hasta entonces
+// se inicia sesión. Cierra las otras sesiones y lo deja dentro con un aviso. Sin permiso ni sesión (enlace ya usado o vencido) se pide otro.
 export async function setNewPassword(formData: FormData) {
   const l = lang(formData.get("lang"));
-  const problem = validateNewPassword(str(formData.get("password"), 200), str(formData.get("confirm"), 200));
+  const password = str(formData.get("password"), 200);
+  const problem = validateNewPassword(password, str(formData.get("confirm"), 200));
   if (problem) redirect(`/${l}/recuperar/nueva?error=${problem}`);
   const supabase = await createServerSupabase();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) redirect(`/${l}/recuperar?error=expired`);
-  const { error } = await supabase.auth.updateUser({ password: str(formData.get("password"), 200) });
+  const recovery = (await hasPendingRecovery()) ? await openRecovery() : null;
+  if (recovery === "retry") redirect(`/${l}/recuperar/nueva?error=generic`);
+  if (recovery === "expired") redirect(`/${l}/recuperar?error=expired`);
+  const client = recovery?.client ?? supabase; // sin enlace: alguien con su sesión normal abierta
+  const user = recovery?.user ?? (await supabase.auth.getUser()).data.user;
+  if (!user) redirect(`/${l}/recuperar?error=expired`);
+  const { error } = await client.auth.updateUser({ password });
   if (error) redirect(`/${l}/recuperar/nueva?error=${resetUpdateError(error.message)}`);
-  await supabase.auth.signOut({ scope: "others" });
-  await endRecovery();
-  const profile = await ensureProfile(supabase, data.user);
+  await client.auth.signOut({ scope: "others" });
+  if (recovery) {
+    await clearRecovery();
+    const { data } = await recovery.client.auth.getSession();
+    const opened = data.session ? await supabase.auth.setSession(data.session) : null;
+    if (!opened || opened.error) redirect(`/${l}/entrar`); // la contraseña ya quedó guardada
+  }
+  const profile = await ensureProfile(supabase, user);
   redirect(`${home(l, profile?.role === "organizador" ? "organizador" : "participante")}?contrasena=1`);
 }
 
-// KIN-838: salir de «elegir contraseña nueva» sin cambiarla. Solo cierra la sesión que abrió el enlace, no las de otros equipos.
+// KIN-838: salir de «elegir contraseña nueva» sin cambiarla. Anula el permiso del enlace; no toca las sesiones de otros equipos.
 export async function cancelRecovery(formData: FormData) {
+  const recovery = (await hasPendingRecovery()) ? await openRecovery() : null;
+  if (recovery && typeof recovery === "object") await recovery.client.auth.signOut({ scope: "local" });
   await (await createServerSupabase()).auth.signOut({ scope: "local" });
-  await endRecovery();
+  await clearRecovery();
   redirect(`/${lang(formData.get("lang"))}/entrar`);
 }
 
 export async function logout(formData: FormData) {
   await (await createServerSupabase()).auth.signOut();
-  await endRecovery();
+  await clearRecovery();
   redirect(`/${lang(formData.get("lang"))}`);
 }

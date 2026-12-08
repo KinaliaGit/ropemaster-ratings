@@ -1,9 +1,7 @@
 import { cache } from "react";
-import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { roleFromRow, type RoleChoice } from "@/lib/roles";
-import { RECOVERY_COOKIE } from "@/lib/password-reset";
 
 export type Role = "participante" | "organizador";
 // `verified` = organizador ACTIVO: licencia vigente o aprobado a mano por un admin. Solo así puede operar (la base lo impone igual).
@@ -19,8 +17,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
   const supabase = await createServerSupabase();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
-  // KIN-877: la sesión que abre el enlace de recuperación solo sirve para elegir la contraseña: hasta guardarla, para la web es un visitante.
-  if (userId && (await cookies()).get(RECOVERY_COOKIE)?.value !== userId) {
+  if (userId) {
     // KIN-841: las tres lecturas no dependen una de otra y salen juntas (antes iban en cadena y cada visita pagaba un viaje a la base de más). my_roper_id evita leer
     // ropers.user_id, que está oculto; si no hay perfil su respuesta simplemente no se usa.
     const [{ data: profile }, { data: adminRow }, { data: roperId }] = await Promise.all([

@@ -15,6 +15,14 @@ type Labels = {
 export function ProfileHistory({ roperId, lang, initial, next: initialNext, labels, notes = {} }: { roperId: string; lang: "es" | "en"; initial: HistoryItem[]; next: string | null; labels: Labels; notes?: Record<string, string> }) {
   const [rows, setRows] = useState(initial);
   const [next, setNext] = useState(initialNext);
+  // KIN-889: cuando el servidor trae datos nuevos, la lista los muestra (vuelve a la primera tanda).
+  const stamp = JSON.stringify([initial, initialNext]);
+  const [seenStamp, setSeenStamp] = useState(stamp);
+  if (stamp !== seenStamp) {
+    setSeenStamp(stamp);
+    setRows(initial);
+    setNext(initialNext);
+  }
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);

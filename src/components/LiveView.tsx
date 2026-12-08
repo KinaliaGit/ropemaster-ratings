@@ -22,8 +22,10 @@ export function LiveView({ eventId, initial, demo, labels }: { eventId: string; 
       // 404: no hay foto (el organizador apagó «En vivo web» o el evento aún no empieza). Se deja de mostrar la última que se tenía.
       if (res.status === 404) { etag.current = null; setSnapshot(null); return setOffline(false); }
       if (!res.ok) return setOffline(true);
+      const next = (await res.json()) as LiveSnapshot;
+      // La versión se anota solo cuando la foto llegó completa: si se corta a medias, la próxima consulta la vuelve a pedir en vez de recibir «sin cambios».
       etag.current = res.headers.get("ETag");
-      setSnapshot((await res.json()) as LiveSnapshot);
+      setSnapshot(next);
       setOffline(false);
     } catch {
       setOffline(true);
@@ -39,9 +41,9 @@ export function LiveView({ eventId, initial, demo, labels }: { eventId: string; 
   }, [refresh]);
 
   return (
-    <>
+    <div data-self-updating>
       {offline && <p role="status" className="mb-4 rounded-2xl bg-amber-50 p-3 text-sm font-medium text-amber-900">{labels.offline}</p>}
       {snapshot ? <LiveBoard data={snapshot} labels={labels} /> : demo ? <LiveDemo name={demo.name} venue={demo.venue} labels={labels} /> : <p role="note" className="card p-6 text-center text-muted">{labels.noData}</p>}
-    </>
+    </div>
   );
 }

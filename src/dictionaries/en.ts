@@ -181,7 +181,7 @@ export const en: Dict = {
         title: "Results", fromApp: "They are sent from the app when the event ends.", count: (n: number) => `${n} result(s) received`, lastSync: "Last upload from the app", never: "Nothing received yet.",
         closed: "Results closed on", open: "Results open: the app can still send corrections.",
         empty: "No results yet. They are sent from the desktop app when the event ends.", notPublic: "Results show up here once the event is published.",
-        liveTab: "Draw & live", viewLabel: "How to view results", byTeam: "By team", byRoper: "Individual",
+        liveError: "The team view could not be loaded. Reload the page to try again.", liveTab: "Draw & live", viewLabel: "How to view results", byTeam: "By team", byRoper: "Individual",
       },
       del: {
         zone: "Danger zone", eventText: "Deleting the event is permanent: its registrations are deleted too and the spots are released. A record is kept for auditing.", seriesText: "Deleting the series is permanent. It is only possible once it has no events.",

@@ -2,7 +2,7 @@ import { BackLink } from "@/components/BackLink";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { headers } from "next/headers";
 import { CopyLink } from "@/components/CopyLink";
 import { EventLinkCard, type EventLinkCardLink } from "@/components/EventLinkCard";
@@ -34,7 +34,7 @@ import { LiveBoard } from "@/components/LiveBoard";
 import { finalBoardOf, showsLiveTab } from "@/lib/live-board";
 import { LiveView } from "@/components/LiveView";
 import { statusByDate } from "@/lib/event-time";
-import { toLiveSnapshot } from "@/lib/app-live";
+import { toLiveSnapshot, type LiveRow } from "@/lib/app-live";
 import { readLiveRow } from "@/lib/data/live";
 import { EnrolledSkeleton } from "@/components/EventSkeleton";
 import { ACTIVE_DISCIPLINES, DEFAULT_DISCIPLINE, type DisciplineId } from "@/lib/disciplines";
@@ -148,7 +148,18 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const sync = e.uuid ? await getResultsSyncInfo(e.uuid) : { count: 0, lastSyncAt: null, closedAt: null };
   // KIN-878/KIN-889: lo mismo que ve el público. La foto se lee con la sesión del organizador (puede ser un evento privado) y, como en la ficha,
   // un evento con la fecha pasada cuenta como finalizado (KIN-656).
-  const liveRow = e.uuid && e.status !== "borrador" ? (await readLiveRow(e.uuid, { tryViewer: true })).row : null;
+  // Si esa lectura falla, el resto del panel (inscritos, pagos, ajustes) se sigue usando.
+  let liveRow: LiveRow | null = null;
+  let liveFailed = false;
+  if (e.uuid && e.status !== "borrador") {
+    try {
+      liveRow = (await readLiveRow(e.uuid, { tryViewer: true })).row;
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error(error);
+      liveFailed = true;
+    }
+  }
   const snapshot = liveRow ? toLiveSnapshot(liveRow) : null;
   const viewStatus = statusByDate(e);
   const teamBoard = finalBoardOf(viewStatus, snapshot);
@@ -482,6 +493,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   <p className="mt-2">{t.org.res.lastSync}: <span className="font-medium">{sync.lastSyncAt ? fmtDeadline(sync.lastSyncAt, e.timezone, lang) : t.org.res.never}</span>{sync.count > 0 && <span className="text-muted"> · {t.org.res.count(sync.count)}</span>}</p>
                   {sync.count > 0 && <p className="mt-1">{sync.closedAt ? `${t.org.res.closed} ${fmtDeadline(sync.closedAt, e.timezone, lang)}` : t.org.res.open}</p>}
                 </div>
+                {liveFailed && <p role="alert" className="mt-4 rounded-2xl bg-amber-50 p-3 text-sm font-medium text-amber-900">{t.org.res.liveError}</p>}
                 {teamBoard && hasIndividual && (
                   <nav aria-label={t.org.res.viewLabel} className="mt-4 flex w-full rounded-full bg-sand p-1 sm:w-72" data-testid="org-results-view">
                     {([["equipos", t.org.res.byTeam], ["individual", t.org.res.byRoper]] as const).map(([key, label]) => (

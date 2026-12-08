@@ -31,7 +31,9 @@ import { getOrganizerEvent } from "@/lib/data/events";
 import { getResultsSyncInfo } from "@/lib/data/event-results";
 import { EventResultsSection } from "@/components/EventResultsSection";
 import { LiveBoard } from "@/components/LiveBoard";
-import { finalBoardOf } from "@/lib/live-board";
+import { finalBoardOf, showsLiveTab } from "@/lib/live-board";
+import { LiveView } from "@/components/LiveView";
+import { statusByDate } from "@/lib/event-time";
 import { toLiveSnapshot } from "@/lib/app-live";
 import { readLiveRow } from "@/lib/data/live";
 import { EnrolledSkeleton } from "@/components/EventSkeleton";
@@ -44,7 +46,7 @@ import { formatRounds } from "@/lib/event-rounds";
 import { fmtEnrolled, hasCapacityLimit, roomBlock } from "@/lib/event-capacity";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 
-type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string>; tab: "inscritos" | "resultados"; vista: "equipos" | "individual" };
+type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string>; tab: "inscritos" | "en-vivo" | "resultados"; vista: "equipos" | "individual" };
 
 type Reg = Awaited<ReturnType<typeof listEventRegistrations>>[number];
 
@@ -144,9 +146,14 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const groupPayText = (g: RegistrationGroup<Reg>) => (g.paidCents > 0 ? t.org.ev.groupPaid(mxn(g.paidCents / 100, lang), mxn(g.totalCents / 100, lang)) : t.org.ev.groupPending(mxn(g.totalCents / 100, lang)));
   const regDetail = (r: Reg) => [manyCategories ? r.category : "", roleText(r)].filter(Boolean).join(" · ");
   const sync = e.uuid ? await getResultsSyncInfo(e.uuid) : { count: 0, lastSyncAt: null, closedAt: null };
-  // KIN-878: la misma vista por equipos que la ficha pública. La foto se lee con la sesión del organizador (puede ser un evento privado).
-  const liveRow = tab === "resultados" && e.uuid && e.status === "finalizado" ? (await readLiveRow(e.uuid, { tryViewer: true })).row : null;
-  const teamBoard = finalBoardOf(e.status, liveRow ? toLiveSnapshot(liveRow) : null);
+  // KIN-878/KIN-889: lo mismo que ve el público. La foto se lee con la sesión del organizador (puede ser un evento privado) y, como en la ficha,
+  // un evento con la fecha pasada cuenta como finalizado (KIN-656).
+  const liveRow = e.uuid && e.status !== "borrador" ? (await readLiveRow(e.uuid, { tryViewer: true })).row : null;
+  const snapshot = liveRow ? toLiveSnapshot(liveRow) : null;
+  const viewStatus = statusByDate(e);
+  const teamBoard = finalBoardOf(viewStatus, snapshot);
+  const hasLiveTab = !!e.uuid && showsLiveTab(e.status, viewStatus, snapshot);
+  const shownTab = tab === "en-vivo" && !hasLiveTab ? "resultados" : tab;
   const hasIndividual = sync.count > 0;
   const showTeams = teamBoard !== null && (vista === "equipos" || !hasIndividual);
   // KIN-834: a un evento que se creó sin algún dato hoy obligatorio se le avisa qué falta (con resultados ya no se pueden poner rondas: no se pide).
@@ -258,12 +265,12 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
               {justEdited && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{t.org.form.saved}</p>}
               {borrarError && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{(t.org.del.errors as Record<string, string>)[borrarError] ?? t.org.del.errors.failed}</p>}
               <nav className="mt-6 flex gap-6 border-b border-line text-sm" data-testid="org-tabs">
-                {([["inscritos", t.org.ev.enrolledTitle], ["resultados", t.org.res.title]] as const).map(([key, label]) => (
-                  <Link key={key} href={`/${lang}/organizador/eventos/${e.id}${key === "inscritos" ? "" : `?tab=${key}`}`} scroll={false} aria-current={tab === key ? "page" : undefined}
-                    className={`-mb-px border-b-2 py-3 font-medium ${tab === key ? "border-ink" : "border-transparent text-muted hover:text-ink"}`}>{label}</Link>
+                {([["inscritos", t.org.ev.enrolledTitle], ...(hasLiveTab ? [["en-vivo", t.org.res.liveTab] as const] : []), ["resultados", t.org.res.title]] as const).map(([key, label]) => (
+                  <Link key={key} href={`/${lang}/organizador/eventos/${e.id}${key === "inscritos" ? "" : `?tab=${key}`}`} scroll={false} aria-current={shownTab === key ? "page" : undefined}
+                    className={`-mb-px border-b-2 py-3 font-medium ${shownTab === key ? "border-ink" : "border-transparent text-muted hover:text-ink"}`}>{label}</Link>
                 ))}
               </nav>
-              {tab === "inscritos" && (
+              {shownTab === "inscritos" && (
                 <>
                   {e.status !== "borrador" && (
                     <div className="mt-4 grid grid-cols-[1fr_auto] items-center gap-x-3" data-testid="org-registration">
@@ -462,7 +469,12 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
               )}
                 </>
               )}
-              {tab === "resultados" && (
+              {shownTab === "en-vivo" && e.uuid && (
+              <section aria-label={t.org.res.liveTab} className="mx-auto mt-6 max-w-2xl" data-testid="org-live">
+                <LiveView eventId={e.uuid} initial={snapshot} demo={null} labels={t.live} />
+              </section>
+              )}
+              {shownTab === "resultados" && (
               <section aria-labelledby="results" className="mt-6">
                 <h2 id="results" className="text-xl font-semibold">{t.org.res.title}</h2>
                 <div className="card mt-3 p-4 text-sm">
@@ -507,7 +519,7 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/organizador/event
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const shareUrl = `${proto}://${host}/eventos/${id}`;
-  const tab = sp.tab === "resultados" ? sp.tab : "inscritos";
+  const tab = sp.tab === "resultados" || sp.tab === "en-vivo" ? sp.tab : "inscritos";
   const vista = sp.vista === "individual" ? sp.vista : "equipos";
   const t = getDictionary(lang);
   const stateLabel: Record<string, string> = { publicado: t.status.published, borrador: t.status.draft, finalizado: t.status.finished };

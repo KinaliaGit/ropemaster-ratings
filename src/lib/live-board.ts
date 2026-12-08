@@ -21,6 +21,11 @@ export function phaseOf(s: LiveSnapshot): LivePhase {
 export const finalBoardOf = (eventStatus: string, snapshot: LiveSnapshot | null): LiveSnapshot | null =>
   eventStatus === "finalizado" && snapshot && phaseOf(snapshot) === "final" ? snapshot : null;
 
+/** KIN-889: ¿el panel del organizador lleva la pestaña «Sorteo y en vivo»? Mientras el evento está publicado; con la fecha ya pasada, solo si la app
+ * sigue mandando una ronda sin terminar (lo demás ya está en «Resultados»). */
+export const showsLiveTab = (eventStatus: string, statusByDate: string, snapshot: LiveSnapshot | null): boolean =>
+  eventStatus === "publicado" && (statusByDate === "publicado" || (snapshot !== null && phaseOf(snapshot) !== "final"));
+
 export type TurnState = { state: "done"; run: LiveRun } | { state: "current" } | { state: "pending"; ahead: number };
 export type Turn = { n: number; header: string; heeler: string } & TurnState;
 

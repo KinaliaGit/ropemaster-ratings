@@ -1348,14 +1348,17 @@ console.log("- Resultados de un evento (0030)");
   // Perfil con un solo rol
   await as("authenticated", U2.uid, `select public.register_for_event('${EVL}','${KL}')`, "perfil cabecero se inscribe sin elegir (rol del perfil)", "some");
   check("queda con el rol de su perfil", await count(`roper_id = '${U2.roper}' and role = 'header'`) === 1);
-  await as("authenticated", U2.uid, reg(U2, KL2, "heeler"), "perfil cabecero NO se inscribe como pialador", "deny");
-  await as("authenticated", U2.uid, reg(U2, KL2, "both"), "perfil cabecero NO se inscribe como 'los dos'", "deny");
-  await as("authenticated", U2.uid, reg(U2, KL2, "header"), "perfil cabecero con su mismo rol, sí", "some");
+  // KIN-887 (0075): el rol de la inscripción se elige en cada evento; el perfil solo lo preselecciona y no cambia.
+  await as("authenticated", U2.uid, reg(U2, KL2, "heeler"), "perfil cabecero SÍ se inscribe como pialador (0075)", "some");
+  check("la inscripción quedó de pialador y el perfil sigue de cabecero", await count(`roper_id = '${U2.roper}' and category_id = '${KL2}' and role = 'heeler'`) === 1 &&
+    (await db.query(`select 1 from ropers where id = '${U2.roper}' and primary_role = 'header'`)).rows.length === 1);
+  await as("authenticated", U2.uid, reg(U2, KL2, "both"), "'los dos' cuando ya está como pialador en esa categoría se rechaza (ya está)", "deny");
+  await as("authenticated", U2.uid, reg(U2, KL2, "heeler"), "el mismo rol elegido en la misma categoría NO se repite", "deny");
 
   // Perfil sin rol
   await as("authenticated", U3.uid, `select public.register_for_event('${EVL}','${KL}')`, "perfil sin rol se inscribe (no se le bloquea)", "some");
   check("queda con rol null", await count(`roper_id = '${U3.roper}' and role is null`) === 1);
-  await as("authenticated", U3.uid, reg(U3, KL2, "header"), "perfil sin rol NO manda un rol inventado por su cuenta", "deny");
+  await as("authenticated", U3.uid, reg(U3, KL2, "astronauta"), "un rol inventado se rechaza también con perfil sin rol", "deny");
 
   // "Los dos" = dos inscripciones, cupo y costo; todo o nada
   check("hasta aquí hay 5 inscripciones (cupo 5, lleno)", await count() === 5);
@@ -1391,11 +1394,15 @@ console.log("- Resultados de un evento (0030)");
 
   // El organizador inscribe con rol
   await as("authenticated", A, `update events set capacity = 20 where id = '${EVL}'`, "el organizador amplía el cupo otra vez", "some");
+  await as("authenticated", U3.uid, reg(U3, KL2, "header"), "perfil SIN rol elige cabecero al inscribirse (0075)", "some");
+  check("la inscripción lleva el rol elegido y el perfil sigue sin rol", await count(`roper_id = '${U3.roper}' and category_id = '${KL2}' and role = 'header'`) === 1 &&
+    (await db.query(`select 1 from ropers where id = '${U3.roper}' and primary_role is null`)).rows.length === 1);
   await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U6.email}','${KL}', null)`, "el organizador inscribe a 'Ambos' sin rol: usa su favorito", "some");
   check("quedó con el rol favorito (pialador)", await count(`roper_id = '${U6.roper}' and role = 'heeler'`) === 1);
   await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U7.email}','${KL}', 'both')`, "el organizador inscribe a alguien como 'los dos'", "some");
   check("quedaron las dos inscripciones", await count(`roper_id = '${U7.roper}'`) === 2);
-  await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U2.email}','${KL2}', 'heeler')`, "el organizador NO inscribe a un perfil cabecero como pialador", "deny");
+  await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U2.email}','${KL2}', 'heeler')`, "el organizador NO repite un rol que ya tiene en esa categoría", "deny");
+  await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U2.email}','${KL2}', 'header')`, "el organizador SÍ suma otro rol distinto en la misma categoría (0075)", "some");
   await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U6.email}','${KL}')`, "la versión de 3 argumentos sigue funcionando (ya inscrito: se rechaza)", "deny");
   await as("authenticated", C, `select public.organizer_enroll('${EVL}','${U3.email}','${KL2}', null)`, "un participante NO usa organizer_enroll", "deny");
 
@@ -3580,4 +3587,4 @@ console.log("- Plantilla de series ampliada: rondas, visibilidad y avanzado (007
 
 console.log(failures ? `\n${failures} comprobación(es) FALLARON` : "\nTodas las comprobaciones de permisos pasan");
 process.exit(failures ? 1 : 0);
-
+

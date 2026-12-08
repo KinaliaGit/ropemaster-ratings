@@ -25,15 +25,12 @@ async function enrollmentInput(formData: FormData) {
   if (!s.hasRoper) redirect(`/${l}/mi-cuenta?perfil=1`); // aún no tiene perfil de lazador: lo crea en Mi cuenta
   if (!event?.uuid || !UUID.test(category)) return back("invalid_category");
   if (statusByDate(event) !== "publicado") return back("registration_closed"); // fecha pasada (KIN-656); la base lo vuelve a validar
-  // Quien tiene el rol "Ambos" elige con cuál entra a este evento (cabecero, pialador o los dos): son dos inscripciones si elige los dos.
-  // Para los demás perfiles el rol sale del perfil y no se manda nada (la base valida contra el perfil, no contra el navegador).
-  // KIN-793: en Lazada Sorteada TODOS eligen su rol al inscribirse (viene marcado el de su perfil, pero puede cambiarlo): la inscripción lleva su
-  // propio rol y no cambia el perfil. En los demás tipos de sorteo todo sigue igual.
+  // KIN-887: en TODOS los eventos se elige el rol al inscribirse (cabecero, pialador o los dos, que son dos inscripciones). El perfil solo preselecciona
+  // la opción y no cambia: la inscripción lleva su propio rol y la base valida cupo por lado, categoría, rating y duplicados con el rol elegido.
   const picked = String(formData.get("role") ?? "");
   const lazada = event.drawType === "lazada_sorteada";
-  const validPick = ["header", "heeler", "both"].includes(picked);
-  const role = (lazada || s.roleChoice?.role === "both") && validPick ? picked : null;
-  if (lazada && !role) return back("role_required");
+  const role = ["header", "heeler", "both"].includes(picked) ? picked : null;
+  if (!role) return back("role_required");
   // Lazada Sorteada (KIN-649): cuántos paquetes de tiros compra en cada rol (1 a 99). La base valida que solo ese tipo acepte más de uno y el monto
   // sale del costo de la categoría * paquetes, nunca del navegador. Los demás tipos de sorteo siguen con las firmas de siempre.
   const packages = Math.floor(Number(formData.get("packages") ?? 1));
@@ -60,7 +57,7 @@ const sideCodeOf = (message: string) => { const code = codeOf(message); return c
 // Inscribirse a un evento. La base valida todo (evento publicado, categoría del evento, no repetir, cupo con bloqueo) y el precio
 // sale de la categoría, nunca del navegador. Queda en "pendiente" hasta que exista el pago.
 export async function enroll(formData: FormData) {
-  const { l, s, event, category, role, bySide, header, heeler, back } = await enrollmentInput(formData);
+  const { l, event, category, role, bySide, header, heeler, back } = await enrollmentInput(formData);
   if (bySide) { // Lazada Sorteada: rol y paquetes por lado (KIN-793)
     const db = await createServerSupabase();
     const { error } = await db.rpc("register_for_event_by_side", { p_event: event.uuid, p_category: category, p_header_packages: header, p_heeler_packages: heeler });
@@ -78,7 +75,7 @@ export async function enroll(formData: FormData) {
     updateTag("registrations");
     redirect(`/${l}/mi-cuenta?inscrito=1`);
   }
-  const args = s.roleChoice?.role === "both" ? { p_event: event.uuid, p_category: category, p_role: role } : { p_event: event.uuid, p_category: category };
+  const args = { p_event: event.uuid, p_category: category, p_role: role };
   const db = await createServerSupabase();
   const { error } = await db.rpc("register_for_event", args);
   if (error) {

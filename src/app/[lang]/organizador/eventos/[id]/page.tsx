@@ -490,8 +490,11 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                 <h2 id="results" className="text-xl font-semibold">{t.org.res.title}</h2>
                 <div className="card mt-3 p-4 text-sm">
                   <p className="text-muted">{t.org.res.fromApp}</p>
-                  <p className="mt-2">{t.org.res.lastSync}: <span className="font-medium">{sync.lastSyncAt ? fmtDeadline(sync.lastSyncAt, e.timezone, lang) : t.org.res.never}</span>{sync.count > 0 && <span className="text-muted"> · {t.org.res.count(sync.count)}</span>}</p>
-                  {sync.count > 0 && <p className="mt-1">{sync.closedAt ? `${t.org.res.closed} ${fmtDeadline(sync.closedAt, e.timezone, lang)}` : t.org.res.open}</p>}
+                  {/* KIN-878: la vista por equipos sale de la foto en vivo; sin resultados individuales no se dice que «no se ha recibido nada». */}
+                  {teamBoard && !hasIndividual ? <p className="mt-2 font-medium">{t.org.res.onlyTeams}</p> : (
+                    <p className="mt-2">{t.org.res.lastSync}: <span className="font-medium">{sync.lastSyncAt ? fmtDeadline(sync.lastSyncAt, e.timezone, lang) : t.org.res.never}</span>{sync.count > 0 && <span className="text-muted"> · {t.org.res.count(sync.count)}</span>}</p>
+                  )}
+                  {(sync.count > 0 || sync.closedAt) && <p className="mt-1">{sync.closedAt ? `${t.org.res.closed} ${fmtDeadline(sync.closedAt, e.timezone, lang)}` : t.org.res.open}</p>}
                 </div>
                 {liveFailed && <p role="alert" className="mt-4 rounded-2xl bg-amber-50 p-3 text-sm font-medium text-amber-900">{t.org.res.liveError}</p>}
                 {teamBoard && hasIndividual && (

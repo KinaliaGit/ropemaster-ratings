@@ -181,7 +181,7 @@ export const es = {
         title: "Resultados", fromApp: "Se envían desde la app al terminar el evento.", count: (n: number) => `${n} resultado(s) recibidos`, lastSync: "Último envío desde la app", never: "Todavía no se ha recibido nada.",
         closed: "Resultados cerrados el", open: "Resultados abiertos: la app todavía puede enviar correcciones.",
         empty: "Aún no hay resultados. Se envían desde la app de escritorio cuando el evento termina.", notPublic: "Los resultados se ven aquí cuando el evento está publicado.",
-        liveError: "No se pudo cargar la vista por equipos. Recarga la página para intentar de nuevo.", liveTab: "Sorteo y en vivo", viewLabel: "Cómo ver los resultados", byTeam: "Por equipo", byRoper: "Individual",
+        onlyTeams: "Ya llegaron los resultados por equipo. Los individuales todavía no se han recibido.", liveError: "No se pudo cargar la vista por equipos. Recarga la página para intentar de nuevo.", liveTab: "Sorteo y en vivo", viewLabel: "Cómo ver los resultados", byTeam: "Por equipo", byRoper: "Individual",
       },
       del: {
         zone: "Zona de peligro", eventText: "Borrar el evento es definitivo: se borran también sus inscripciones y se libera el cupo. Lo que pasó queda registrado para auditoría.", seriesText: "Borrar la serie es definitivo. Solo se puede cuando ya no tiene eventos.",

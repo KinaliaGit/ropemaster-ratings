@@ -208,7 +208,8 @@ La app (donde se creó el evento, con su serie) lo sube a la web para que el org
 - **El evento nace SIEMPRE como `borrador`.** La app nunca publica: el organizador completa en la web lo que la app no sabe y lo publica. Un borrador no aparece
   en `GET /api/app/eventos` ni en el sitio público; cuando el organizador lo publica, llega a la app con el mismo `id` que la respuesta de esta subida, así que la app
   lo reconoce (`event.remote_id`) y no lo trata como evento nuevo.
-- **Serie y evento van juntos.** `series` es OBLIGATORIA (KIN-659: un evento vive siempre dentro de una serie; sin ella, `400 series_required`). La serie se vincula por `series.app_id` (el uuid de la serie en la app), nunca por
+- **Serie y evento van juntos.** `series` es OPCIONAL (KIN-922). Con ella, serie y evento se suben juntos y la serie se vincula por `series.app_id` (el uuid de la serie en la app), nunca por
+- **Evento individual (KIN-922).** Sin `series` (ausente o `null`) el evento nace como borrador **individual**, sin serie, igual que los que se crean en la web (KIN-750); no se inventa ninguna serie. Cambio aditivo del contrato 1: una app anterior sigue mandando `series` y funciona igual. Una web anterior a este cambio responde `400 series_required` a un evento sin serie.
   nombre: si ya existe una serie de este organizador con ese `app_id` se reutiliza (y NO se modifica); si no, se crea con la plantilla vacía (ciudad, sede, cupo,
   modalidades y categorías las completa el organizador en la web antes de agregar eventos desde allá). La fecha del evento debe caer dentro de las fechas de la serie.
 - **Idempotente.** `event.app_id` (el uuid del evento en la app) es único por organizador. Reenviar el mismo evento (por ejemplo tras un corte) responde `200` con el
@@ -245,7 +246,7 @@ Respuesta `201` (se creó) o `200` (ya existía): `{ contract_version, created, 
 | `401` | `invalid_token` | Token inválido, revocado o vencido | no, pide reconectar |
 | `403` | `organizer_not_active` | La cuenta no es de organizador activo | no |
 | `413` | `payload_too_large` | Más de 8 KB | no |
-| `400` | `series_required` | Falta `series`. La subida desde la app sigue exigiéndola; los eventos individuales se crean en la web (KIN-750) | no |
+| `400` | `series_required` | Solo en una web anterior a KIN-922: exigía `series`. Hoy `series` es opcional y un evento sin ella nace individual | no, la app pide actualizar la web |
 | `422` | `outside_series` | La fecha del evento cae fuera de las fechas de su serie | no, la app avisa |
 | `422` | `series_not_found` | `series.id` no existe o es de otro organizador | no |
 | `422` | `series_full` | La serie ya tiene 30 eventos en la web | no |

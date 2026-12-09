@@ -2,6 +2,7 @@
 // Sin dependencias para poder probarla con `node --test` (ver tests/app-event-upload.test.mjs). El contrato está en docs/SYNC_API.md.
 //
 // Reglas: el evento nace SIEMPRE como borrador; reenviar el mismo `app_id` no duplica ni modifica nada; solo eventos de equipo (casual).
+// `series` es opcional (KIN-922): sin ella el evento nace individual (sin serie), como los que se crean en la web (KIN-750).
 
 export const CONTRACT_VERSION = 1;
 export const MAX_BYTES = 8 * 1024;
@@ -19,7 +20,7 @@ export type EventInput = {
   app_id: string; slug: string; name: string; date: string; venue: string; disciplines: string[]; draw_type: DrawType;
   shots: number | null; rounds: number | null; max_roper_rating: number | null; max_team_rating: number | null; entry_fee_cents: number;
 };
-export type UploadEventBody = { ok: true; event: EventInput; series: SeriesInput };
+export type UploadEventBody = { ok: true; event: EventInput; series: SeriesInput | null };
 
 const isRealDate = (value: unknown): value is string => {
   if (typeof value !== "string" || !DATE.test(value)) return false;
@@ -89,10 +90,9 @@ export function parseUploadEventBody(text: string, suffix: () => string = random
   const fee = e.entry_fee_cents === undefined || e.entry_fee_cents === null ? 0 : e.entry_fee_cents;
   if (typeof fee !== "number" || !Number.isInteger(fee) || fee < 0 || fee > 100_000_000) return fail(400, "invalid_field", "event.entry_fee_cents debe ser un entero en centavos.");
 
-  // Un evento vive siempre dentro de una serie (KIN-659): la app nunca manda uno suelto.
-  if (body.series === undefined || body.series === null) return fail(400, "series_required", "series es obligatoria: un evento se sube dentro de su serie.");
-  let series: SeriesInput;
-  {
+  // `series` ausente o null: evento individual (KIN-922). Con ella, el evento y su serie se suben juntos y se vinculan por `series.app_id`.
+  let series: SeriesInput | null = null;
+  if (body.series !== undefined && body.series !== null) {
     if (typeof body.series !== "object" || Array.isArray(body.series)) return fail(400, "invalid_body", "series debe ser un objeto.");
     const s = body.series as Record<string, unknown>;
     if (typeof s.app_id !== "string" || !UUID.test(s.app_id)) return fail(400, "invalid_field", "series.app_id debe ser un UUID.");

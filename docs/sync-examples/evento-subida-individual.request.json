@@ -1,0 +1,18 @@
+{
+  "contract_version": 1,
+  "event": {
+    "app_id": "a9000000-0000-4000-8000-0000000000c1",
+    "name": "Lazada del Rancho (evento individual)",
+    "date": "2026-12-31",
+    "venue": "Lienzo Charro del Norte",
+    "disciplines": [
+      "lazo"
+    ],
+    "draw_type": "lazada_sorteada",
+    "lazada_shots_per_package": 4,
+    "rounds": 4,
+    "max_roper_rating": 6.5,
+    "max_team_rating": 12,
+    "entry_fee_cents": 50000
+  }
+}

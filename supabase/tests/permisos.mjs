@@ -1994,6 +1994,9 @@ console.log("- Resultados de un evento (0030)");
   const loose = (await upload(A, null, event(APPEV3, { date: "2101-01-01" })))[0];
   verify("un evento suelto (sin serie) se crea sin serie", loose.r_event_created === true && loose.r_series_id === null && await num(`select count(*) n from events where id = '${loose.r_event_id}' and series_id is null`) === 1);
 
+  const loose2 = (await upload(A, null, event(APPEV3, { date: "2101-01-01", name: "Otro nombre que no se usa" })))[0];
+  verify("reenviar un evento suelto devuelve el mismo id, sin serie y sin duplicar (KIN-922)", loose2.r_event_created === false && loose2.r_event_id === loose.r_event_id && loose2.r_series_id === null && await num(`select count(*) n from events where app_event_id = '${APPEV3}' and organizer_id = '${A}'`) === 1 && await num(`select count(*) n from events where id = '${loose.r_event_id}' and name <> 'Otro nombre que no se usa'`) === 1);
+
   verify("una fecha fuera de las fechas de la serie se rechaza (outside_series) y no deja nada a medias", await denied(() => upload(A, series, event("a9000000-0000-0000-0000-0000000000a4", { date: "2101-02-02" }))) && await num(`select count(*) n from events where app_event_id = 'a9000000-0000-0000-0000-0000000000a4'`) === 0);
   verify("el mismo uuid de la app en OTRO organizador es otro evento (no se pisan)", (await upload(B, null, event(APPEV, { slug: "app-b-abcd" })))[0].r_event_id !== first.r_event_id);
   verify("el borrador de la app NO es visible para el público", await num(`select count(*) n from events where id = '${first.r_event_id}' and status = 'borrador'`) === 1);

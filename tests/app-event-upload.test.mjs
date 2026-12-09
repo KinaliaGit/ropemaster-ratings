@@ -23,9 +23,16 @@ test("un cuerpo completo se lee y arma los enlaces con el sufijo", () => {
   assert.deepEqual(r.event.disciplines, ["lazo"]);
 });
 
-test("el evento suelto (series null o ausente) se rechaza: un evento vive dentro de una serie (KIN-659)", () => {
-  const a = base(); a.series = null; fails(a, 400, "series_required");
-  const b = base(); delete b.series; fails(b, 400, "series_required");
+test("el evento individual (series null o ausente) se acepta y no inventa una serie (KIN-922)", () => {
+  const a = base(); a.series = null;
+  const ra = parse(a); assert.equal(ra.ok, true); assert.equal(ra.series, null); assert.equal(ra.event.slug, "lazada-de-ano-nuevo-abcd");
+  const b = base(); delete b.series;
+  const rb = parse(b); assert.equal(rb.ok, true); assert.equal(rb.series, null);
+});
+
+test("con series, un valor que no es objeto o con datos malos sigue rechazándose", () => {
+  const a = base(); a.series = "x"; fails(a, 400, "invalid_body");
+  const b = base(); b.series = []; fails(b, 400, "invalid_body");
 });
 
 test("round_robin sin topes ni cuota ni tiros", () => {
@@ -118,4 +125,14 @@ test("el ejemplo versionado del contrato (cuerpo y respuesta) cumple el contrato
   const response = JSON.parse(read("evento-subida.response.json"));
   assert.deepEqual(Object.keys(buildUploadEventResponse({ r_event_id: response.event.id, r_event_slug: response.event.slug, r_event_created: true, r_series_id: response.series.id, r_series_slug: response.series.slug, r_series_created: true })), Object.keys(response));
   assert.equal(response.event.status, "borrador");
+});
+
+test("el ejemplo versionado del evento individual (sin series) cumple el contrato (KIN-922)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { fileURLToPath } = await import("node:url");
+  const text = readFileSync(fileURLToPath(new URL("../docs/sync-examples/evento-subida-individual.request.json", import.meta.url)), "utf8");
+  assert.equal(JSON.parse(text).series, undefined);
+  const parsed = parseUploadEventBody(text, suffix);
+  assert.equal(parsed.ok, true, parsed.error);
+  assert.equal(parsed.series, null);
 });

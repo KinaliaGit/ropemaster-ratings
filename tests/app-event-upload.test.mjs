@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CONTRACT_VERSION, MAX_BYTES, buildUploadEventResponse, dbFailure, parseUploadEventBody, slugFrom } from "../src/lib/app-event-upload.ts";
+import { CONTRACT_VERSION, MAX_BYTES, buildUpdateEventResponse, buildUploadEventResponse, dbFailure, parseUpdateEventBody, parseUploadEventBody, slugFrom } from "../src/lib/app-event-upload.ts";
 
 const EVENT = "a9000000-0000-0000-0000-0000000000a1";
 const SERIES = "a9000000-0000-0000-0000-0000000000b1";
@@ -135,4 +135,63 @@ test("el ejemplo versionado del evento individual (sin series) cumple el contrat
   const parsed = parseUploadEventBody(text, suffix);
   assert.equal(parsed.ok, true, parsed.error);
   assert.equal(parsed.series, null);
+});
+
+// ---- Actualizar un evento ya subido (KIN-923)
+const upd = (patch = {}) => ({ contract_version: 1, changes: { name: { from: "A", to: "B" } }, ...patch });
+const parseUpd = (body) => parseUpdateEventBody(typeof body === "string" ? body : JSON.stringify(body));
+const failsUpd = (body, status, code) => { const r = parseUpd(body); assert.equal(r.ok, false, JSON.stringify(r)); assert.equal(r.status, status); assert.equal(r.code, code); };
+
+test("actualizar: un cuerpo válido trae solo los campos cambiados con from y to, y force es falso por omisión", () => {
+  const r = parseUpd(upd({ changes: { name: { from: "A", to: "  B  " }, date: { from: "2026-01-01", to: "2026-02-02" }, rounds: { from: 3, to: 4 }, max_roper_rating: { from: null, to: 6.54 }, venue: { from: "X", to: null }, entry_fee_cents: { from: 100, to: 200 } } }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.changes, { name: { from: "A", to: "B" }, date: { from: "2026-01-01", to: "2026-02-02" }, rounds: { from: 3, to: 4 }, max_roper_rating: { from: null, to: 6.5 }, venue: { from: "X", to: "" }, entry_fee_cents: { from: 100, to: 200 } });
+  assert.equal(r.force, false);
+  assert.equal(parseUpd(upd({ force: true })).force, true);
+});
+
+test("actualizar: cuerpo, versión y campos malos se rechazan", () => {
+  assert.equal(parseUpdateEventBody("no es json").code, "invalid_json");
+  failsUpd([], 400, "invalid_body");
+  failsUpd({ changes: {} }, 400, "invalid_body");
+  failsUpd(upd({ contract_version: 2 }), 426, "version_unsupported");
+  failsUpd(upd({ changes: {} }), 400, "invalid_body");
+  failsUpd(upd({ changes: [] }), 400, "invalid_body");
+  failsUpd(upd({ force: "si" }), 400, "invalid_field");
+  failsUpd(upd({ changes: { status: { from: "borrador", to: "publicado" } } }), 400, "invalid_field"); // la app nunca cambia estado
+  failsUpd(upd({ changes: { visibility: { from: "publico", to: "privado" } } }), 400, "invalid_field");
+  failsUpd(upd({ changes: { name: { to: "B" } } }), 400, "invalid_field");
+  failsUpd(upd({ changes: { name: { from: {}, to: "B" } } }), 400, "invalid_field");
+  failsUpd(upd({ changes: { name: { from: "A", to: "" } } }), 400, "invalid_field");
+  failsUpd(upd({ changes: { date: { from: null, to: "2026-02-30" } } }), 400, "invalid_field");
+  failsUpd(upd({ changes: { rounds: { from: 3, to: 11 } } }), 400, "invalid_field");
+  failsUpd(upd({ changes: { max_team_rating: { from: 1, to: 21 } } }), 400, "invalid_field");
+  failsUpd(upd({ changes: { draw_type: { from: "round_robin", to: "sequential" } } }), 400, "invalid_field");
+  failsUpd(upd({ changes: { shots: { from: 3, to: 1000 } } }), 400, "invalid_field");
+  failsUpd(upd({ changes: { entry_fee_cents: { from: 1, to: -1 } } }), 400, "invalid_field");
+  failsUpd(upd({ changes: { draw_type: { from: "lazada_sorteada", to: "round_robin" }, shots: { from: 3, to: 4 } } }), 400, "invalid_field");
+  assert.equal(parseUpdateEventBody("x".repeat(MAX_BYTES + 1)).code, "payload_too_large");
+});
+
+test("actualizar: cada resultado de la base tiene su respuesta y su código HTTP", () => {
+  assert.deepEqual(buildUpdateEventResponse({ outcome: "updated", fields: ["name"] }), { status: 200, body: { contract_version: 1, updated: true, fields: ["name"] } });
+  assert.deepEqual(buildUpdateEventResponse({ outcome: "unchanged" }), { status: 200, body: { contract_version: 1, updated: false, fields: [] } });
+  const conflict = buildUpdateEventResponse({ outcome: "changed_on_web", conflicts: [{ field: "name", current: "Web" }] });
+  assert.equal(conflict.status, 409); assert.equal(conflict.body.code, "changed_on_web"); assert.deepEqual(conflict.body.conflicts, [{ field: "name", current: "Web" }]);
+  assert.equal(buildUpdateEventResponse({ outcome: "event_finished" }).status, 409);
+  const locked = buildUpdateEventResponse({ outcome: "fields_locked", fields: [{ field: "shots", reason: "has_registrations" }] });
+  assert.equal(locked.status, 422); assert.equal(locked.body.code, "fields_locked");
+  assert.equal(buildUpdateEventResponse({ outcome: "not_found" }).status, 404);
+  assert.equal(dbFailure("rounds_locked").code, "fields_locked");
+});
+
+test("el ejemplo versionado de actualizar cumple el contrato (KIN-923)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { fileURLToPath } = await import("node:url");
+  const read = (name) => readFileSync(fileURLToPath(new URL(`../docs/sync-examples/${name}`, import.meta.url)), "utf8");
+  const parsed = parseUpdateEventBody(read("evento-actualizar.request.json"));
+  assert.equal(parsed.ok, true, parsed.error);
+  assert.deepEqual(Object.keys(parsed.changes), ["name", "date", "rounds"]);
+  const conflict = JSON.parse(read("evento-actualizar-conflicto.response.json"));
+  assert.deepEqual(buildUpdateEventResponse({ outcome: "changed_on_web", conflicts: conflict.conflicts }).body, { code: conflict.code, error: conflict.error, conflicts: conflict.conflicts });
 });

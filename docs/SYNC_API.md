@@ -254,6 +254,34 @@ Respuesta `201` (se creó) o `200` (ya existía): `{ contract_version, created, 
 | `426` | `version_unsupported` | La web ya no habla esa versión | no, pide actualizar |
 | `429` / `503` | `rate_limited` / `service_unavailable` | Igual que el resto de la API | sí, con espera |
 
+## Actualizar un evento ya subido: `PATCH /api/app/eventos/<event_id>` (KIN-923)
+
+La app edita un evento que ya está en la web (lo subió ella o lo importó) y manda solo lo que cambió. Cambio **aditivo** del contrato 1: una app anterior no lo usa y sigue funcionando; una web anterior responde `404` o `405` y la app lo explica. Ejemplos: [`evento-actualizar.request.json`](sync-examples/evento-actualizar.request.json) y [`evento-actualizar-conflicto.response.json`](sync-examples/evento-actualizar-conflicto.response.json).
+
+- **La app nunca publica ni cambia estado, visibilidad, inscripciones ni pagos.** Solo estos campos: `name`, `date`, `venue`, `rounds`, `max_roper_rating`, `max_team_rating`, `draw_type`, `shots` (tiros por paquete) y `entry_fee_cents`.
+- **Cuerpo:** `{ contract_version, force?, changes: { <campo>: { from, to } } }`. `to` es el valor nuevo y se valida igual que en la subida. `from` es lo que la app creía que había en la web (texto, número o `null`).
+- **Conflicto por campo (no por `updated_at`, que también se mueve con cada inscripción o pago).** Si el valor actual de la web ya no es el `from` de la app (y tampoco es ya el `to`), alguien lo cambió en la web después de la última vez que la app lo supo: `409 changed_on_web` con `conflicts: [{ field, current }]` y **no se cambia nada**. Con `force: true` (el organizador eligió sobrescribir) se aplica igual.
+- **Con inscritos** (cualquier inscripción) se bloquean `draw_type`, `shots` y `entry_fee_cents`; **con resultados** se bloquean `rounds`. Con varias categorías se bloquea `entry_fee_cents` (solo se cambia la categoría única, la «General» que crea la subida). Responde `422 fields_locked` con `fields: [{ field, reason }]` (`has_registrations`, `has_results`, `several_categories`) y **no se cambia nada**, ni siquiera los campos permitidos de la misma petición.
+- **Evento finalizado o con los resultados cerrados:** `409 event_finished`, no se toca.
+- Al pasar `draw_type` a `round_robin` los tiros por paquete se vacían. `venue` mantiene en la web la arena enlazada (ver «Arena del evento»).
+- Atómico: todo se aplica o nada. Cada actualización aplicada queda en `event_app_updates_log` (campos y si fue forzada). Reenviar lo mismo es inofensivo: `200` con `updated: false`.
+
+Respuesta `200`: `{ contract_version, updated, fields }` (`fields` son los campos que cambiaron).
+
+| HTTP | `code` | Cuándo | ¿Reintentar? |
+|---|---|---|---|
+| `400` | `invalid_json`, `invalid_body`, `invalid_field` | Cuerpo mal formado, campo desconocido o fuera de rango | no, es un error de la app |
+| `401` | `invalid_token` | Token inválido, revocado o vencido | no, pide reconectar |
+| `403` | `organizer_not_active` | La cuenta no es de organizador activo | no |
+| `404` | `event_not_found` | El evento no existe o no es del organizador (no se distingue) | no |
+| `409` | `changed_on_web` | La web cambió un campo después | no: la app muestra la diferencia y el organizador elige |
+| `409` | `event_finished` | Finalizado o con resultados cerrados | no |
+| `413` | `payload_too_large` | Más de 8 KB | no |
+| `422` | `fields_locked` | Hay campos bloqueados por inscritos o resultados | no |
+| `422` | `outside_series` | La fecha nueva cae fuera de las fechas de su serie | no, la app avisa |
+| `426` | `version_unsupported` | La web ya no habla esa versión | no, pide actualizar |
+| `429` / `503` | `rate_limited` / `service_unavailable` | Igual que el resto de la API | sí, con espera |
+
 ## `GET /api/app/participantes?event_id=<uuid>&since=<ISO-8601>&cursor=<texto>`
 
 **La sincronización de participantes es SIEMPRE por evento (decisión del 2026-11-05).** No existe un modo "todo el

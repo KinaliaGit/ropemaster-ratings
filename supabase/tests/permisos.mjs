@@ -2001,6 +2001,51 @@ console.log("- Resultados de un evento (0030)");
   verify("el mismo uuid de la app en OTRO organizador es otro evento (no se pisan)", (await upload(B, null, event(APPEV, { slug: "app-b-abcd" })))[0].r_event_id !== first.r_event_id);
   verify("el borrador de la app NO es visible para el público", await num(`select count(*) n from events where id = '${first.r_event_id}' and status = 'borrador'`) === 1);
 
+  // Actualizar un evento ya subido (KIN-923): por campo, con from/to, conflictos, bloqueos y bitácora.
+  {
+    const A4 = "a9000000-0000-0000-0000-0000000000a7", A5 = "a9000000-0000-0000-0000-0000000000a8";
+    const patch = async (org, eventId, changes, force = false) => (await svc("select public.app_update_event($1::uuid, $2::uuid, $3::jsonb, $4::boolean) as r", [org, eventId, JSON.stringify(changes), force]))[0].r;
+    const ev4 = (await upload(A, null, event(A4, { name: "Para actualizar", venue: "Lienzo Uno", rounds: 3, date: "2099-11-11" })))[0];
+    const ch = (name, from, to) => ({ [name]: { from, to } });
+
+    const ok = await patch(A, ev4.r_event_id, { ...ch("name", "Para actualizar", "Nombre nuevo"), ...ch("venue", "Lienzo Uno", "Lienzo Dos"), ...ch("rounds", 3, 4) });
+    verify("actualizar con el from correcto cambia solo esos campos y responde updated", ok.outcome === "updated" && JSON.stringify([...ok.fields].sort()) === JSON.stringify(["name", "rounds", "venue"]) && await num(`select count(*) n from events where id = '${ev4.r_event_id}' and name = 'Nombre nuevo' and venue = 'Lienzo Dos' and rounds = 4 and event_date = '2099-11-11' and status = 'borrador' and draw_type = 'lazada_sorteada'`) === 1);
+    verify("queda en la bitácora de actualizaciones", await num(`select count(*) n from event_app_updates_log where event_id = '${ev4.r_event_id}' and forced = false and 'name' = any(fields)`) === 1);
+    const same = await patch(A, ev4.r_event_id, ch("name", "Nombre nuevo", "Nombre nuevo"));
+    verify("mandar lo que ya está en la web no cambia nada (unchanged) ni deja bitácora", same.outcome === "unchanged" && await num(`select count(*) n from event_app_updates_log where event_id = '${ev4.r_event_id}'`) === 1);
+
+    await db.exec(`update events set name = 'Lo puso el organizador en la web' where id = '${ev4.r_event_id}'`);
+    const conflict = await patch(A, ev4.r_event_id, { ...ch("name", "Nombre nuevo", "Otro desde la app"), ...ch("rounds", 4, 5) });
+    verify("si la web cambió el campo después, responde changed_on_web con el valor de la web y NO cambia nada", conflict.outcome === "changed_on_web" && conflict.conflicts.length === 1 && conflict.conflicts[0].field === "name" && conflict.conflicts[0].current === "Lo puso el organizador en la web" && await num(`select count(*) n from events where id = '${ev4.r_event_id}' and name = 'Lo puso el organizador en la web' and rounds = 4`) === 1);
+    const forced = await patch(A, ev4.r_event_id, { ...ch("name", "Nombre nuevo", "Otro desde la app") }, true);
+    verify("con force (el organizador eligió sobrescribir) se aplica y la bitácora lo marca", forced.outcome === "updated" && await num(`select count(*) n from events where id = '${ev4.r_event_id}' and name = 'Otro desde la app'`) === 1 && await num(`select count(*) n from event_app_updates_log where event_id = '${ev4.r_event_id}' and forced`) === 1);
+    const already = await patch(A, ev4.r_event_id, ch("name", "algo viejo", "Otro desde la app"));
+    verify("si la web ya tiene el valor nuevo no es conflicto", already.outcome === "unchanged");
+
+    verify("otro organizador no actualiza un evento ajeno (not_found)", (await patch(B, ev4.r_event_id, ch("name", "Otro desde la app", "Robado"))).outcome === "not_found" && await num(`select count(*) n from events where id = '${ev4.r_event_id}' and name = 'Otro desde la app'`) === 1);
+
+    const cat4 = (await db.query(`select id from event_categories where event_id = '${ev4.r_event_id}'`)).rows[0].id;
+    await db.exec(`insert into registrations (id, event_id, roper_id, category_id) values ('9e000000-0000-0000-0000-0000000000a7','${ev4.r_event_id}','22222222-0000-0000-0000-000000000002','${cat4}')`);
+    const locked = await patch(A, ev4.r_event_id, { ...ch("name", "Otro desde la app", "Con inscritos"), ...ch("shots", 4, 6), ...ch("entry_fee_cents", 50000, 90000), ...ch("draw_type", "lazada_sorteada", "round_robin") });
+    verify("con inscritos se bloquean tipo de sorteo, tiros y costo (fields_locked) y no cambia NADA, ni el nombre", locked.outcome === "fields_locked" && locked.fields.length === 3 && locked.fields.every((f) => f.reason === "has_registrations") && await num(`select count(*) n from events where id = '${ev4.r_event_id}' and name = 'Otro desde la app' and lazada_shots_per_package = 4 and draw_type = 'lazada_sorteada'`) === 1 && await num(`select count(*) n from event_categories where id = '${cat4}' and fee_cents = 50000`) === 1);
+    const safe = await patch(A, ev4.r_event_id, { ...ch("name", "Otro desde la app", "Con inscritos"), ...ch("max_roper_rating", 6.5, 7), ...ch("date", "2099-11-11", "2099-11-12") });
+    verify("con inscritos los campos seguros (nombre, fecha, tope de rating) sí se actualizan, sin tocar inscripciones", safe.outcome === "updated" && await num(`select count(*) n from events where id = '${ev4.r_event_id}' and name = 'Con inscritos' and max_roper_rating = 7 and event_date = '2099-11-12'`) === 1 && await num(`select count(*) n from registrations where event_id = '${ev4.r_event_id}'`) === 1);
+    await db.exec(`delete from registrations where id = '9e000000-0000-0000-0000-0000000000a7'`);
+
+    const free = await patch(A, ev4.r_event_id, { ...ch("draw_type", "lazada_sorteada", "round_robin"), ...ch("entry_fee_cents", 50000, 90000) });
+    verify("sin inscritos se cambian también el sorteo (los tiros se vacían con round_robin) y el costo de la categoría", free.outcome === "updated" && await num(`select count(*) n from events where id = '${ev4.r_event_id}' and draw_type = 'round_robin' and lazada_shots_per_package is null`) === 1 && await num(`select count(*) n from event_categories where id = '${cat4}' and fee_cents = 90000`) === 1);
+    await db.exec(`insert into event_categories (event_id, name, fee_cents) values ('${ev4.r_event_id}', 'Otra', 100)`);
+    const many = await patch(A, ev4.r_event_id, ch("entry_fee_cents", 90000, 100000));
+    verify("con varias categorías el costo no se cambia desde la app (several_categories)", many.outcome === "fields_locked" && many.fields[0].reason === "several_categories");
+
+    const ev5 = (await upload(A, null, event(A5, { name: "Ya terminó" })))[0];
+    await db.exec(`update events set status = 'finalizado' where id = '${ev5.r_event_id}'`);
+    verify("un evento finalizado no se actualiza (event_finished)", (await patch(A, ev5.r_event_id, ch("name", "Ya terminó", "Nuevo"))).outcome === "event_finished" && await num(`select count(*) n from events where id = '${ev5.r_event_id}' and name = 'Ya terminó'`) === 1);
+    await as("authenticated", A, `select public.app_update_event('${A}', '${ev4.r_event_id}', '{}'::jsonb, false)`, "un organizador NO llama app_update_event desde el navegador", "deny");
+    verify("una fecha fuera de las fechas de su serie se rechaza y no cambia nada", await denied(() => patch(A, first.r_event_id, ch("date", "2099-10-10", "2100-05-05"))) && await num(`select count(*) n from events where id = '${first.r_event_id}' and event_date = '2099-10-10'`) === 1);
+    await db.exec(`delete from events where app_event_id in ('${A4}', '${A5}')`);
+  }
+
   // Rondas del evento (KIN-655)
   await as("authenticated", A, "update events set rounds = 3 where id = '" + first.r_event_id + "'", "el organizador SÍ cambia las rondas de su evento", "some");
   await as("authenticated", A, "update events set rounds = 11 where id = '" + first.r_event_id + "'", "rondas fuera de 1 a 10 se rechazan", "deny");

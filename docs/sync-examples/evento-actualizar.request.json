@@ -1,0 +1,18 @@
+{
+  "contract_version": 1,
+  "force": false,
+  "changes": {
+    "name": {
+      "from": "Lazada de Año Nuevo",
+      "to": "Lazada de Año Nuevo 2027"
+    },
+    "date": {
+      "from": "2026-12-31",
+      "to": "2027-01-02"
+    },
+    "rounds": {
+      "from": 3,
+      "to": 4
+    }
+  }
+}

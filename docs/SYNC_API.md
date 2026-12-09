@@ -282,6 +282,31 @@ Respuesta `200`: `{ contract_version, updated, fields }` (`fields` son los campo
 | `426` | `version_unsupported` | La web ya no habla esa versión | no, pide actualizar |
 | `429` / `503` | `rate_limited` / `service_unavailable` | Igual que el resto de la API | sí, con espera |
 
+## Subir y actualizar series: `POST /api/app/series` y `PATCH /api/app/series/<series_id>` (KIN-924)
+
+La app sube una serie **sola** (sin su primer evento) y después actualiza su nombre y fechas. Cambio **aditivo** del contrato 1: una app o una web anterior sigue funcionando (la serie también puede seguir naciendo junto con su primer evento, en `POST /api/app/eventos`). Una web anterior responde `404` o `405` y la app lo explica. Ejemplos: `docs/sync-examples/serie-subida.request.json`, `serie-actualizar.request.json` y `serie-actualizar-conflicto.response.json`.
+
+- **La plantilla de la serie es solo de la web:** la serie nace con plantilla vacía y la app nunca la manda ni la cambia. Tampoco viaja nada «solo app» (puntos por posición, estado). La app nunca publica ni cambia visibilidad.
+- **`POST`** — cuerpo `{ contract_version, series: { app_id, name, start_date, end_date } }` (`name` de 2 a 120 caracteres, fechas `AAAA-MM-DD`, la de fin no antes que la de inicio). Respuesta `201` (creada) o `200` (ya existía) `{ contract_version, created, series: { id, slug } }`. Es idempotente por `series.app_id`: reenviarlo no duplica ni modifica nada. Si después se sube un evento con ese mismo `series.app_id` (`POST /api/app/eventos`), la web reutiliza esta serie.
+- **`PATCH`** — cuerpo `{ contract_version, force?, changes: { name | start_date | end_date: { from, to } } }`, con el mismo manejo de conflictos por campo que los eventos (KIN-923): si el valor actual de la web ya no es el `from` (ni el `to`), responde `409 changed_on_web` con `conflicts: [{ field, current }]` y **no cambia nada**; con `force: true` (el organizador eligió sobrescribir) se aplica. Atómico: todo o nada.
+- **Las fechas nuevas nunca pueden dejar fuera a un evento de la serie:** `422 events_outside_range` con `first_event` y `last_event` (las fechas de sus eventos). No se salta con `force`.
+- Cada actualización aplicada queda en `series_app_updates_log` (campos y si fue forzada). Reenviar lo mismo es inofensivo: `200` con `updated: false`.
+
+Respuesta `200` del `PATCH`: `{ contract_version, updated, fields }`.
+
+| HTTP | `code` | Cuándo | ¿Reintentar? |
+|---|---|---|---|
+| `400` | `invalid_json`, `invalid_body`, `invalid_field` | Cuerpo mal formado, campo desconocido o fuera de rango | no, es un error de la app |
+| `401` | `invalid_token` | Token inválido, revocado o vencido | no, pide reconectar |
+| `403` | `organizer_not_active` | La cuenta no es de organizador activo | no |
+| `404` | `series_not_found` | La serie no existe o no es del organizador (no se distingue) | no |
+| `409` | `changed_on_web` | La web cambió un campo después | no: la app muestra la diferencia y el organizador elige |
+| `409` | `slug_taken` | Choque raro del enlace al crear | sí, una vez |
+| `413` | `payload_too_large` | Más de 8 KB | no |
+| `422` | `events_outside_range` | Las fechas nuevas dejarían fuera a eventos de la serie | no, la app avisa |
+| `426` | `version_unsupported` | La web ya no habla esa versión | no, pide actualizar |
+| `429` / `503` | `rate_limited` / `service_unavailable` | Igual que el resto de la API | sí, con espera |
+
 ## `GET /api/app/participantes?event_id=<uuid>&since=<ISO-8601>&cursor=<texto>`
 
 **La sincronización de participantes es SIEMPRE por evento (decisión del 2026-11-05).** No existe un modo "todo el

@@ -2266,6 +2266,56 @@ console.log("- Resultados de un evento (0030)");
   await as("authenticated", A, `select public.delete_series_event('${EVI}')`, "el borrado de eventos de serie NO aplica a uno individual (no_in_series)", "deny");
 }
 
+// Series que la app sube y actualiza sola (KIN-924, parte C de KIN-912): serie sin evento, idempotente, plantilla vacía, conflicto por campo y fechas que no dejan fuera eventos.
+{
+  console.log("\n— Series subidas desde la app");
+  const num = async (sql) => Number((await db.query(sql)).rows[0].n);
+  const verify = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+  const svc = async (sql, params = []) => { await db.exec("reset role; set role service_role"); try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role"); } };
+  const denied = async (fn) => { try { await fn(); return false; } catch { return true; } };
+  const S1 = "a9000000-0000-0000-0000-0000000000d1", S2 = "a9000000-0000-0000-0000-0000000000d2", EV = "a9000000-0000-0000-0000-0000000000d3";
+  const up = async (org, id, extra = {}) => (await svc("select public.app_upload_series($1::uuid, $2::jsonb) as r", [org, JSON.stringify({ app_id: id, slug: `ser-${id.slice(-2)}-abcd`, name: "Serie de la app", start_date: "2098-01-01", end_date: "2098-12-31", ...extra })]))[0].r;
+  const upd = async (org, id, changes, force = false) => (await svc("select public.app_update_series($1::uuid, $2::uuid, $3::jsonb, $4::boolean) as r", [org, id, JSON.stringify(changes), force]))[0].r;
+  const ch = (field, from, to) => ({ [field]: { from, to } });
+
+  const s = await up(A, S1);
+  verify("subir una serie sola la crea (created) con su enlace", s.created === true && s.slug === "ser-d1-abcd" && await num(`select count(*) n from event_series where id = '${s.id}' and organizer_id = '${A}' and app_series_id = '${S1}' and name = 'Serie de la app' and start_date = '2098-01-01' and end_date = '2098-12-31'`) === 1);
+  verify("la serie nace con plantilla vacía y sin eventos", await num(`select count(*) n from event_series_template where series_id = '${s.id}' and city = '' and venue = '' and capacity is null and categories = '[]'::jsonb and disciplines = '{}'`) === 1 && await num(`select count(*) n from events where series_id = '${s.id}'`) === 0);
+  const again = await up(A, S1, { name: "Otro nombre que se ignora" });
+  verify("reenviar el mismo app_id no duplica ni modifica (created = false)", again.created === false && again.id === s.id && await num(`select count(*) n from event_series where app_series_id = '${S1}'`) === 1 && await num(`select count(*) n from event_series where id = '${s.id}' and name = 'Serie de la app'`) === 1);
+  const other = await up(B, S1, { slug: "ser-b1-abcd" });
+  verify("otro organizador con el mismo app_id obtiene SU propia serie", other.created === true && other.id !== s.id);
+  await as("authenticated", A, `select public.app_upload_series('${A}', '{}'::jsonb)`, "un organizador NO llama app_upload_series desde el navegador", "deny");
+  await as("anon", null, `select public.app_update_series('${A}', '${s.id}', '{}'::jsonb, false)`, "anónimo NO llama app_update_series", "deny");
+
+  const ok = await upd(A, s.id, { ...ch("name", "Serie de la app", "Serie renombrada"), ...ch("end_date", "2098-12-31", "2099-03-31") });
+  verify("actualizar con el from correcto cambia nombre y fechas (updated)", ok.outcome === "updated" && JSON.stringify([...ok.fields].sort()) === JSON.stringify(["end_date", "name"]) && await num(`select count(*) n from event_series where id = '${s.id}' and name = 'Serie renombrada' and start_date = '2098-01-01' and end_date = '2099-03-31'`) === 1);
+  verify("la actualización queda en la bitácora y no toca la plantilla", await num(`select count(*) n from series_app_updates_log where series_id = '${s.id}' and forced = false and fields @> array['name']`) === 1 && await num(`select count(*) n from event_series_template where series_id = '${s.id}' and city = ''`) === 1);
+  verify("repetir lo mismo no cambia nada (unchanged) ni escribe bitácora", (await upd(A, s.id, ch("name", "Serie de la app", "Serie renombrada"))).outcome === "unchanged" && await num(`select count(*) n from series_app_updates_log where series_id = '${s.id}'`) === 1);
+
+  await db.exec(`update event_series set name = 'Nombre puesto en la web' where id = '${s.id}'`);
+  const conflict = await upd(A, s.id, ch("name", "Serie renombrada", "Desde la app"));
+  verify("si la web cambió el campo, responde changed_on_web con su valor y NO cambia nada", conflict.outcome === "changed_on_web" && conflict.conflicts.length === 1 && conflict.conflicts[0].field === "name" && conflict.conflicts[0].current === "Nombre puesto en la web" && await num(`select count(*) n from event_series where id = '${s.id}' and name = 'Nombre puesto en la web'`) === 1);
+  verify("un conflicto en un campo no deja pasar los otros (todo o nada)", (await upd(A, s.id, { ...ch("name", "Serie renombrada", "Desde la app"), ...ch("start_date", "2098-01-01", "2098-02-01") })).outcome === "changed_on_web" && await num(`select count(*) n from event_series where id = '${s.id}' and start_date = '2098-01-01'`) === 1);
+  const forced = await upd(A, s.id, ch("name", "Serie renombrada", "Desde la app"), true);
+  verify("con force sobrescribe y lo deja marcado en la bitácora", forced.outcome === "updated" && await num(`select count(*) n from event_series where id = '${s.id}' and name = 'Desde la app'`) === 1 && await num(`select count(*) n from series_app_updates_log where series_id = '${s.id}' and forced`) === 1);
+  verify("si la web ya tiene el valor que la app quiere mandar, no es conflicto", (await upd(A, s.id, ch("name", "cualquier cosa antigua", "Desde la app"))).outcome === "unchanged");
+
+  verify("otro organizador NO actualiza una serie ajena (not_found)", (await upd(B, s.id, ch("name", "Desde la app", "Robada"))).outcome === "not_found" && await num(`select count(*) n from event_series where id = '${s.id}' and name = 'Desde la app'`) === 1);
+  verify("una serie que no existe responde not_found", (await upd(A, "a9000000-0000-0000-0000-00000000ffff", ch("name", "x", "yy"))).outcome === "not_found");
+
+  const ev = (await svc("select * from public.app_upload_event($1::uuid, $2::jsonb, $3::jsonb)", [A, JSON.stringify({ app_id: S1, slug: "x-abcd", name: "No se usa", start_date: "2098-01-01", end_date: "2098-12-31" }), JSON.stringify({ app_id: EV, slug: "evento-d3-abcd", name: "Evento de la serie", date: "2098-06-15", venue: "Lienzo", disciplines: ["lazo"], draw_type: "round_robin", shots: null, rounds: 3, max_roper_rating: null, max_team_rating: null, entry_fee_cents: 0 })]))[0];
+  verify("subir un evento con el app_id de la serie ya subida la reutiliza (no crea otra)", ev.r_series_id === s.id && ev.r_series_created === false && await num(`select count(*) n from event_series where app_series_id = '${S1}' and organizer_id = '${A}'`) === 1);
+  const out = await upd(A, s.id, ch("start_date", "2098-01-01", "2098-07-01"));
+  verify("fechas que dejan fuera a un evento se rechazan (events_outside_range) con sus fechas y no cambian nada", out.outcome === "events_outside_range" && out.first_event === "2098-06-15" && out.last_event === "2098-06-15" && await num(`select count(*) n from event_series where id = '${s.id}' and start_date = '2098-01-01'`) === 1);
+  verify("también con force (el rango no es negociable)", (await upd(A, s.id, ch("end_date", "2099-03-31", "2098-05-01"), true)).outcome === "events_outside_range");
+  verify("fechas que SÍ contienen al evento se aceptan", (await upd(A, s.id, { ...ch("start_date", "2098-01-01", "2098-06-01"), ...ch("end_date", "2099-03-31", "2098-06-30") })).outcome === "updated" && await num(`select count(*) n from event_series where id = '${s.id}' and start_date = '2098-06-01' and end_date = '2098-06-30'`) === 1);
+  verify("la fecha de fin antes que la de inicio se rechaza", await denied(() => upd(A, s.id, ch("end_date", "2098-06-30", "2098-05-01"))) && await num(`select count(*) n from event_series where id = '${s.id}' and end_date = '2098-06-30'`) === 1);
+  verify("actualizar la serie no toca al evento ni su estado", await num(`select count(*) n from events where id = '${ev.r_event_id}' and status = 'borrador' and name = 'Evento de la serie' and event_date = '2098-06-15'`) === 1);
+  await db.exec(`delete from events where app_event_id = '${EV}'`);
+  await db.exec(`delete from event_series where app_series_id in ('${S1}', '${S2}')`);
+}
+
 // Pantalla general de pagos (KIN-754): lo que lee y cambia usa permisos que ya existen; se comprueba que cada organizador solo ve y marca lo suyo.
 {
   console.log("\n— Pagos del organizador (pantalla general)");

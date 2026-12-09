@@ -1,0 +1,14 @@
+{
+  "contract_version": 1,
+  "force": false,
+  "changes": {
+    "name": {
+      "from": "Temporada 2027",
+      "to": "Temporada Charra 2027"
+    },
+    "end_date": {
+      "from": "2027-12-31",
+      "to": "2028-01-31"
+    }
+  }
+}

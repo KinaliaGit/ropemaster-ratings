@@ -18,8 +18,8 @@ export async function RoperStats({ id, t }: { id: string; t: Dict }) {
     ...runs.map((d): [string, string] => [fmtTime(summary.bestRuns[d.id]), ACTIVE_DISCIPLINES.length > 1 ? `${p.bestRun} · ${t.disc[d.id].label}` : p.bestRun]),
   ];
   return (
-    <dl className="card mt-5 grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-y-3 px-2 py-3 text-center">
-      {stats.map(([n, l]) => <div key={l} className="flex flex-col-reverse justify-end px-1"><dt className="text-xs leading-tight text-muted">{l}</dt><dd className="text-lg font-semibold tabular-nums sm:text-2xl">{n}</dd></div>)}
+    <dl className="mt-6 flex flex-wrap gap-y-4 border-y border-line py-4">
+      {stats.map(([n, l]) => <div key={l} className="flex min-w-24 flex-1 flex-col-reverse justify-end border-l border-line px-4 first:border-l-0 first:pl-0"><dt className="text-xs leading-tight text-muted">{l}</dt><dd className="text-2xl font-semibold tabular-nums sm:text-3xl">{n}</dd></div>)}
     </dl>
   );
 }

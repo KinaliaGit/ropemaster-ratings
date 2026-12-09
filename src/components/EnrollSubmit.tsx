@@ -6,7 +6,7 @@ import { useFormStatus } from "react-dom";
 export function EnrollSubmit({ label, pending }: { label: string; pending: string }) {
   const { pending: busy } = useFormStatus();
   return (
-    <button disabled={busy} aria-busy={busy} className="w-full rounded-full bg-brand py-3 font-semibold text-white hover:bg-brand-hot disabled:cursor-wait disabled:opacity-60">
+    <button disabled={busy} aria-busy={busy} className="btn btn-brand w-full">
       {busy ? pending : label}
     </button>
   );

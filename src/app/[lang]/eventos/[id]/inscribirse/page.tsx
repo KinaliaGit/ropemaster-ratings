@@ -14,6 +14,7 @@ import { EnrollRoleAndPackages } from "@/components/EnrollRoleAndPackages";
 import { enroll, joinWaitlist } from "@/lib/registration-actions";
 import { STRIPE_ENABLED } from "@/lib/flags";
 import { isFull } from "@/lib/event-capacity";
+import { offeredHalves } from "@/lib/package-choices";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 
 async function Resolver({ props }: { props: PageProps<"/[lang]/eventos/[id]/inscribirse"> }) {
@@ -47,7 +48,7 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/eventos/[id]/insc
           <h1 className="mt-3 text-3xl font-semibold">{t.enroll.title}</h1>
           {regOpen && e.registrationClosesAt && <p className="mt-2 text-sm text-muted">{t.event.closesOn} {fmtDeadline(e.registrationClosesAt, e.timezone, lang)}</p>}
           {!regOpen && <p role="alert" className="mt-4 rounded-xl bg-sand p-3 text-sm font-medium">{notYet && e.registrationOpensAt ? `${t.enroll.errors.not_open_yet} ${t.event.opensOn} ${fmtDeadline(e.registrationOpensAt, e.timezone, lang)}` : t.enroll.errors.registration_closed}</p>}
-          {typeof sp.error === "string" && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{(t.enroll.errors as Record<string, string>)[sp.error] ?? t.enroll.errors.failed}</p>}
+          {typeof sp.error === "string" && <p role="alert" className="notice notice-error mt-4">{(t.enroll.errors as Record<string, string>)[sp.error] ?? t.enroll.errors.failed}</p>}
           {regOpen && full && <div role="note" className="mt-4 rounded-xl bg-sand p-3 text-sm" data-testid="waitlist-note"><p className="font-medium">{t.enroll.fullTitle}</p><p className="mt-1 text-muted">{t.enroll.fullNote}</p></div>}
           {regOpen && <form action={full ? joinWaitlist : enroll} className="card mt-6 space-y-5 p-6">
             <input type="hidden" name="lang" value={lang} /><input type="hidden" name="event" value={e.id} />
@@ -61,24 +62,26 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/eventos/[id]/insc
               ))}
             </fieldset>
             {pickRoleAndPackages && (
-              <EnrollRoleAndPackages lang={lang} categories={e.categories.map((c) => ({ id: c.id, fee: c.fee }))} shotsPerPackage={e.lazadaShotsPerPackage} defaultRole={markedRole ?? "header"} markedRole={markedRole}
+              <EnrollRoleAndPackages lang={lang} categories={e.categories.map((c) => ({ id: c.id, fee: c.fee }))} shotsPerPackage={e.lazadaShotsPerPackage} offered={offeredHalves(e.lazadaAllowedHalves, e.lazadaShotsPerPackage)} defaultRole={markedRole ?? "header"} markedRole={markedRole}
                 labels={{
                   roleTitle: t.enroll.roleTitleAny, roleHint: t.enroll.roleHintAny, header: t.roles.header, heeler: t.roles.heeler, both: t.enroll.both, marked: profileRole === "both" ? t.roles.favorite : t.enroll.yourRole,
                   packages: t.enroll.packages, packagesHint: t.enroll.packagesHint, packagesHeader: t.enroll.packagesHeader, packagesHeeler: t.enroll.packagesHeeler, sidesHint: t.enroll.packagesSidesHint, needOne: t.enroll.errors.packages_side,
                   total: t.enroll.packagesTotal, package: t.people.packageOne, packagesWord: t.people.packageMany, shot: t.people.shotOne, shots: t.people.shotMany,
                 }} />
             )}
-            {s.roleChoice?.role === "both" && !pickRoleAndPackages && (
+            {!pickRoleAndPackages && (
+              // KIN-887: en TODOS los eventos se elige el rol (cabecero, pialador o los dos). El perfil solo preselecciona la opción (el favorito si es "Ambos");
+              // un perfil sin rol no trae nada marcado y debe elegir. La inscripción lleva su propio rol y no cambia el perfil.
               <fieldset>
-                <legend className="text-sm font-medium">{t.enroll.roleTitle}</legend>
+                <legend className="text-sm font-medium">{t.enroll.roleTitleAny}</legend>
                 {(["header", "heeler", "both"] as const).map((r) => (
                   <label key={r} className="mt-2 flex cursor-pointer items-center rounded-xl border border-line p-3 has-checked:border-ink has-checked:bg-sand">
-                    <input type="radio" name="role" value={r} required defaultChecked={r === (s.roleChoice?.favorite ?? "header")} className="mr-2 accent-brand" />
+                    <input type="radio" name="role" value={r} required defaultChecked={r === markedRole} className="mr-2 accent-brand" />
                     {r === "both" ? t.enroll.both : t.roles[r]}
-                    {r === s.roleChoice?.favorite && <span className="ml-2 text-xs text-muted">({t.roles.favorite})</span>}
+                    {r === markedRole && <span className="ml-2 text-xs text-muted">({profileRole === "both" ? t.roles.favorite : t.enroll.yourRole})</span>}
                   </label>
                 ))}
-                <p className="mt-2 text-xs text-muted">{t.enroll.roleHint}</p>
+                <p className="mt-2 text-xs text-muted">{markedRole ? t.enroll.roleHintAny : t.enroll.roleHintNone}</p>
               </fieldset>
             )}
             {e.drawType === "lazada_sorteada" && !pickRoleAndPackages && (

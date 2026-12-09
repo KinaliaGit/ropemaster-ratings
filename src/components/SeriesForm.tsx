@@ -45,7 +45,7 @@ export function SeriesForm({ lang, labels: l, capLabels, initial, arenas, arenaL
       <input type="hidden" name="lang" value={lang} />
       {initial && <input type="hidden" name="slug" value={initial.slug} />}
       {found.length > 0 && (
-        <div id="series-form-error" tabIndex={-1} role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800" data-testid="form-errors">
+        <div id="series-form-error" tabIndex={-1} role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger" data-testid="form-errors">
           <p className="font-medium">{l.errorsHeading}</p>
           <ul className="mt-1 list-disc pl-5">{found.map((x, i) => <li key={i}>{x.message}</li>)}</ul>
         </div>
@@ -62,9 +62,9 @@ function SeriesFields({ l, capLabels, initial, arenas, arenaLabels, values, inva
   const v = (name: string, fallback: string | number | null | undefined) => firstValue(values, name, fallback);
   const cap = useCapacity(values, initial ? { capacity: initial.capacity, headers: initial.capacityHeaders, heelers: initial.capacityHeelers } : undefined, capLabels);
   const bad = (field: string) => invalid.some((i) => i.field === field);
-  const a = (field: string) => ({ className: `mt-1 ${BASE} ${bad(field) ? "border-red-600" : "border-line"}`, "aria-invalid": bad(field) || undefined, "aria-describedby": bad(field) ? `err-${field}` : undefined });
-  const msg = (field: string) => bad(field) ? <p id={`err-${field}`} role="alert" className="mt-1 text-xs font-medium text-red-700">{invalid.find((i) => i.field === field)?.message}</p> : null;
-  const req = <span aria-hidden className="ml-0.5 text-red-700">*</span>;
+  const a = (field: string) => ({ className: `mt-1 ${BASE} ${bad(field) ? "border-danger" : "border-line"}`, "aria-invalid": bad(field) || undefined, "aria-describedby": bad(field) ? `err-${field}` : undefined });
+  const msg = (field: string) => bad(field) ? <p id={`err-${field}`} role="alert" className="mt-1 text-xs font-medium text-danger">{invalid.find((i) => i.field === field)?.message}</p> : null;
+  const req = <span aria-hidden className="ml-0.5 text-danger">*</span>;
   const opt = <span className="ml-1.5 text-xs font-normal text-muted">{l.optional}</span>;
 
   // Costo de inscripción: la categoría única de los eventos de la serie. Se sigue guardando como categoría; su nombre y las extras de una serie vieja viajan ocultas, sin tocarlas.
@@ -159,7 +159,7 @@ function SeriesFields({ l, capLabels, initial, arenas, arenaLabels, values, inva
           )}
         </details>
       </div>
-      <button disabled={pending} className="w-full rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-brand-hot disabled:opacity-60">{initial ? l.save : l.create}</button>
+      <button disabled={pending} className="btn btn-brand w-full">{initial ? l.save : l.create}</button>
     </>
   );
 }

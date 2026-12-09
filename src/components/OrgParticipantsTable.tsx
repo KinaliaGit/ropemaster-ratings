@@ -71,11 +71,11 @@ export function OrgParticipantsTable({ rows, total, query, l }: { rows: OrgRow[]
           <thead className="bg-sand label"><tr><th className="p-3">{l.name}</th><th>{l.email}</th>{l.ratingHeads.map((h) => <th key={h}>{h}</th>)}<th>{l.events}</th><th>{l.wins}</th><th>{l.profile}</th></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="h-12 border-t border-line">
+              <tr key={r.id} className="h-12 border-t border-line transition hover:bg-sand/60">
                 <td className="p-3 font-medium"><Link href={r.href} className="-my-1.5 inline-block py-1.5 hover:text-brand-hot">{r.name}</Link></td>
                 <td className="break-all">{r.email}</td>
                 {r.ratings.map((v, i) => <td key={i} className="tabular-nums">{v}</td>)}
-                <td className="tabular-nums">{r.events}</td><td className="tabular-nums">{r.wins}</td><td>{r.profile}</td>
+                <td className="tabular-nums">{r.events}</td><td className="tabular-nums">{r.wins}</td><td className="whitespace-nowrap pr-3">{r.profile}</td>
               </tr>
             ))}
             {rows.length === 0 && <tr><td colSpan={5 + l.ratingHeads.length} className="p-4 text-muted">{l.noResults}{query.q ? ` “${query.q}”.` : "."}</td></tr>}

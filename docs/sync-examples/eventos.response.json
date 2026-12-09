@@ -18,6 +18,7 @@
       "max_roper_rating": 6.5,
       "draw_type": "lazada_sorteada",
       "lazada_shots_per_package": 3,
+      "lazada_allowed_halves": [2, 4, 6],
       "max_team_rating": 12.5,
       "rounds": 4,
       "short_go": true,
@@ -41,7 +42,8 @@
           "amount_cents": 160000,
           "payment_method": "efectivo",
           "role": "header",
-          "packages": 2
+          "packages": 2,
+          "package_halves": 4
         },
         {
           "id": "f0000000-0000-0000-0000-0000000000f2",
@@ -53,7 +55,8 @@
           "amount_cents": 60000,
           "payment_method": null,
           "role": "heeler",
-          "packages": 1
+          "packages": 1,
+          "package_halves": 2
         },
         {
           "id": "f0000000-0000-0000-0000-0000000000f3",
@@ -65,7 +68,8 @@
           "amount_cents": 80000,
           "payment_method": "stripe",
           "role": null,
-          "packages": 1
+          "packages": 1,
+          "package_halves": 2
         }
       ],
       "waitlist": [
@@ -77,6 +81,7 @@
           "category": "Libre",
           "role": "heeler",
           "packages": 2,
+          "package_halves": 4,
           "position": 1,
           "joined_at": "2026-11-05T17:00:00.000Z"
         },
@@ -88,6 +93,7 @@
           "category": "Segunda fuerza",
           "role": null,
           "packages": 1,
+          "package_halves": 2,
           "position": 2,
           "joined_at": "2026-11-05T17:45:00.000Z"
         }

@@ -44,12 +44,12 @@ export function SeriesInviteBox({ seriesId, lang, l, many = false }: { seriesId:
           ? <textarea value={raw} onChange={(e) => setRaw(e.target.value)} rows={3} maxLength={6000} placeholder={l.placeholderMany} aria-label={l.title} className={field} />
           : <input type="text" inputMode="email" autoComplete="off" value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={l.placeholder} aria-label={l.title} className={`${field} min-h-11 flex-1`}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }} />}
-        <button type="button" onClick={submit} disabled={pending} className={`min-h-11 rounded-full bg-ink px-5 text-sm font-medium text-white hover:bg-brand-hot disabled:opacity-60 ${many ? "w-full sm:w-auto" : ""}`}>{pending ? l.inviting : l.invite}</button>
+        <button type="button" onClick={submit} disabled={pending} className={`btn btn-primary ${many ? "w-full sm:w-auto" : ""}`}>{pending ? l.inviting : l.invite}</button>
       </div>
       {many && <p className="mt-1 text-xs text-muted">{l.maxHint}</p>}
       {messages.length > 0 && (
         <ul role="status" className="mt-2 space-y-1 text-sm">
-          {messages.map((m, i) => <li key={i} className={m.tone === "error" ? "text-red-800" : "text-muted"}>{m.text}</li>)}
+          {messages.map((m, i) => <li key={i} className={m.tone === "error" ? "text-danger" : "text-muted"}>{m.text}</li>)}
         </ul>
       )}
     </div>

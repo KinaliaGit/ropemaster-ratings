@@ -285,7 +285,7 @@ await as("anon", null, `select public.confirm_stripe_payment('${REG}','cs_x',100
 await as("service_role", null, `select public.confirm_stripe_payment('${REG}','cs_1',120000)`, "el servidor SÍ confirma (idempotente, mismo id)", "some");
 await db.exec(`update registrations set payment_status = 'pendiente', payment_method = null, provider_payment_id = null where id = '${REG}'`);
 // KIN-888: cobro por persona (las dos inscripciones de quien corre ambos lados, en una sola operación)
-console.log("— Cobro por persona (0075)");
+console.log("— Cobro por persona (0077)");
 {
   const BOTH = "9e000000-0000-0000-0000-000000000002";
   await db.exec(`insert into registrations (id, event_id, roper_id, category_id) values ('${BOTH}','${EV}','22222222-0000-0000-0000-000000000002','${CAT2}')`);
@@ -1388,14 +1388,17 @@ console.log("- Resultados de un evento (0030)");
   // Perfil con un solo rol
   await as("authenticated", U2.uid, `select public.register_for_event('${EVL}','${KL}')`, "perfil cabecero se inscribe sin elegir (rol del perfil)", "some");
   check("queda con el rol de su perfil", await count(`roper_id = '${U2.roper}' and role = 'header'`) === 1);
-  await as("authenticated", U2.uid, reg(U2, KL2, "heeler"), "perfil cabecero NO se inscribe como pialador", "deny");
-  await as("authenticated", U2.uid, reg(U2, KL2, "both"), "perfil cabecero NO se inscribe como 'los dos'", "deny");
-  await as("authenticated", U2.uid, reg(U2, KL2, "header"), "perfil cabecero con su mismo rol, sí", "some");
+  // KIN-887 (0075): el rol de la inscripción se elige en cada evento; el perfil solo lo preselecciona y no cambia.
+  await as("authenticated", U2.uid, reg(U2, KL2, "heeler"), "perfil cabecero SÍ se inscribe como pialador (0075)", "some");
+  check("la inscripción quedó de pialador y el perfil sigue de cabecero", await count(`roper_id = '${U2.roper}' and category_id = '${KL2}' and role = 'heeler'`) === 1 &&
+    (await db.query(`select 1 from ropers where id = '${U2.roper}' and primary_role = 'header'`)).rows.length === 1);
+  await as("authenticated", U2.uid, reg(U2, KL2, "both"), "'los dos' cuando ya está como pialador en esa categoría se rechaza (ya está)", "deny");
+  await as("authenticated", U2.uid, reg(U2, KL2, "heeler"), "el mismo rol elegido en la misma categoría NO se repite", "deny");
 
   // Perfil sin rol
   await as("authenticated", U3.uid, `select public.register_for_event('${EVL}','${KL}')`, "perfil sin rol se inscribe (no se le bloquea)", "some");
   check("queda con rol null", await count(`roper_id = '${U3.roper}' and role is null`) === 1);
-  await as("authenticated", U3.uid, reg(U3, KL2, "header"), "perfil sin rol NO manda un rol inventado por su cuenta", "deny");
+  await as("authenticated", U3.uid, reg(U3, KL2, "astronauta"), "un rol inventado se rechaza también con perfil sin rol", "deny");
 
   // "Los dos" = dos inscripciones, cupo y costo; todo o nada
   check("hasta aquí hay 5 inscripciones (cupo 5, lleno)", await count() === 5);
@@ -1431,11 +1434,15 @@ console.log("- Resultados de un evento (0030)");
 
   // El organizador inscribe con rol
   await as("authenticated", A, `update events set capacity = 20 where id = '${EVL}'`, "el organizador amplía el cupo otra vez", "some");
+  await as("authenticated", U3.uid, reg(U3, KL2, "header"), "perfil SIN rol elige cabecero al inscribirse (0075)", "some");
+  check("la inscripción lleva el rol elegido y el perfil sigue sin rol", await count(`roper_id = '${U3.roper}' and category_id = '${KL2}' and role = 'header'`) === 1 &&
+    (await db.query(`select 1 from ropers where id = '${U3.roper}' and primary_role is null`)).rows.length === 1);
   await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U6.email}','${KL}', null)`, "el organizador inscribe a 'Ambos' sin rol: usa su favorito", "some");
   check("quedó con el rol favorito (pialador)", await count(`roper_id = '${U6.roper}' and role = 'heeler'`) === 1);
   await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U7.email}','${KL}', 'both')`, "el organizador inscribe a alguien como 'los dos'", "some");
   check("quedaron las dos inscripciones", await count(`roper_id = '${U7.roper}'`) === 2);
-  await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U2.email}','${KL2}', 'heeler')`, "el organizador NO inscribe a un perfil cabecero como pialador", "deny");
+  await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U2.email}','${KL2}', 'heeler')`, "el organizador NO repite un rol que ya tiene en esa categoría", "deny");
+  await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U2.email}','${KL2}', 'header')`, "el organizador SÍ suma otro rol distinto en la misma categoría (0075)", "some");
   await as("authenticated", A, `select public.organizer_enroll('${EVL}','${U6.email}','${KL}')`, "la versión de 3 argumentos sigue funcionando (ya inscrito: se rechaza)", "deny");
   await as("authenticated", C, `select public.organizer_enroll('${EVL}','${U3.email}','${KL2}', null)`, "un participante NO usa organizer_enroll", "deny");
 
@@ -1763,6 +1770,78 @@ console.log("- Resultados de un evento (0030)");
   // Compatibilidad: la función de siempre sigue igual (mismos paquetes en cada rol con "los dos")
   await as("authenticated", C, `select public.register_for_event('${ev793(8)}', '${kat793(8)}', 'both', 2)`, "la función de siempre con \"los dos\" sigue funcionando", "some");
   verify("y sigue poniendo los mismos paquetes en cada rol", JSON.stringify((await db.query(rows(8))).rows) === JSON.stringify([{ role: "header", packages: 2, amount_cents: 20000 }, { role: "heeler", packages: 2, amount_cents: 20000 }]));
+}
+
+// ---- Cantidades de paquetes de Lazada Sorteada con medios paquetes (KIN-890): lista cerrada de cantidades, ½ paquete = mitad de tiros y de precio
+{
+  console.log("\n— Cantidades de paquetes (medios paquetes)");
+  const num = async (sql) => Number((await db.query(sql)).rows[0].n);
+  const verify = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+  const ev890 = (n) => `e8900000-0000-0000-0000-00000000000${n}`, kat890 = (n) => `ca890000-0000-0000-0000-00000000000${n}`;
+  // 1 tiros 4 y lista [1, 1.5, 2]  2 tiros impares (3) sin lista  3 round robin  4 tiros 4 sin lista  5 cupo 1 con lista [1, 2]
+  await db.exec(`
+    insert into events (id, name, organizer_id, status, slug, event_date, capacity, draw_type, lazada_shots_per_package, lazada_allowed_halves) values
+      ('${ev890(1)}','Cantidades 1','${A}','publicado','cantidades-890-1','2099-11-01',10,'lazada_sorteada',4,array[2,3,4]),
+      ('${ev890(2)}','Cantidades impares','${A}','publicado','cantidades-890-2','2099-11-02',10,'lazada_sorteada',3,null),
+      ('${ev890(3)}','Cantidades round robin','${A}','publicado','cantidades-890-3','2099-11-03',10,'round_robin',null,null),
+      ('${ev890(4)}','Cantidades sin lista','${A}','publicado','cantidades-890-4','2099-11-04',10,'lazada_sorteada',4,null),
+      ('${ev890(5)}','Cantidades cupo 1','${A}','publicado','cantidades-890-5','2099-11-05',1,'lazada_sorteada',4,array[2,4]);
+    insert into event_categories (id, event_id, name, fee_cents) values
+      ('${kat890(1)}','${ev890(1)}','Libre',10000), ('${kat890(2)}','${ev890(2)}','Libre',10000), ('${kat890(3)}','${ev890(3)}','Libre',10000),
+      ('${kat890(4)}','${ev890(4)}','Libre',10000), ('${kat890(5)}','${ev890(5)}','Libre',10000);
+    update ropers set primary_role = 'both', favorite_role = 'header' where user_id = '${C}';
+    update ropers set primary_role = 'header', favorite_role = null where user_id = '${P2}';
+  `);
+  const halves = (e, h, l) => `select public.register_for_event_by_side_halves('${ev890(e)}', '${kat890(e)}', ${h}, ${l})`;
+  const whole = (e, h, l) => `select public.register_for_event_by_side('${ev890(e)}', '${kat890(e)}', ${h}, ${l})`;
+  const wait = (e, h, l) => `select public.join_waitlist_by_side_halves('${ev890(e)}', '${kat890(e)}', ${h}, ${l})`;
+  const rowsOf = (e, user) => `select role, packages, package_halves, amount_cents from registrations where event_id = '${ev890(e)}' and roper_id in (select id from ropers where user_id = '${user}') order by role`;
+
+  // Con lista [1, 1.5, 2]
+  await as("authenticated", C, halves(1, 1, 0), "lista [1, 1½, 2]: medio paquete (no está en la lista) se rechaza", "deny");
+  await as("authenticated", C, halves(1, 5, 0), "lista [1, 1½, 2]: 2½ paquetes se rechaza", "deny");
+  await as("authenticated", C, halves(1, 6, 0), "lista [1, 1½, 2]: 3 paquetes se rechaza", "deny");
+  verify("lo rechazado no dejó inscripciones", await num(`select count(*) n from registrations where event_id = '${ev890(1)}'`) === 0);
+  await as("authenticated", C, halves(1, 3, 0), "lista [1, 1½, 2]: 1½ paquetes SÍ", "some");
+  verify("1½ paquetes: packages 2 (hacia arriba), 3 medios y el monto es 1.5 * el costo", JSON.stringify((await db.query(rowsOf(1, C))).rows) === JSON.stringify([{ role: "header", packages: 2, package_halves: 3, amount_cents: 15000 }]));
+  await as("authenticated", C, halves(1, 0, 4), "lista [1, 1½, 2]: el otro lado con 2 paquetes SÍ (cada lado con su cantidad)", "some");
+  verify("cada lado guarda SUS medios paquetes y su monto", JSON.stringify((await db.query(rowsOf(1, C))).rows) === JSON.stringify([{ role: "header", packages: 2, package_halves: 3, amount_cents: 15000 }, { role: "heeler", packages: 2, package_halves: 4, amount_cents: 20000 }]));
+  await as("authenticated", P2, whole(1, 3, 0), "la firma en paquetes enteros respeta la misma lista (3 paquetes no está)", "deny");
+  await as("authenticated", P2, whole(1, 1, 0), "la firma en paquetes enteros con una cantidad de la lista (1) SÍ", "some");
+  verify("y guarda 1 paquete = 2 medios", JSON.stringify((await db.query(rowsOf(1, P2))).rows) === JSON.stringify([{ role: "header", packages: 1, package_halves: 2, amount_cents: 10000 }]));
+
+  // Tiros impares: nunca medios paquetes
+  await as("authenticated", C, halves(2, 1, 0), "tiros por paquete impares: medio paquete se rechaza", "deny");
+  await as("authenticated", C, halves(2, 3, 0), "tiros por paquete impares: 1½ paquetes se rechaza", "deny");
+  await as("authenticated", C, halves(2, 2, 0), "tiros por paquete impares: 1 paquete SÍ", "some");
+
+  // Sin lista: cualquier cantidad (con tiros pares), también medios
+  await as("authenticated", C, halves(4, 1, 0), "sin lista: medio paquete SÍ (tiros pares)", "some");
+  verify("medio paquete: packages 1, 1 medio y la mitad del costo", JSON.stringify((await db.query(rowsOf(4, C))).rows) === JSON.stringify([{ role: "header", packages: 1, package_halves: 1, amount_cents: 5000 }]));
+  await as("authenticated", C, halves(4, 0, 0), "0 y 0 se rechaza", "deny");
+  await as("authenticated", C, halves(4, 199, 0), "más de 99 paquetes se rechaza", "deny");
+  await as("authenticated", C, halves(3, 2, 0), "en un evento que no es Lazada Sorteada no hay paquetes", "deny");
+  await as("anon", null, halves(4, 2, 0), "anónimo NO se inscribe", "deny");
+
+  // Lista de espera con medios paquetes y su paso a inscrito
+  await as("authenticated", C, halves(5, 2, 0), "evento con cupo 1: la primera inscripción SÍ", "some");
+  await as("authenticated", P2, wait(5, 3, 0), "espera: 1½ paquetes (no está en la lista [1, 2]) se rechaza", "deny");
+  await as("authenticated", P2, wait(5, 4, 0), "espera: 2 paquetes (de la lista) SÍ, con el evento lleno", "some");
+  verify("la fila de espera guarda sus medios paquetes", JSON.stringify((await db.query(`select role, packages, package_halves from event_waitlist where event_id = '${ev890(5)}'`)).rows) === JSON.stringify([{ role: "header", packages: 2, package_halves: 4 }]));
+  await db.exec(`delete from registrations where event_id = '${ev890(5)}'`);
+  const entry = (await db.query(`select id from event_waitlist where event_id = '${ev890(5)}'`)).rows[0].id;
+  await as("authenticated", A, `select public.promote_waitlist_entry('${entry}')`, "el organizador pasa a la espera a inscrito", "some");
+  verify("y conserva los medios paquetes y el monto (2 * el costo)", JSON.stringify((await db.query(rowsOf(5, P2))).rows) === JSON.stringify([{ role: "header", packages: 2, package_halves: 4, amount_cents: 20000 }]));
+
+  // El organizador define la lista en su evento
+  await as("authenticated", A, `update events set lazada_allowed_halves = array[2,3] where id = '${ev890(4)}'`, "el organizador SÍ define la lista de cantidades", "some");
+  await as("authenticated", A, `update events set lazada_allowed_halves = null where id = '${ev890(4)}'`, "y la puede quitar (cualquier cantidad)", "some");
+  await as("authenticated", A, `update events set lazada_allowed_halves = array[0,2] where id = '${ev890(4)}'`, "una cantidad en 0 se rechaza", "deny");
+  await as("authenticated", A, `update events set lazada_allowed_halves = array[199] where id = '${ev890(4)}'`, "una cantidad de más de 99 paquetes se rechaza", "deny");
+  await as("authenticated", A, `update events set lazada_allowed_halves = '{}' where id = '${ev890(4)}'`, "una lista vacía se rechaza (sin lista es null)", "deny");
+  await as("authenticated", A, `update events set lazada_allowed_halves = array[2] where id = '${ev890(3)}'`, "en un evento que no es Lazada Sorteada no hay lista", "deny");
+  await as("authenticated", B, `update events set lazada_allowed_halves = array[2] where id = '${ev890(4)}'`, "otro organizador NO cambia la lista de un evento ajeno", "deny");
+  verify("la lista de cantidades es pública en un evento publicado", await num(`select count(*) n from events where slug = 'cantidades-890-1' and lazada_allowed_halves = array[2,3,4]`) === 1);
 }
 
 // ---- Ciclo de vida de los avisos (KIN-772): vistos expiran a los 90 días, no vistos al año, los de reembolso pendiente nunca; lo vencido se esconde y se limpia

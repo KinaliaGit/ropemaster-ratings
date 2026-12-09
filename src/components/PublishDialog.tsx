@@ -1,5 +1,6 @@
 "use client";
 import { useRef } from "react";
+import { DIALOG_BOX, DIALOG_TITLE, DIALOG_ACTIONS, DIALOG_CANCEL, DIALOG_OK } from "./dialog-styles";
 
 export type VisibilityLabels = { title: string; publicLabel: string; publicHint: string; privateLabel: string; privateHint: string; cancel: string; confirm: string };
 
@@ -19,8 +20,8 @@ export function PublishDialog({ publishLabel, labels, className }: { publishLabe
       }}>{publishLabel}</button>
       <dialog ref={dialog} aria-labelledby="publish-visibility-title" data-testid="publish-dialog"
         onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}
-        className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-6 text-ink shadow-[0_12px_32px_-12px_rgba(20,19,17,0.35)] backdrop:bg-black/40">
-        <h2 id="publish-visibility-title" className="text-lg font-semibold">{labels.title}</h2>
+        className={DIALOG_BOX}>
+        <h2 id="publish-visibility-title" className={DIALOG_TITLE}>{labels.title}</h2>
         <fieldset className="mt-4 space-y-2">
           <legend className="sr-only">{labels.title}</legend>
           <label className="flex cursor-pointer gap-3 rounded-xl border border-line p-3 has-checked:border-ink has-checked:bg-sand">
@@ -32,9 +33,9 @@ export function PublishDialog({ publishLabel, labels, className }: { publishLabe
             <span><span className="block text-sm font-medium">{labels.privateLabel}</span><span className="block text-xs text-muted">{labels.privateHint}</span></span>
           </label>
         </fieldset>
-        <div className="mt-5 flex gap-3">
-          <button type="button" onClick={() => dialog.current?.close()} className="flex-1 rounded-full bg-sand py-3 text-sm font-medium transition hover:bg-line">{labels.cancel}</button>
-          <button name="intent" value="publish" className="flex-1 rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-brand-hot">{labels.confirm}</button>
+        <div className={DIALOG_ACTIONS}>
+          <button type="button" onClick={() => dialog.current?.close()} className={DIALOG_CANCEL}>{labels.cancel}</button>
+          <button name="intent" value="publish" className={DIALOG_OK}>{labels.confirm}</button>
         </div>
       </dialog>
     </>

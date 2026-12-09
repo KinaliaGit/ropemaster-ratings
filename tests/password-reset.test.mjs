@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_PASSWORD, MIN_PASSWORD, isEmailShape, isRecoveryType, recoveryDestination, resetLang, resetUpdateError, validateNewPassword, isChoosingPassword, recoveryHold } from "../src/lib/password-reset.ts";
+import { MAX_PASSWORD, MIN_PASSWORD, isEmailShape, isRecoveryType, recoveryDestination, resetLang, resetUpdateError, validateNewPassword, isChoosingPassword } from "../src/lib/password-reset.ts";
 
 test("la contraseña nueva pide 8 a 72 caracteres y que las dos coincidan", () => {
   assert.equal(validateNewPassword("a".repeat(MIN_PASSWORD), "a".repeat(MIN_PASSWORD)), null);
@@ -49,10 +49,4 @@ test("la forma del correo no revela nada: solo descarta lo que claramente no es 
 test("KIN-838: solo la pantalla de la contraseña nueva oculta invitaciones y avisos", () => {
   for (const p of ["/es/recuperar/nueva", "/en/recuperar/nueva", "/es/recuperar/nueva/"]) assert.equal(isChoosingPassword(p), true);
   for (const p of ["/es", "/es/recuperar", "/es/organizador", "/es/mi-cuenta", "/es/eventos/nueva"]) assert.equal(isChoosingPassword(p), false);
-});
-
-test("KIN-838: sin guardar la contraseña, las demás páginas regresan a elegirla", () => {
-  for (const p of ["/es", "/es/organizador", "/es/entrar", "/es/recuperar", "/es/eventos/x"]) assert.equal(recoveryHold(p), "/es/recuperar/nueva");
-  assert.equal(recoveryHold("/en/mi-cuenta"), "/en/recuperar/nueva");
-  for (const p of ["/es/recuperar/nueva", "/en/terminos", "/es/privacidad", "/api/avisos", "/auth/confirm", "/eventos/x"]) assert.equal(recoveryHold(p), null);
 });

@@ -25,31 +25,36 @@ async function enrollmentInput(formData: FormData) {
   if (!s.hasRoper) redirect(`/${l}/mi-cuenta?perfil=1`); // aún no tiene perfil de lazador: lo crea en Mi cuenta
   if (!event?.uuid || !UUID.test(category)) return back("invalid_category");
   if (statusByDate(event) !== "publicado") return back("registration_closed"); // fecha pasada (KIN-656); la base lo vuelve a validar
-  // Quien tiene el rol "Ambos" elige con cuál entra a este evento (cabecero, pialador o los dos): son dos inscripciones si elige los dos.
-  // Para los demás perfiles el rol sale del perfil y no se manda nada (la base valida contra el perfil, no contra el navegador).
-  // KIN-793: en Lazada Sorteada TODOS eligen su rol al inscribirse (viene marcado el de su perfil, pero puede cambiarlo): la inscripción lleva su
-  // propio rol y no cambia el perfil. En los demás tipos de sorteo todo sigue igual.
+  // KIN-887: en TODOS los eventos se elige el rol al inscribirse (cabecero, pialador o los dos, que son dos inscripciones). El perfil solo preselecciona
+  // la opción y no cambia: la inscripción lleva su propio rol y la base valida cupo por lado, categoría, rating y duplicados con el rol elegido.
   const picked = String(formData.get("role") ?? "");
   const lazada = event.drawType === "lazada_sorteada";
-  const validPick = ["header", "heeler", "both"].includes(picked);
-  const role = (lazada || s.roleChoice?.role === "both") && validPick ? picked : null;
-  if (lazada && !role) return back("role_required");
+  const role = ["header", "heeler", "both"].includes(picked) ? picked : null;
+  if (!role) return back("role_required");
   // Lazada Sorteada (KIN-649): cuántos paquetes de tiros compra en cada rol (1 a 99). La base valida que solo ese tipo acepte más de uno y el monto
   // sale del costo de la categoría * paquetes, nunca del navegador. Los demás tipos de sorteo siguen con las firmas de siempre.
   const packages = Math.floor(Number(formData.get("packages") ?? 1));
   // KIN-793: en Lazada Sorteada los paquetes van POR LADO (cada lado con paquetes es una inscripción con su rol). Con un solo rol, el número de
   // `packages` (1 a 99) va a ese lado; con "los dos", `packages_header` y `packages_heeler` (0 a 99 cada uno, al menos 1 en total). La base lo vuelve a validar.
   const bySide = lazada;
-  const sidePackages = (name: string) => { const n = Number(formData.get(name) ?? ""); return Number.isInteger(n) && n >= 0 && n <= 99 ? n : -1; };
+  // KIN-890: `header` y `heeler` van en MEDIOS paquetes (2 = un paquete). Con una lista de cantidades en venta el formulario manda botones (`halves`,
+  // `halves_header`, `halves_heeler`, ya en medios); sin lista manda el número entero de paquetes de siempre y aquí se duplica. La base valida la lista.
+  const halvesOf = (name: string, wholeName: string) => {
+    const raw = formData.get(name);
+    if (typeof raw === "string" && raw !== "") { const n = Number(raw); return Number.isInteger(n) && n >= 0 && n <= 198 ? n : -1; }
+    const whole = Number(formData.get(wholeName) ?? "");
+    return Number.isInteger(whole) && whole >= 0 && whole <= 99 ? whole * 2 : -1;
+  };
   let header = 0, heeler = 0;
   if (lazada && role === "both") {
-    header = sidePackages("packages_header");
-    heeler = sidePackages("packages_heeler");
+    header = halvesOf("halves_header", "packages_header");
+    heeler = halvesOf("halves_heeler", "packages_heeler");
     if (header < 0 || heeler < 0 || header + heeler < 1) return back("packages_side");
   } else if (lazada) {
-    if (!Number.isInteger(packages) || packages < 1 || packages > 99) return back("invalid_packages");
-    header = role === "header" ? packages : 0;
-    heeler = role === "heeler" ? packages : 0;
+    const single = halvesOf("halves", "packages");
+    if (single < 1) return back("invalid_packages");
+    header = role === "header" ? single : 0;
+    heeler = role === "heeler" ? single : 0;
   }
   return { l, s, event: { ...event, uuid: event.uuid }, category, role, packages: Number.isFinite(packages) ? packages : 0, bySide, header, heeler, back };
 }
@@ -60,14 +65,14 @@ const sideCodeOf = (message: string) => { const code = codeOf(message); return c
 // Inscribirse a un evento. La base valida todo (evento publicado, categoría del evento, no repetir, cupo con bloqueo) y el precio
 // sale de la categoría, nunca del navegador. Queda en "pendiente" hasta que exista el pago.
 export async function enroll(formData: FormData) {
-  const { l, s, event, category, role, bySide, header, heeler, back } = await enrollmentInput(formData);
+  const { l, event, category, role, bySide, header, heeler, back } = await enrollmentInput(formData);
   if (bySide) { // Lazada Sorteada: rol y paquetes por lado (KIN-793)
     const db = await createServerSupabase();
-    const { error } = await db.rpc("register_for_event_by_side", { p_event: event.uuid, p_category: category, p_header_packages: header, p_heeler_packages: heeler });
+    const { error } = await db.rpc("register_for_event_by_side_halves", { p_event: event.uuid, p_category: category, p_header_halves: header, p_heeler_halves: heeler });
     if (error) {
       // KIN-775: si un lado está lleno aunque el evento aún tenga lugar, la persona queda en la lista de espera sin pasos extra (la base vuelve a comprobar todo).
       if (codeOf(error.message) === "full") {
-        const waiting = await db.rpc("join_waitlist_by_side", { p_event: event.uuid, p_category: category, p_header_packages: header, p_heeler_packages: heeler });
+        const waiting = await db.rpc("join_waitlist_by_side_halves", { p_event: event.uuid, p_category: category, p_header_halves: header, p_heeler_halves: heeler });
         if (!waiting.error) {
           updateTag("registrations");
           redirect(`/${l}/mi-cuenta?espera=1`);
@@ -78,7 +83,7 @@ export async function enroll(formData: FormData) {
     updateTag("registrations");
     redirect(`/${l}/mi-cuenta?inscrito=1`);
   }
-  const args = s.roleChoice?.role === "both" ? { p_event: event.uuid, p_category: category, p_role: role } : { p_event: event.uuid, p_category: category };
+  const args = { p_event: event.uuid, p_category: category, p_role: role };
   const db = await createServerSupabase();
   const { error } = await db.rpc("register_for_event", args);
   if (error) {
@@ -101,7 +106,7 @@ export async function enroll(formData: FormData) {
 export async function joinWaitlist(formData: FormData) {
   const { l, event, category, role, bySide, header, heeler, back } = await enrollmentInput(formData);
   if (bySide) { // Lazada Sorteada: rol y paquetes por lado (KIN-793)
-    const { error } = await (await createServerSupabase()).rpc("join_waitlist_by_side", { p_event: event.uuid, p_category: category, p_header_packages: header, p_heeler_packages: heeler });
+    const { error } = await (await createServerSupabase()).rpc("join_waitlist_by_side_halves", { p_event: event.uuid, p_category: category, p_header_halves: header, p_heeler_halves: heeler });
     if (error) return back(sideCodeOf(error.message));
     updateTag("registrations");
     redirect(`/${l}/mi-cuenta?espera=1`);

@@ -27,7 +27,7 @@ function Controls({ lang, t, f }: { lang: Lang; t: Dict; f: SeriesFilter }) {
   const l = t.series.list;
     return (
     <div className="mt-4 space-y-3">
-      <form method="get" action={`/${lang}/series`} role="search" aria-label={l.searchLabel} className="relative flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink sm:max-w-lg">
+      <form method="get" action={`/${lang}/series`} role="search" aria-label={l.searchLabel} className="relative flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink">
         {f.state && <input type="hidden" name="estado" value={f.state} />}
         <button aria-label={l.searchLabel} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-sand hover:text-ink">
           <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m13.5 13.5 4 4M8.5 15a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13Z" /></svg>
@@ -44,8 +44,6 @@ function Controls({ lang, t, f }: { lang: Lang; t: Dict; f: SeriesFilter }) {
   );
 }
 
-const STATE_STYLE = { ongoing: "bg-ink text-white", upcoming: "bg-sand text-ink", finished: "bg-sand text-muted" } as const;
-
 // KIN-867: el listado público de series. Solo lo que ve cualquier visitante: una serie sin eventos públicos no aparece.
 async function List({ lang, t, page, f }: { lang: Lang; t: Dict; page: number; f: SeriesFilter }) {
   // Los datos públicos se leen al atender la visita, no al compilar (así el build no necesita conectarse a la base).
@@ -57,31 +55,33 @@ async function List({ lang, t, page, f }: { lang: Lang; t: Dict; page: number; f
   if (all.length === 0) return <p className="mt-6 text-muted">{l.empty}</p>;
   const cards = filterSeries(all, f, matchesName);
   if (cards.length === 0) return (
-    <p className="mt-6 rounded-2xl bg-sand p-6 text-center text-muted">{l.noResults} <Link href={`/${lang}/series`} className="font-medium underline">{l.clear}</Link></p>
+    <p className="mt-6 rounded-2xl bg-sand p-6 text-center text-muted">{l.noResults} <Link href={`/${lang}/series`} className="font-medium text-brand-hot hover:text-ink">{l.clear}</Link></p>
   );
   const at = paginate(cards.length, page);
   return (
     <>
-      <ul className="mt-6 space-y-3">
-        {cards.slice(at.start, at.end).map((c) => (
-          <li key={c.slug}>
-            <Link href={`/${lang}/series/${c.slug}`} className="card block p-4 transition hover:border-ink" aria-label={`${l.open}: ${c.name}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm tabular-nums text-muted">{fmtDate(c.startDate, lang)} {t.series.to} {fmtDate(c.endDate, lang)}</p>
-                  <p className="font-semibold leading-snug">{c.name}</p>
-                  {c.organizer && <p className="mt-0.5 text-sm text-muted">{t.series.organizedBy} {c.organizer}</p>}
-                  <p className="mt-1 text-sm text-muted">
-                    <span className="tabular-nums">{c.eventsCount}</span> {t.series.eventsCount}
-                    {c.openCount > 0 && <>{" · "}<span className="tabular-nums">{c.openCount}</span> {l.openWord}</>}
-                    {c.next && <>{" · "}{l.next}: {c.next.name}, {fmtDate(c.next.date, lang)}</>}
-                  </p>
+      <ul className="stagger mt-6 grid gap-4 sm:grid-cols-2">
+        {cards.slice(at.start, at.end).map((c) => {
+          const toCome = c.eventsCount - c.finishedCount;
+          const stat = (n: number, label: string, tone = "") => <div><dd className={`text-2xl font-semibold tabular-nums ${tone}`}>{n}</dd><dt className="text-xs text-muted">{label}</dt></div>;
+          return (
+            <li key={c.slug} className="min-w-0">
+              <Link href={`/${lang}/series/${c.slug}`} aria-label={`${l.open}: ${c.name}`} className="card card-link flex h-full flex-col p-5 sm:p-6">
+                <p className="text-xs text-muted"><span className={c.state === "ongoing" ? "font-medium text-brand-hot" : ""}>{l.state[c.state]}</span> · <span className="tabular-nums">{c.eventsCount}</span> {c.eventsCount === 1 ? l.eventsOne : t.series.eventsCount}</p>
+                <p className="mt-1 break-words text-xl font-semibold leading-tight">{c.name}</p>
+                <p className="mt-1.5 text-sm text-muted"><span className="tabular-nums">{fmtDate(c.startDate, lang)} – {fmtDate(c.endDate, lang)}</span>{c.organizer && <> · {c.organizer}</>}</p>
+                <div className="mt-auto pt-5">
+                  <dl className="flex gap-7 border-t border-line pt-4">
+                    {stat(c.finishedCount, l.done, c.finishedCount === c.eventsCount ? "text-ok" : "")}
+                    {stat(toCome, l.toCome)}
+                    {c.openCount > 0 && stat(c.openCount, l.openNow, "text-brand-hot")}
+                  </dl>
+                  {c.next && <p className="mt-3 text-sm font-medium text-brand-hot">{l.nextShort}: {fmtDate(c.next.date, lang)}</p>}
                 </div>
-                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${STATE_STYLE[c.state]}`}>{l.state[c.state]}</span>
-              </div>
-            </Link>
-          </li>
-        ))}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       <Pager at={at} l={{ nav: t.common.pager.nav, prev: t.common.pager.prev, next: t.common.pager.next, range: t.common.pager.range }} href={(p) => seriesHref(lang, f, p)} />
     </>
@@ -96,7 +96,6 @@ async function Inner({ props }: { props: PageProps<"/[lang]/series"> }) {
   return (
     <div className="page">
       <h1 className="text-2xl font-semibold sm:text-3xl">{t.series.list.title}</h1>
-      <p className="mt-2 text-muted">{t.series.list.subtitle}</p>
       <Controls lang={lang} t={t} f={f} />
       <List lang={lang} t={t} page={parsePage(sp.page)} f={f} />
     </div>

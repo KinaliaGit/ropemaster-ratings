@@ -4,7 +4,7 @@
 export function EventsSkeleton() {
   return (
     <div className="animate-pulse" aria-hidden>
-      <div className="mt-4 h-12 rounded-full bg-sand sm:max-w-lg" />
+      <div className="mt-4 h-12 rounded-full bg-sand" />
       <div className="mt-3 h-12 rounded-full bg-sand/70 sm:max-w-sm" />
       <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (

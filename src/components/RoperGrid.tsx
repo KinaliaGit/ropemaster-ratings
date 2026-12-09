@@ -84,16 +84,16 @@ export function RoperGrid({ discipline, lang, initial, labels: l }: { discipline
         {!view && failed !== key && (
           <div className="grid animate-pulse grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6" aria-hidden>{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="card h-36 bg-sand/60" />)}</div>
         )}
-        {missing && failed === key && <p className="text-muted">{l.loadError}{" "}<button type="button" onClick={() => setFailed(null)} className="underline">{l.retry}</button></p>}
+        {missing && failed === key && <p className="text-muted">{l.loadError}{" "}<button type="button" onClick={() => setFailed(null)} className="font-medium text-brand-hot hover:text-ink">{l.retry}</button></p>}
         {view && view.rows.length === 0 && <p className="rounded-2xl bg-sand p-6 text-center text-muted">{l.noResults}</p>}
         {view && view.rows.length > 0 && (
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6">
+          <ul className="stagger grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6">
             {view.rows.map((r) => (
               <li key={r.id} className="min-w-0">
                 <Link href={`/${lang}/participantes/${r.id}`} className="card card-link group flex h-full flex-col items-center px-1.5 pb-3 pt-4 text-center">
                   <span className="relative">
                     <Avatar name={r.name} initials={initials(r.name)} url={publicAvatarUrl(r.avatarPath)} className="size-14 text-base sm:size-16" />
-                    <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-white bg-brand px-2 text-xs font-semibold tabular-nums text-ink"><span className="sr-only">{l.rating} </span>{fmtRating(r.rating)}</span>
+                    <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-white bg-brand px-2 text-xs font-semibold tabular-nums text-white"><span className="sr-only">{l.rating} </span>{fmtRating(r.rating)}</span>
                   </span>
                   <span className="mt-4 line-clamp-2 w-full break-words text-[13px] font-medium leading-tight group-hover:text-brand-hot sm:text-sm">{r.name}</span>
                   {roleName(r.role) && <span className="mt-1 text-xs text-muted">{roleName(r.role)}</span>}
@@ -105,7 +105,7 @@ export function RoperGrid({ discipline, lang, initial, labels: l }: { discipline
       </div>
       {entry?.next && (
         <div className="mt-6 text-center">
-          <button type="button" onClick={loadMore} disabled={loadingMore} className="min-h-11 rounded-full border border-line bg-white px-6 text-sm font-medium transition hover:border-ink disabled:opacity-60">{l.loadMore}</button>
+          <button type="button" onClick={loadMore} disabled={loadingMore} className="btn btn-outline">{l.loadMore}</button>
           {failed === key && <p className="mt-3 text-sm text-muted">{l.loadError}</p>}
         </div>
       )}

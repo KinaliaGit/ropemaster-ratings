@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { useConfirm } from "@/components/ConfirmDialog";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { addEventPhoto, deleteEventPhoto, setEventCover } from "@/lib/photo-actions";
@@ -8,7 +9,7 @@ import { toLimitedJpeg } from "@/lib/resize-image";
 import type { PhotoError } from "@/lib/storage";
 
 type Labels = {
-  title: string; add: string; hint: string; cover: string; makeCover: string; remove: string; confirmRemove: string;
+  title: string; add: string; hint: string; cover: string; makeCover: string; remove: string; confirmRemove: string; cancel: string;
   uploading: string; empty: string; tooBig: string; invalid: string; limit: string; failed: string;
 };
 
@@ -18,6 +19,7 @@ export function EventPhotos({ eventSlug, photos, coverUrl, l }: { eventSlug: str
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null); // "subiendo" o el id de la foto en proceso
   const [notes, setNotes] = useState<string[]>([]);
+  const [ask, confirmDialog] = useConfirm(l.cancel);
 
   const say = (e: PhotoError | "client") => ({ too_big: l.tooBig, invalid: l.invalid, limit: l.limit }[e as string] ?? l.failed);
 
@@ -67,7 +69,7 @@ export function EventPhotos({ eventSlug, photos, coverUrl, l }: { eventSlug: str
               {isCover && <span className="absolute left-2 top-2 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-medium text-white">{l.cover}</span>}
               <div className="absolute inset-x-0 bottom-0 flex justify-between gap-1 bg-gradient-to-t from-black/70 to-transparent p-2 pt-6 text-[11px] font-medium text-white">
                 {!isCover ? <button type="button" disabled={!!busy} onClick={() => run(p.id, () => setEventCover(eventSlug, p.id))} className="rounded-full bg-white/20 px-2.5 py-1 backdrop-blur hover:bg-white/35 disabled:opacity-50">{l.makeCover}</button> : <span />}
-                <button type="button" disabled={!!busy} onClick={() => confirm(l.confirmRemove) && run(p.id, () => deleteEventPhoto(eventSlug, p.id))} className="rounded-full bg-white/20 px-2.5 py-1 backdrop-blur hover:bg-red-600/80 disabled:opacity-50">{l.remove}</button>
+                <button type="button" disabled={!!busy} onClick={async () => { if (await ask(l.confirmRemove, l.remove)) run(p.id, () => deleteEventPhoto(eventSlug, p.id)); }} className="rounded-full bg-white/20 px-2.5 py-1 backdrop-blur hover:bg-danger/80 disabled:opacity-50">{l.remove}</button>
               </div>
             </li>
           );
@@ -82,7 +84,8 @@ export function EventPhotos({ eventSlug, photos, coverUrl, l }: { eventSlug: str
       </ul>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => onPick(e.target.files)} />
       <p className="mt-2 text-xs text-muted">{l.hint}</p>
-      {notes.map((n) => <p key={n} role="alert" className="mt-1 text-xs text-red-700">{n}</p>)}
+      {notes.map((n) => <p key={n} role="alert" className="mt-1 text-xs text-danger">{n}</p>)}
+      {confirmDialog}
     </div>
   );
 }

@@ -16,7 +16,7 @@ type Entry = { rows: ResultItem[]; next: number | null; total: number };
 // cada resultado se piden solo al abrirlo. Las pestañas por modalidad solo aparecen si el evento tiene más de una.
 export function EventResults({ slug, lang, sets, labels }: { slug: string; lang: string; sets: ResultSet[]; labels: Labels }) {
   const [current, setCurrent] = useState(sets[0]?.id ?? "");
-  const [data, setData] = useState<Record<string, Entry>>(() => Object.fromEntries(sets.map((s) => [s.id, { rows: s.rows, next: s.next, total: s.total }])));
+  const [data, setData] = useState<Record<string, Entry>>(() => entries(sets));
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -48,6 +48,17 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
       .catch((e: unknown) => { if (!(e instanceof DOMException && e.name === "AbortError")) setSearchFailed(key); });
     return () => controller.abort();
   }, [pending, key, slug, current, lang, query]);
+  // KIN-889: cuando el servidor trae resultados nuevos (otro tiempo, una corrección) se muestran sin recargar; se conserva la pestaña y la búsqueda.
+  const stamp = JSON.stringify(sets);
+  const [seenStamp, setSeenStamp] = useState(stamp);
+  if (stamp !== seenStamp) {
+    setSeenStamp(stamp);
+    setData(entries(sets));
+    setFound({});
+    setSearchFailed(null);
+    setRounds({});
+    setFull(false);
+  }
   const searching = q.trim() !== "";
   // Mientras llega la respuesta se queda a la vista lo anterior (la búsqueda de antes o la lista completa): vaciarla hacía parpadear la pantalla.
   const [previous, setPrevious] = useState<{ set: string; rows: ResultItem[] } | null>(null);
@@ -84,6 +95,13 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
       setLoadingMore(false);
     }
   }
+
+  const incomplete = (all || tab === "round") && entry?.next != null && !moreFailed;
+  useEffect(() => {
+    if (!incomplete) return;
+    const timer = setTimeout(() => void loadAll(), 0);
+    return () => clearTimeout(timer);
+  }, [incomplete, stamp]); // eslint-disable-line react-hooks/exhaustive-deps -- `loadAll` lee el estado del momento
 
   async function loadRounds(id: string) {
     setRounds((r) => ({ ...r, [id]: { status: "loading" } }));
@@ -127,8 +145,8 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2" role="search">
         <input type="search" value={q} maxLength={80} onChange={(e) => { setQ(e.target.value); setOpen(null); setSearchFailed(null); }} placeholder={labels.findRoper} aria-label={labels.findRoper} autoComplete="off"
-          className="min-h-11 w-full min-w-0 rounded-full border border-line bg-white px-4 text-sm outline-none focus:border-ink sm:max-w-sm" />
-        {searching && <button type="button" onClick={showAll} className="min-h-11 rounded-full border border-line bg-white px-4 text-sm font-medium hover:border-ink">{labels.showAll}</button>}
+          className="min-h-11 w-full min-w-0 rounded-full border border-line bg-white px-4 text-sm outline-none focus:border-ink sm:flex-1" />
+        {searching && <button type="button" onClick={showAll} className="btn btn-outline">{labels.showAll}</button>}
       </div>
       {roundList.length > 0 && !searching && (
         <div className="mt-3 flex gap-2">
@@ -143,7 +161,7 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
             <div className="flex flex-wrap gap-2">{roundList.map(([k, label]) => <Pill key={k} on={k === roundKey} onClick={() => setPickedRound(k)}>{label}</Pill>)}</div>
           </div>
           {entry && entry.next !== null ? (
-            moreFailed ? <p className="mt-3 text-muted">{labels.loadError}{" "}<button type="button" onClick={() => void loadAll()} className="underline">{labels.retry}</button></p>
+            moreFailed ? <p className="mt-3 text-muted">{labels.loadError}{" "}<button type="button" onClick={() => void loadAll()} className="font-medium text-brand-hot hover:text-ink">{labels.retry}</button></p>
               : <div className="mt-3 h-24 animate-pulse rounded-2xl bg-sand" aria-hidden />
           ) : (
             <ol className="card mt-3 overflow-hidden">
@@ -182,7 +200,7 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
             <Detail r={r} full={full} state={rounds[r.id]} labels={labels} onShots={() => showShots(r.id)} onRetry={() => void loadRounds(r.id)} />
           </div>
         ))}
-        {searching && searchFailed === key && <p className="mt-4 text-muted">{labels.loadError}{" "}<button type="button" onClick={() => setSearchFailed(null)} className="underline">{labels.retry}</button></p>}
+        {searching && searchFailed === key && <p className="mt-4 text-muted">{labels.loadError}{" "}<button type="button" onClick={() => setSearchFailed(null)} className="font-medium text-brand-hot hover:text-ink">{labels.retry}</button></p>}
         {searching && q.trim() === query && found[key]?.length === 0 && <p className="mt-4 rounded-2xl bg-sand p-4 text-muted">{labels.noRoper}</p>}
         {listed.length > 0 && (
           <ol className="card mt-3 overflow-hidden">
@@ -219,13 +237,15 @@ export function EventResults({ slug, lang, sets, labels }: { slug: string; lang:
       </div>
       {!searching && entry && (showRound ? inRound.length > TOP : entry.total > TOP) && (
         <div className="mt-4 text-center">
-          <button type="button" onClick={() => { setAll((v) => !v); setOpen(null); if (!all) void loadAll(); }} disabled={loadingMore} aria-expanded={all} className="min-h-11 rounded-full border border-line bg-white px-6 text-sm font-medium transition hover:border-ink disabled:opacity-60">{all ? labels.topOnly : labels.showAll}</button>
-          {moreFailed && !showRound && <p className="mt-3 text-sm text-muted">{labels.loadError}{" "}<button type="button" onClick={() => void loadAll()} className="underline">{labels.retry}</button></p>}
+          <button type="button" onClick={() => { setAll((v) => !v); setOpen(null); if (!all) void loadAll(); }} disabled={loadingMore} aria-expanded={all} className="btn btn-outline">{all ? labels.topOnly : labels.showAll}</button>
+          {moreFailed && !showRound && <p className="mt-3 text-sm text-muted">{labels.loadError}{" "}<button type="button" onClick={() => void loadAll()} className="font-medium text-brand-hot hover:text-ink">{labels.retry}</button></p>}
         </div>
       )}
     </>
   );
 }
+
+const entries = (sets: ResultSet[]): Record<string, Entry> => Object.fromEntries(sets.map((s) => [s.id, { rows: s.rows, next: s.next, total: s.total }]));
 
 // Para ordenar una ronda: el tiempo con su castigo; sin tiempo, al final.
 const timeOf = (x: ResultRound) => (x.timed ? Number(x.value) + (x.penalty ? Number(x.penalty) : 0) : Number.POSITIVE_INFINITY);
@@ -234,7 +254,7 @@ function Pill({ on, onClick, grow, children }: { on: boolean; onClick: () => voi
   return <button type="button" onClick={onClick} aria-pressed={on} className={`min-h-10 whitespace-nowrap rounded-full text-sm font-medium ${grow ? "flex-1 px-2" : "px-4"} ${on ? "bg-ink text-white" : "bg-sand text-muted hover:text-ink"}`}>{children}</button>;
 }
 
-const Name = ({ r }: { r: ResultItem }) => (r.href ? <Link href={r.href} className="inline-block py-1 hover:text-brand-hot">{r.name} →</Link> : <>{r.name}</>);
+const Name = ({ r }: { r: ResultItem }) => (r.href ? <Link href={r.href} className="inline-block py-1 hover:text-brand-hot">{r.name}</Link> : <>{r.name}</>);
 
 // Un escalón del podio: solo lugar, nombre y total. Al tocarlo salen sus rondas debajo.
 function Step({ r, first, open, onToggle }: { r: ResultItem; first: boolean; open: boolean; onToggle: () => void }) {
@@ -265,7 +285,7 @@ function Detail({ r, full, state, labels, onShots, onRetry }: { r: ResultItem; f
           ))}
         </ul>
       )}
-      {r.hasRounds && <button type="button" onClick={onShots} aria-expanded={full} className="min-h-11 text-xs font-medium text-muted underline underline-offset-2 hover:text-ink">{full ? labels.hideRounds : labels.viewRounds}</button>}
+      {r.hasRounds && <button type="button" onClick={onShots} aria-expanded={full} className="min-h-11 text-xs font-medium text-muted hover:text-ink">{full ? labels.hideRounds : labels.viewRounds}</button>}
       {full && <div className="border-t border-line py-3"><RoundsDetail state={state} labels={labels} onRetry={onRetry} /></div>}
     </div>
   );

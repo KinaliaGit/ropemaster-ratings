@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { DIALOG_SURFACE } from "@/components/dialog-styles";
 import { InvitationActions, type InviteLabels } from "@/components/InvitationActions";
 import { markInvitationSeenAction } from "@/lib/invitation-actions";
 import { isChoosingPassword } from "@/lib/password-reset";
@@ -29,7 +30,7 @@ function Popup({ lang, item, l, onClose }: { lang: string; item: InviteNotice; l
     <dialog ref={dialog} aria-labelledby="invite-popup-title" data-testid="invite-popup"
       onCancel={(e) => { e.preventDefault(); dismiss(); }}
       onClick={(e) => { if (e.target === dialog.current) dismiss(); }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-6 text-ink shadow-[0_12px_32px_-12px_rgba(20,19,17,0.35)] backdrop:bg-black/40">
+      className={`${DIALOG_SURFACE} w-[min(28rem,calc(100vw-2rem))] p-6`}>
       <button type="button" onClick={dismiss} aria-label={l.close} data-testid="invite-popup-close" className="absolute right-3 top-3 grid size-9 place-items-center rounded-full text-muted hover:bg-sand hover:text-ink">
         <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>

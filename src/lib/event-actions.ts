@@ -7,6 +7,7 @@ import { getSession } from "@/lib/session";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { ACTIVE_DISCIPLINES } from "@/lib/disciplines";
 import { slugify } from "@/lib/slug";
+import { parseAllowedHalves } from "@/lib/package-choices";
 import { resolveArena } from "@/lib/arena-resolve";
 import { emailParticipant } from "@/lib/notify";
 import { closeNoLaterThanStart, closesAfterEvent, DEFAULT_TIMEZONE, endOfDayIso, parseEventTime, startOfDayIso } from "@/lib/event-time";
@@ -34,8 +35,8 @@ function ratingLimit(v: FormDataEntryValue | null): number | null | "invalid" {
 // Tipo de sorteo (KIN-648): hoy solo round_robin y lazada_sorteada. En Lazada Sorteada, los tiros por paquete (entero de 1 a 999) son obligatorios
 // y el tope por equipo (0 a 20, un decimal) es opcional. Devuelve "invalid" si algo no cumple. La base lo vuelve a comprobar y no deja cambiar
 // el tipo ni los tiros con inscritos o resultados.
-type DrawFields = { drawType: "round_robin" | "lazada_sorteada"; shots: number | null; teamLimit: number | null; rounds: number | null; shortGo: boolean };
-function drawFields(formData: FormData): DrawFields | "invalid" | "invalidShots" | "invalidTeamLimit" | "invalidRounds" {
+type DrawFields = { drawType: "round_robin" | "lazada_sorteada"; shots: number | null; allowedHalves: number[] | null; teamLimit: number | null; rounds: number | null; shortGo: boolean };
+function drawFields(formData: FormData): DrawFields | "invalid" | "invalidShots" | "invalidQuantities" | "invalidTeamLimit" | "invalidRounds" {
   const drawType = formData.get("drawType") === "lazada_sorteada" ? "lazada_sorteada" : formData.get("drawType") === "round_robin" ? "round_robin" : null;
   if (!drawType) return "invalid";
   // KIN-776: el tope por equipo solo existe en Lazada Sorteada. En otro tipo se ignora aunque llegue un valor (nunca limita ni se guarda).
@@ -50,10 +51,13 @@ function drawFields(formData: FormData): DrawFields | "invalid" | "invalidShots"
   const parsed = parseRounds(formData.get("rounds"), formData.get("shortGo"));
   if (!parsed.ok) return parsed.error;
   const { rounds, shortGo } = parsed;
-  if (drawType === "round_robin") return { drawType, shots: null, teamLimit, rounds, shortGo };
+  if (drawType === "round_robin") return { drawType, shots: null, allowedHalves: null, teamLimit, rounds, shortGo };
   const shots = Number(typeof formData.get("shotsPerPackage") === "string" ? String(formData.get("shotsPerPackage")).trim() : "");
   if (!Number.isInteger(shots) || shots < 1 || shots > 999) return "invalidShots";
-  return { drawType, shots, teamLimit, rounds, shortGo };
+  // KIN-890: cantidades de paquetes en venta (medios paquetes); ninguna marcada = cualquier cantidad.
+  const allowedHalves = parseAllowedHalves(formData.getAll("allowedHalves").map(String), shots);
+  if (allowedHalves === "invalid") return "invalidQuantities";
+  return { drawType, shots, allowedHalves, teamLimit, rounds, shortGo };
 }
 
 type CloseError = "closeInvalid" | "closeAfterEvent" | "opensInvalid" | "opensAfterEvent" | "opensAfterClose";
@@ -140,7 +144,7 @@ export async function createEvent(prev: EventFormState, formData: FormData): Pro
   const { error } = await supabase.from("events").insert({
     ...(visibility === "privado" ? { visibility } : {}),
     id, slug: eventSlug, name, event_date: date, city: arena.city || city, venue: arena.name, arena_id: arena.id, capacity, capacity_headers: capacityHeaders, capacity_heelers: capacityHeelers, disciplines, status, max_roper_rating: limit,
-    draw_type: draw.drawType, lazada_shots_per_package: draw.shots, max_team_rating: draw.teamLimit, rounds: draw.rounds, short_go: draw.shortGo,
+    draw_type: draw.drawType, lazada_shots_per_package: draw.shots, lazada_allowed_halves: draw.allowedHalves, max_team_rating: draw.teamLimit, rounds: draw.rounds, short_go: draw.shortGo,
     description: text(formData.get("description"), 1000), organizer_id: session.id, organizer_name: session.name,
     event_time: eventTime, timezone: DEFAULT_TIMEZONE, registration_opens_at: close.opensAt, registration_closes_at: close.closesAt,
   });
@@ -236,7 +240,7 @@ export async function updateEvent(prev: EventFormState, formData: FormData): Pro
 
   const arena = await resolveArena(supabase, session.id, formData);
   if (!arena) return back("arena");
-  const { error } = await supabase.from("events").update({ name, event_date: date, city: arena.city || city, venue: arena.name, arena_id: arena.id, capacity, capacity_headers: capacityHeaders, capacity_heelers: capacityHeelers, disciplines, max_roper_rating: limit, draw_type: draw.drawType, lazada_shots_per_package: draw.shots, max_team_rating: draw.teamLimit, rounds: draw.rounds, short_go: draw.shortGo, description: text(formData.get("description"), 1000), event_time: eventTime, registration_opens_at: close.opensAt, registration_closes_at: close.closesAt }).eq("id", ev.id);
+  const { error } = await supabase.from("events").update({ name, event_date: date, city: arena.city || city, venue: arena.name, arena_id: arena.id, capacity, capacity_headers: capacityHeaders, capacity_heelers: capacityHeelers, disciplines, max_roper_rating: limit, draw_type: draw.drawType, lazada_shots_per_package: draw.shots, lazada_allowed_halves: draw.allowedHalves, max_team_rating: draw.teamLimit, rounds: draw.rounds, short_go: draw.shortGo, description: text(formData.get("description"), 1000), event_time: eventTime, registration_opens_at: close.opensAt, registration_closes_at: close.closesAt }).eq("id", ev.id);
   // Un evento de una serie debe seguir dentro de las fechas de su serie (la base lo exige).
   if (error) return back(error.message.includes("draw_type_locked") ? "drawLocked" : error.message.includes("rounds_locked") ? "roundsLocked" : error.message.includes("outside_series") ? "outsideSeries" : error.message.includes("open_after") ? "opensAfterClose" : dbErrorCode(error));
   for (const r of rows) {
@@ -313,7 +317,6 @@ export async function deleteEvent(formData: FormData) {
   if (s?.role !== "organizador" || !s.verified) redirect(`/${l}/organizador`);
   const back = (code: string) => redirect(`/${l}/organizador/eventos/${encodeURIComponent(slug)}?borrarError=${code}`);
   if (!UUID_RE.test(id)) return back("not_found");
-  if (!["borrar", "delete"].includes(text(formData.get("confirmWord"), 20).toLowerCase())) return back("confirm");
   const supabase = await createServerSupabase();
   // Datos para el correo: se leen ANTES, porque después el evento ya no existe.
   const { data: ev } = await supabase.from("events").select("name, event_date, city, venue, organizer_name").eq("id", id).eq("organizer_id", s.id).maybeSingle();

@@ -36,7 +36,7 @@ export function ArenaPicker({ arenas, value, onPick, labels: l, labelledBy, inva
       <button ref={trigger} type="button" data-focus="arena" aria-haspopup="listbox" aria-expanded={open} aria-labelledby={`${labelledBy} ${id}-value`}
         data-invalid={invalid || undefined} aria-describedby={describedBy} onClick={() => (open ? close() : show())}
         onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); show(); } }}
-        className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border bg-white py-2.5 pl-4 pr-3 text-left outline-none focus:border-ink ${invalid ? "border-red-600" : "border-line"}`}>
+        className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border bg-white py-2.5 pl-4 pr-3 text-left outline-none focus:border-ink ${invalid ? "border-danger" : "border-line"}`}>
         <span id={`${id}-value`} className="min-w-0 truncate">{chosen ? text(chosen) : l.newArena}</span>
         <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 5 5 5-5" /></svg>
       </button>

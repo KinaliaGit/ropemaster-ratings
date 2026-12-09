@@ -38,7 +38,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/notificaciones"> }) {
                   {i.kind === "promoted"
                     ? <p className="mt-2 text-sm">{n.promotedText}</p>
                     : <p className="mt-2 text-sm"><span className="font-medium">{n.reason}</span> <span className="whitespace-pre-line break-words">{i.reason}</span></p>}
-                  {i.refundPending && <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{n.refund}</p>}
+                  {i.refundPending && <p className="notice notice-warn mt-2">{n.refund}</p>}
                   {!i.read && (
                     <form action={markNotificationsRead} className="mt-3">
                       <input type="hidden" name="lang" value={lang} /><input type="hidden" name="id" value={i.id} />

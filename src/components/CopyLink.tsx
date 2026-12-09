@@ -19,7 +19,7 @@ export function CopyLink({ url, copy, copied, whatsappLabel, whatsappText, compa
     <div className={compact ? "flex flex-wrap gap-2" : "mt-3 flex flex-wrap gap-2"}>
       {!compact && <input readOnly value={url} aria-label={url} onFocus={(e) => e.currentTarget.select()}
         className="min-w-0 flex-1 rounded-full border border-line bg-white px-4 py-2.5 text-sm tabular-nums outline-none focus:border-ink" />}
-      <button type="button" onClick={onCopy} className="rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white transition hover:bg-brand-hot">{done ? `${copied} ✓` : copy}</button>
+      <button type="button" onClick={onCopy} className="btn btn-primary">{done ? `${copied} ✓` : copy}</button>
       <a href={`https://wa.me/?text=${encodeURIComponent(`${whatsappText} ${url}`)}`} target="_blank" rel="noopener noreferrer"
         className="rounded-full border border-line px-5 py-2.5 text-sm font-medium transition hover:border-ink">{whatsappLabel}</a>
     </div>

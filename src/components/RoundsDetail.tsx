@@ -22,7 +22,7 @@ function Value({ item }: { item: RoundItem }) {
 export function RoundsDetail({ state, labels, onRetry }: { state: RoundsState | undefined; labels: { loadError: string; retry: string; noRounds: string }; onRetry: () => void }) {
   if (!state || state.status === "loading") return <div className="h-4 w-48 animate-pulse rounded bg-sand" aria-hidden />;
   if (state.status === "error") {
-    return <p className="text-muted">{labels.loadError}{" "}<button type="button" onClick={onRetry} className="underline">{labels.retry}</button></p>;
+    return <p className="text-muted">{labels.loadError}{" "}<button type="button" onClick={onRetry} className="font-medium text-brand-hot hover:text-ink">{labels.retry}</button></p>;
   }
   if (state.items.length === 0) return <p className="text-muted">{labels.noRounds}</p>;
   // Leyenda: qué significa cada etiqueta que aparece (en celular no hay tooltip, así que el texto también va a la vista).

@@ -8,6 +8,7 @@ import { TABLE_PAGE_SIZE, paginate } from "@/lib/pagination";
 import { inviteToEventAction, removeInvitationAction, resendInvitationAction, suggestInviteEmailsAction } from "@/lib/invitation-actions";
 import type { InvitationRow } from "@/lib/data/invitations";
 import { activeToken, applySuggestion, SUGGEST_MIN_CHARS, visibleSuggestions, type InviteState, type Suggestion } from "@/lib/invitations";
+import { DIALOG_BOX, DIALOG_TITLE, DIALOG_BODY, DIALOG_ACTIONS, DIALOG_CANCEL, DIALOG_DANGER } from "./dialog-styles";
 import type { Dict } from "@/dictionaries/es";
 
 export type InvitationsLabels = Dict["org"]["invites"];
@@ -15,7 +16,7 @@ export type InvitationItem = InvitationRow & { sentLabel: string };
 type Message = { tone: "ok" | "error"; text: string };
 
 const BADGE: Record<InviteState, string> = {
-  inscrita: "bg-emerald-50 text-emerald-800",
+  inscrita: "bg-ok/10 text-ok",
   en_espera: "bg-sand text-ink",
   sin_responder: "bg-brand-soft text-brand-hot",
   rechazo: "bg-sand text-muted",
@@ -160,14 +161,14 @@ export function EventInvitations({ eventId, lang, rows, l, pager }: { eventId: s
         </div>
         {suggestNote && <p role="status" className="mt-1 text-xs text-muted" data-testid="invite-suggest-note">{suggestNote}</p>}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-xl text-xs text-muted">{l.form.hint} {l.form.suggest.hint}</p>
-          <button disabled={busy || raw.trim() === ""} data-testid="invite-submit" className="min-h-10 rounded-full bg-ink px-5 text-sm font-medium text-white transition hover:bg-brand-hot disabled:opacity-60">{busy ? l.form.sending : l.form.submit}</button>
+          <p className="max-w-xl text-xs text-muted">{l.form.hint}</p>
+          <button disabled={busy || raw.trim() === ""} data-testid="invite-submit" className="btn btn-primary">{busy ? l.form.sending : l.form.submit}</button>
         </div>
       </form>
 
       {messages.length > 0 && (
         <ul role="status" className="mt-3 space-y-1" data-testid="invite-messages">
-          {messages.map((m, i) => <li key={i} className={`rounded-xl p-3 text-sm ${m.tone === "ok" ? "bg-brand-soft font-medium" : "bg-red-50 text-red-800"}`}>{m.text}</li>)}
+          {messages.map((m, i) => <li key={i} className={`rounded-xl p-3 text-sm ${m.tone === "ok" ? "bg-brand-soft font-medium" : "bg-danger/10 text-danger"}`}>{m.text}</li>)}
         </ul>
       )}
 
@@ -181,7 +182,7 @@ export function EventInvitations({ eventId, lang, rows, l, pager }: { eventId: s
           </Select>
         </div>
       )}
-      {rows.length > 0 && matching.length === 0 && <p role="status" className="mt-3 rounded-2xl bg-sand p-4 text-sm text-muted">{l.table.noMatch}</p>}
+      {rows.length > 0 && matching.length === 0 && <p role="status" className="notice notice-info mt-3 text-muted">{l.table.noMatch}</p>}
 
       <div className="mt-5 overflow-x-auto" hidden={rows.length > 0 && matching.length === 0}>
         {rows.length === 0 ? <p className="rounded-2xl bg-sand p-4 text-sm text-muted" data-testid="invite-empty">{l.table.empty}</p> : (
@@ -193,7 +194,7 @@ export function EventInvitations({ eventId, lang, rows, l, pager }: { eventId: s
                   <td className="py-3 pr-3 break-all font-medium">{r.email}</td>
                   <td className="py-3 pr-3">
                     <span data-testid={`invite-state-${r.email}`} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${BADGE[r.state]}`}>{l.state[r.state]}</span>
-                    {r.mailStatus === "fallido" && <span data-testid={`invite-mail-${r.email}`} className="ml-2 text-xs font-medium text-red-700">{l.mail.fallido}</span>}
+                    {r.mailStatus === "fallido" && <span data-testid={`invite-mail-${r.email}`} className="ml-2 text-xs font-medium text-danger">{l.mail.fallido}</span>}
                     {r.mailStatus === "pendiente" && <span data-testid={`invite-mail-${r.email}`} className="ml-2 text-xs text-muted">{l.mail.pendiente}</span>}
                   </td>
                   <td className="py-3 pr-3 whitespace-nowrap text-muted">{r.sentLabel}</td>
@@ -203,7 +204,7 @@ export function EventInvitations({ eventId, lang, rows, l, pager }: { eventId: s
                         className="mr-2 min-h-9 rounded-full border border-line px-3 text-xs font-medium hover:border-ink disabled:cursor-not-allowed disabled:opacity-50">{l.table.resend}</button>
                     )}
                     <button type="button" onClick={() => askRemove(r)} disabled={rowBusy === r.email} data-testid={`invite-remove-${r.email}`}
-                      className="min-h-9 rounded-full border border-line px-3 text-xs font-medium text-red-700 hover:border-red-700 disabled:opacity-50">{l.table.remove}</button>
+                      className="min-h-9 rounded-full border border-line px-3 text-xs font-medium text-danger hover:border-danger disabled:opacity-50">{l.table.remove}</button>
                   </td>
                 </tr>
               ))}
@@ -215,13 +216,13 @@ export function EventInvitations({ eventId, lang, rows, l, pager }: { eventId: s
 
       <dialog ref={removeDialog} aria-labelledby="invite-remove-title" data-testid="invite-remove-dialog"
         onClick={(e) => { if (e.target === removeDialog.current && !rowBusy) removeDialog.current?.close(); }}
-        className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-6 text-ink shadow-[0_12px_32px_-12px_rgba(20,19,17,0.35)] backdrop:bg-black/40">
-        <h3 id="invite-remove-title" className="text-lg font-semibold break-all">{l.removeDialog.title.replace("{email}", target?.email ?? "")}</h3>
-        <p className="mt-2 text-sm text-muted">{target && isEnrolled(target) ? l.removeDialog.bodyEnrolled : l.removeDialog.body}</p>
-        {removeError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{removeError}</p>}
-        <div className="mt-5 flex gap-3">
-          <button type="button" disabled={!!rowBusy} onClick={() => removeDialog.current?.close()} className="flex-1 rounded-full bg-sand py-3 text-sm font-medium transition hover:bg-line disabled:opacity-60">{l.removeDialog.cancel}</button>
-          <button type="button" disabled={!!rowBusy} onClick={confirmRemove} data-testid="invite-remove-confirm" className="flex-1 rounded-full bg-red-700 py-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-60">
+        className={DIALOG_BOX}>
+        <h3 id="invite-remove-title" className={`${DIALOG_TITLE} break-all`}>{l.removeDialog.title.replace("{email}", target?.email ?? "")}</h3>
+        <p className={DIALOG_BODY}>{target && isEnrolled(target) ? l.removeDialog.bodyEnrolled : l.removeDialog.body}</p>
+        {removeError && <p role="alert" className="notice notice-error mt-3">{removeError}</p>}
+        <div className={DIALOG_ACTIONS}>
+          <button type="button" disabled={!!rowBusy} onClick={() => removeDialog.current?.close()} className={DIALOG_CANCEL}>{l.removeDialog.cancel}</button>
+          <button type="button" disabled={!!rowBusy} onClick={confirmRemove} data-testid="invite-remove-confirm" className={DIALOG_DANGER}>
             {rowBusy ? l.removeDialog.working : target && isEnrolled(target) ? l.removeDialog.confirmEnrolled : l.removeDialog.confirm}
           </button>
         </div>

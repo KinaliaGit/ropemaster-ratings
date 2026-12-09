@@ -24,13 +24,13 @@ export function OrgEvents({ events, info, lang, t, liveIds }: { events: EventIte
           <AccountEventCard key={e.id} date={e.date} lang={lang} name={e.name} href={href} meta={[e.venue, e.city].filter(Boolean).join(", ")} menuLabel={t.account.moreOptions}
             status={
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className={`${pill} ${live ? "bg-red-50 text-red-700" : phase === "finished" ? "bg-ink text-white" : phase === "open" ? "bg-brand-soft text-brand-hot" : "bg-sand text-muted"}`}>{live ? t.home.live : t.home.phase[phase]}</span>
+                <span className={`${pill} ${live ? "bg-danger/10 text-danger" : phase === "finished" ? "bg-ink text-white" : phase === "open" ? "bg-brand-soft text-brand-hot" : "bg-sand text-muted"}`}>{live ? t.home.live : t.home.phase[phase]}</span>
                 {!e.series && <span data-testid="individual-mark" className={`${pill} border border-line text-muted`}>{t.series.individual}</span>}
-                {notes.map((n) => <span key={n} className={`${pill} bg-amber-50 text-amber-900`}>{n}</span>)}
+                {notes.map((n) => <span key={n} className={`${pill} bg-warn/10 text-warn`}>{n}</span>)}
               </div>
             }>
             <Link href={href} className="mt-1.5 block py-1.5" aria-label={`${t.org.manage}: ${e.name}`}>
-              {charged > 0 && <span className="block h-1.5 overflow-hidden rounded-full bg-sand" aria-hidden><span className="block h-full rounded-full bg-emerald-600" style={{ width: `${Math.round((paid / charged) * 100)}%` }} /></span>}
+              {charged > 0 && <span className="block h-1.5 overflow-hidden rounded-full bg-sand" aria-hidden><span className="block h-full rounded-full bg-ok" style={{ width: `${Math.round((paid / charged) * 100)}%` }} /></span>}
               <span className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[13px] text-muted">
                 <span className="tabular-nums">{charged > 0 ? o.paidOf(paid, charged) : o.noEnrolled}{e.capacity > 0 ? ` · ${o.spots(e.enrolled, e.capacity)}` : ""}</span>
                 {waiting > 0 && <span className="font-medium tabular-nums text-ink">{o.waiting(waiting)}</span>}

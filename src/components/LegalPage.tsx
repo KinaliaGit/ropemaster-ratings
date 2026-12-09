@@ -18,7 +18,7 @@ export function LegalPage({ doc, otherHref, otherLabel }: { doc: LegalDoc; other
           </section>
         ))}
       </div>
-      <p className="mt-10 border-t border-line pt-6 text-sm"><Link href={otherHref} className="font-medium text-brand-hot underline">{otherLabel}</Link></p>
+      <p className="mt-10 border-t border-line pt-6 text-sm"><Link href={otherHref} className="font-medium text-brand-hot hover:text-ink">{otherLabel}</Link></p>
     </article>
   );
 }

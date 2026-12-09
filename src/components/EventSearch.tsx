@@ -9,7 +9,7 @@ type Labels = { label: string; placeholder: string; arena: string; allArenas: st
 export function EventSearch({ action, query, arena, view, arenas, labels: l }: { action: string; query: string; arena: string; view: string; arenas: ArenaOption[]; labels: Labels }) {
   const icon = "grid size-10 shrink-0 cursor-pointer place-items-center rounded-full";
   return (
-    <form method="get" action={action} role="search" aria-label={l.label} className="relative mt-4 flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink sm:max-w-lg" data-testid="arena-filter">
+    <form method="get" action={action} role="search" aria-label={l.label} className="relative mt-4 flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink" data-testid="arena-filter">
       {view && <input type="hidden" name="ver" value={view} />}
       <button aria-label={l.apply} className={`${icon} text-muted hover:bg-sand hover:text-ink`}>
         <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m13.5 13.5 4 4M8.5 15a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13Z" /></svg>
@@ -33,7 +33,7 @@ export function EventSearch({ action, query, arena, view, arenas, labels: l }: {
                 ))}
               </div>
             </fieldset>
-            <button className="mt-3 min-h-11 w-full rounded-full bg-brand text-sm font-medium text-white hover:bg-brand-hot">{l.apply}</button>
+            <button className="btn btn-brand mt-3 w-full">{l.apply}</button>
           </div>
         </details>
       )}

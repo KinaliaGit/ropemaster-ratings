@@ -19,7 +19,7 @@ export function CopyId({ id, label, copy, copied, chip = false }: Props) {
   if (chip) {
     return (
       <button type="button" onClick={onCopy} aria-label={`${copy} ${id}`} title={copy} data-testid="roper-short-id"
-        className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-sand px-2.5 text-[13px] font-medium sm:px-3 sm:text-sm tabular-nums transition hover:bg-line">
+        className="btn btn-secondary btn-sm gap-1.5 text-[13px] sm:px-3 sm:text-sm tabular-nums">
         <span aria-live="polite">{done ? `${copied} ✓` : id}</span>
         {!done && <svg aria-hidden viewBox="0 0 24 24" className="size-3.5 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h8" /></svg>}
       </button>

@@ -12,7 +12,7 @@ const fmt = (d: string, lang: Lang2) => new Intl.DateTimeFormat(lang === "en" ? 
 const T = {
   es: {
     removed: { subject: (e: string) => `Te sacaron del evento ${e}`, lead: (e: string) => `El organizador te sacó del evento «${e}».` },
-    event_deleted: { subject: (e: string) => `Se canceló el evento ${e}`, lead: (e: string) => `El organizador borró el evento «${e}», así que tu inscripción ya no aplica.` },
+    event_deleted: { subject: (e: string) => `Se canceló el evento ${e}`, lead: (e: string) => `El organizador canceló el evento «${e}», así que tu inscripción ya no aplica.` },
     promoted: { subject: (e: string) => `Ya estás inscrito en ${e}`, lead: (e: string) => `Se abrió un lugar en «${e}» y el organizador te pasó de la lista de espera a inscrito.` },
     promotedPay: "Tu inscripción queda pendiente de pago: en Mi cuenta ves cuánto es y cómo pagar.",
     hi: (n: string) => `Hola ${n},`, event: "Evento", date: "Fecha", place: "Lugar", by: "Organiza", reason: "Motivo",
@@ -21,7 +21,7 @@ const T = {
   },
   en: {
     removed: { subject: (e: string) => `You were removed from ${e}`, lead: (e: string) => `The organizer removed you from “${e}”.` },
-    event_deleted: { subject: (e: string) => `${e} was canceled`, lead: (e: string) => `The organizer deleted “${e}”, so your registration no longer applies.` },
+    event_deleted: { subject: (e: string) => `${e} was canceled`, lead: (e: string) => `The organizer canceled “${e}”, so your registration no longer applies.` },
     promoted: { subject: (e: string) => `You are now registered for ${e}`, lead: (e: string) => `A spot opened up in “${e}” and the organizer moved you from the waitlist to registered.` },
     promotedPay: "Your registration is pending payment: in My account you can see the amount and how to pay.",
     hi: (n: string) => `Hi ${n},`, event: "Event", date: "Date", place: "Place", by: "Organizer", reason: "Reason",

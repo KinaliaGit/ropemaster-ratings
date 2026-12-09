@@ -28,7 +28,7 @@ export function PaidStatus({ label, children }: { label: string; children: React
 
   return (
     <>
-      <button ref={button} type="button" popoverTarget={id} aria-expanded={open} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-emerald-50 px-3 text-xs font-medium text-emerald-800 hover:bg-emerald-100">
+      <button ref={button} type="button" popoverTarget={id} aria-expanded={open} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-ok/10 px-3 text-xs font-medium text-ok hover:bg-ok/10">
         {label}
         <svg aria-hidden viewBox="0 0 20 20" className={`size-3.5 transition ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 5 5 5-5" /></svg>
       </button>

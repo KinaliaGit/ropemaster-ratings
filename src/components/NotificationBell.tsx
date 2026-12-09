@@ -87,7 +87,7 @@ export function NotificationBell({ lang, userId, href, items, total, unread, lat
                     </div>
                     <p className="mt-0.5 text-xs text-muted">{i.dateLabel}</p>
                     {i.reason && <p className="mt-1 line-clamp-2 break-words text-xs"><span className="font-medium">{labels.reason}</span> {i.reason}</p>}
-                    {i.refundPending && <p className="mt-1.5 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">{labels.refund}</p>}
+                    {i.refundPending && <p className="notice notice-warn mt-1.5 inline-block text-[11px]">{labels.refund}</p>}
                     {!read && <div className="mt-2"><button type="button" onClick={() => markOne(i.id)} disabled={pending} className="rounded-full border border-line px-2.5 py-1 text-xs font-medium hover:border-ink disabled:opacity-60">{labels.markRead}</button></div>}
                   </li>
                 );

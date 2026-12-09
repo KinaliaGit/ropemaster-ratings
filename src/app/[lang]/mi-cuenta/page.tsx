@@ -50,9 +50,9 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
               <p className="mt-2 text-muted">{t.account.createText}</p>
               <form action={createMyRoperProfile} className="mt-6">
                 <input type="hidden" name="lang" value={lang} />
-                {typeof sp.error === "string" && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{(t.enroll.errors as Record<string, string>)[sp.error] ?? t.enroll.errors.failed}</p>}
+                {typeof sp.error === "string" && <p role="alert" className="notice notice-error mb-4">{(t.enroll.errors as Record<string, string>)[sp.error] ?? t.enroll.errors.failed}</p>}
                 <div className="mb-5 space-y-4"><RoleFields labels={t.roles} /></div>
-                <button className="w-full rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-brand-hot">{t.account.createBtn}</button>
+                <button className="btn btn-brand w-full">{t.account.createBtn}</button>
               </form>
             </div>
           );
@@ -80,7 +80,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
           <div className="page">
             <div className="flex items-start gap-3 sm:gap-4">
               <AvatarUploader compact url={publicAvatarUrl(s.avatarPath)} initials={initials(s.name)} name={s.name} l={t.account.photo}
-                badge={modes[0] && <span className="whitespace-nowrap rounded-full border-2 border-cream bg-brand px-2 text-xs font-semibold tabular-nums text-ink" aria-label={`${t.account.currentRating}: ${fmtRating(me!.stats[modes[0].id]!.rating)}`} role="img">{fmtRating(me!.stats[modes[0].id]!.rating)}</span>} />
+                badge={modes[0] && <span className="whitespace-nowrap rounded-full border-2 border-cream bg-brand px-2 text-xs font-semibold tabular-nums text-white" aria-label={`${t.account.currentRating}: ${fmtRating(me!.stats[modes[0].id]!.rating)}`} role="img">{fmtRating(me!.stats[modes[0].id]!.rating)}</span>} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-3">
                   <h1 className="min-w-0 break-words text-xl font-semibold leading-tight sm:text-3xl">{s.name}</h1>
@@ -105,14 +105,14 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
               <RoperStats id={s.roperId!} t={t} />
             </Suspense>
 
-            {notice && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{notice}</p>}
+            {notice && <p role="status" className="notice notice-ok mt-6 font-medium">{notice}</p>}
 
             <h2 className="mt-8 text-xl font-semibold">{t.account.upcoming}</h2>
             <div className="mt-3 grid items-start gap-3 md:grid-cols-2 [&>:only-child]:col-span-full">
               {next.length === 0 && (
                 <div className="rounded-2xl bg-sand p-6 text-center">
                   <p className="text-muted">{t.account.noUpcoming}</p>
-                  <Link href={`/${lang}`} className="mt-3 inline-block rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-hot">{t.account.seeEvents}</Link>
+                  <Link href={`/${lang}`} className="btn btn-primary mt-3">{t.account.seeEvents}</Link>
                 </div>
               )}
               {next.map((entry) => {
@@ -152,14 +152,14 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
                 const closes = m.event?.closesAt ? `${Date.parse(m.event.closesAt) > Date.now() ? t.event.closesOn : t.org.ev.closesAtPast} ${fmtDeadline(m.event.closesAt, m.event.timezone, lang)}` : null;
                 return (
                   <AccountEventCard key={m.id} date={m.event?.date} lang={lang} name={m.event?.name ?? "—"} href={href} meta={meta} menuLabel={t.account.moreOptions}
-                    status={<span className={`${pill} ${paid ? "bg-emerald-50 text-emerald-800" : pending ? "bg-amber-50 text-amber-900" : "bg-sand text-muted"}`}>{paid ? `✓ ${t.account.paid}${m.paymentMethod ? ` · ${t.pay.method[m.paymentMethod as "efectivo" | "transferencia" | "stripe"]}` : ""}` : pending ? `${t.account.pending} · ${mxn(m.amountCents / 100, lang)}` : t.account.refunded}</span>}
+                    status={<span className={`${pill} ${paid ? "bg-ok/10 text-ok" : pending ? "bg-warn/10 text-warn" : "bg-sand text-muted"}`}>{paid ? `✓ ${t.account.paid}${m.paymentMethod ? ` · ${t.pay.method[m.paymentMethod as "efectivo" | "transferencia" | "stripe"]}` : ""}` : pending ? `${t.account.pending} · ${mxn(m.amountCents / 100, lang)}` : t.account.refunded}</span>}
                     menu={!paid || closes ? (
                       <>
                         {closes && <p className="text-muted">{closes}</p>}
                         {!paid && (
                           <form action={cancelRegistration} className={closes ? "border-t border-line pt-3" : undefined}>
                             <input type="hidden" name="lang" value={lang} /><input type="hidden" name="id" value={m.id} />
-                            <button className="min-h-11 rounded-full px-1 text-sm font-medium text-red-700 hover:underline">{t.account.cancelRegistration}</button>
+                            <button className="min-h-11 rounded-full px-1 text-sm font-medium text-danger hover:text-brand-hot">{t.account.cancelRegistration}</button>
                           </form>
                         )}
                       </>
@@ -184,9 +184,9 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
                   {removed.map((x) => (
                     <AccountEventCard key={x.id} date={x.event?.event_date} lang={lang} name={x.event?.name ?? "—"} href={x.event?.slug ? `/${lang}/eventos/${x.event.slug}` : undefined}
                       meta={x.category} menuLabel={t.account.moreOptions}
-                      status={<span className="inline-block rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-800">{t.account.removedOn} {fmtDate(x.removedAt.slice(0, 10), lang)}</span>}>
+                      status={<span className="inline-block rounded-full bg-danger/10 px-2.5 py-1 text-xs font-medium text-danger">{t.account.removedOn} {fmtDate(x.removedAt.slice(0, 10), lang)}</span>}>
                       <p className="mt-2 break-words text-sm"><span className="font-medium">{t.account.removedReason}</span> <span className="whitespace-pre-line">{x.reason}</span></p>
-                      {x.refundPending && <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t.account.removedRefund}</p>}
+                      {x.refundPending && <p className="notice notice-warn mt-2">{t.account.removedRefund}</p>}
                       <p className="mt-1 text-xs text-muted">{x.canReenroll ? t.account.removedCanReturn : t.account.removedBlocked}</p>
                     </AccountEventCard>
                   ))}

@@ -68,6 +68,7 @@ const TARGETS: Record<string, ErrorTarget> = {
   drawType: { field: "drawType", advanced: false },
   drawLocked: { field: "drawType", advanced: false },
   invalidShots: { field: "shotsPerPackage", advanced: false },
+  invalidQuantities: { field: "allowedHalves", advanced: false },
   ratingLimit: { field: "maxRoperRating", advanced: true },
   invalidTeamLimit: { field: "maxTeamRating", advanced: true },
   invalidRounds: { field: "rounds", advanced: false },

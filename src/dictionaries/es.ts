@@ -221,7 +221,7 @@ export const es = {
       ringLabel: "cobrado", byEvent: "Por evento", complete: "Completo", paidOf: (a: number, b: number) => `${a} de ${b} pagados`, missing: (m: string) => `Faltan ${m}`,
       title: "Pagos", blurb: "Todo lo que cobras en un solo lugar: cuánto se espera, cuánto ya pagó y quién debe, evento por evento.",
       expected: "Esperado", collected: "Pagado", pending: "Pendiente", events: "Mis eventos", noEvents: "Aún no hay inscripciones con pago que mostrar.", registered: "inscripciones", payments: "pagos", pendings: "pendientes", open: "Ver quién debe",
-      filters: "Filtros", event: "Evento", allEvents: "Todos los eventos", status: "Estado", statusPending: "Pendientes", statusPaid: "Pagados", statusAll: "Todos", search: "Buscar por nombre", apply: "Filtrar", clear: "Quitar filtros",
+      filters: "Filtros", event: "Evento", allEvents: "Todos los eventos", status: "Estado", statusPending: "Pendientes", statusPaid: "Pagados", statusAll: "Todos", search: "Buscar persona por nombre", clear: "Quitar filtros",
       listTitle: "Quién debe y quién pagó", empty: "Nada que mostrar con estos filtros.", showing: "Mostrando", of: "de", refine: "Afina los filtros para ver el resto.",
       person: "Persona", category: "Categoría", amount: "Monto", since: "Debe desde", paidOn: "Pagó el", method: "Método", action: "Acción", eventCol: "Evento", paidState: "Pagado", pendingState: "Pendiente",
       loadError: "No pudimos cargar los pagos. Intenta de nuevo.", unverified: "Necesitas una licencia vigente o la aprobación de un administrador para ver los pagos.",

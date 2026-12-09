@@ -1,0 +1,10 @@
+{
+  "code": "changed_on_web",
+  "error": "Alguien cambió el evento en la web después de la última vez que la app lo supo.",
+  "conflicts": [
+    {
+      "field": "name",
+      "current": "Lazada del Rancho"
+    }
+  ]
+}

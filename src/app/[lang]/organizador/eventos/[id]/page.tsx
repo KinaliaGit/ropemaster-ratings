@@ -25,8 +25,8 @@ import { fmtDeadline, isNotOpenYet, isRegistrationOpen } from "@/lib/event-time"
 import { Gate } from "@/components/Gate";
 import { TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { listEventRegistrations, listEventRemovals, listEventWaitlist } from "@/lib/data/registrations";
-import { groupRegistrations, type RegistrationGroup } from "@/lib/registration-group";
-import { setRegistrationPayment } from "@/lib/payment-actions";
+import { groupRegistrations, paymentParts, type RegistrationGroup } from "@/lib/registration-group";
+import { setPersonPayment, setRegistrationPayment } from "@/lib/payment-actions";
 import { getOrganizerEvent } from "@/lib/data/events";
 import { getResultsSyncInfo } from "@/lib/data/event-results";
 import { EventResultsSection } from "@/components/EventResultsSection";
@@ -58,20 +58,50 @@ function PaymentCell({ r, lang, slug, t }: { r: Reg; lang: Lang; slug: string; t
       <PaidStatus label={t.org.ev.paidAmount}>
         <span className="text-muted">{mxn(r.amountCents / 100, lang)} · {t.pay.method[(r.paymentMethod ?? "efectivo") as "efectivo" | "transferencia" | "stripe"]}</span>
         {r.paymentMethod !== "stripe" && (
-          <PayForm lang={lang} slug={slug} id={r.id} method="pendiente">
+          <PayForm lang={lang} slug={slug} ids={[r.id]} method="pendiente">
             <button className="min-h-9 text-xs font-medium text-muted hover:text-ink">{t.pay.undo}</button>
           </PayForm>
         )}
       </PaidStatus>
     );
   }
+  return <PayButtons lang={lang} slug={slug} ids={[r.id]} t={t} />;
+}
+
+// KIN-888: quien tiene dos inscripciones se cobra con UN solo par de botones (todo lo pendiente). Lo ya pagado se ve junto, con un «Deshacer» por cada cobro.
+function PersonPaymentCell({ g, lang, slug, t, detail }: { g: RegistrationGroup<Reg>; lang: Lang; slug: string; t: Dict; detail: (r: Reg) => string }) {
+  const { pending, parts } = paymentParts(g.regs);
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="person-pay">
+      {parts.length > 0 && (
+        <PaidStatus label={pending.length === 0 ? t.org.ev.paidAmount : t.org.ev.paidPart}>
+          <ul className="space-y-2">
+            {parts.map((part) => (
+              <li key={part.regs[0].id}>
+                <span className="text-muted">{[part.regs.map(detail).filter(Boolean).join(" + "), mxn(part.cents / 100, lang), t.pay.method[(part.method ?? "efectivo") as "efectivo" | "transferencia" | "stripe"]].filter(Boolean).join(" · ")}</span>
+                {part.method !== "stripe" && (
+                  <PayForm lang={lang} slug={slug} ids={part.regs.map((r) => r.id)} method="pendiente" person>
+                    <button className="min-h-9 text-xs font-medium text-muted hover:text-ink">{t.pay.undo}</button>
+                  </PayForm>
+                )}
+              </li>
+            ))}
+          </ul>
+        </PaidStatus>
+      )}
+      {pending.length > 0 && <PayButtons lang={lang} slug={slug} ids={pending.map((r) => r.id)} t={t} person />}
+    </div>
+  );
+}
+
+// Control dividido: cada mitad registra el pago; se anuncia como «Marcar pagado: Efectivo».
+function PayButtons({ lang, slug, ids, t, person }: { lang: Lang; slug: string; ids: string[]; t: Dict; person?: boolean }) {
   return (
     <div className="flex items-center">
       <span className="sr-only">{t.org.ev.pending}</span>
-      {/* Control dividido: cada mitad registra el pago; se anuncia como «Marcar pagado: Efectivo». */}
       <div className="inline-flex divide-x divide-line overflow-hidden rounded-full border border-line bg-white">
         {(["efectivo", "transferencia"] as const).map((m) => (
-          <PayForm key={m} lang={lang} slug={slug} id={r.id} method={m}>
+          <PayForm key={m} lang={lang} slug={slug} ids={ids} method={m} person={person}>
             <button aria-label={`${t.pay.markPaid}: ${t.pay.method[m]}`} title={`${t.pay.markPaid}: ${t.pay.method[m]}`} className="min-h-9 whitespace-nowrap px-3 text-xs font-medium hover:bg-sand focus-visible:bg-sand">{t.pay.method[m]}</button>
           </PayForm>
         ))}
@@ -80,10 +110,11 @@ function PaymentCell({ r, lang, slug, t }: { r: Reg; lang: Lang; slug: string; t
   );
 }
 
-function PayForm({ lang, slug, id, method, children }: { lang: Lang; slug: string; id: string; method: string; children: React.ReactNode }) {
+// `person`: manda varias inscripciones de la misma persona en una sola operación.
+function PayForm({ lang, slug, ids, method, person, children }: { lang: Lang; slug: string; ids: string[]; method: string; person?: boolean; children: React.ReactNode }) {
   return (
-    <form action={setRegistrationPayment}>
-      <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={slug} /><input type="hidden" name="id" value={id} /><input type="hidden" name="method" value={method} />
+    <form action={person ? setPersonPayment : setRegistrationPayment}>
+      <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={slug} />{ids.map((id) => <input key={id} type="hidden" name="id" value={id} />)}<input type="hidden" name="method" value={method} />
       {children}
     </form>
   );
@@ -138,7 +169,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const manyCategories = e.categories.length > 1; // con una sola categoría repetirla en cada fila no dice nada
   const roleText = (r: Reg) => (r.role ? t.roles[r.role as "header" | "heeler"] : "");
   // KIN-842: una fila por persona. Con dos inscripciones (cabecero y pialador) se muestra «Ambos» con el detalle de cada rol y el pago consolidado;
-  // cada acción (pagar, sacar) sigue siendo de UNA inscripción y dice de cuál rol es.
+  // sacar sigue siendo de UNA inscripción y dice de cuál rol es; el pago se hace por persona (KIN-888).
   const groups = groupRegistrations(rows);
   const groupMenu = (g: RegistrationGroup<Reg>) => (e.status !== "finalizado" && (
     <MoreMenu label={`${t.org.ev.more}: ${g.regs[0].name}`}>{g.regs.map((r) => <div key={r.id}>{removeButton(r, g.regs.length > 1)}</div>)}</MoreMenu>
@@ -146,6 +177,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const groupRoleText = (g: RegistrationGroup<Reg>) => (g.role === "both" ? t.roles.both : g.role ? t.roles[g.role] : "");
   const groupPayText = (g: RegistrationGroup<Reg>) => (g.paidCents > 0 ? t.org.ev.groupPaid(mxn(g.paidCents / 100, lang), mxn(g.totalCents / 100, lang)) : t.org.ev.groupPending(mxn(g.totalCents / 100, lang)));
   const regDetail = (r: Reg) => [manyCategories ? r.category : "", roleText(r)].filter(Boolean).join(" · ");
+  const regState = (r: Reg) => (r.paymentStatus === "pagado" ? t.org.ev.paidAmount : t.org.ev.pending);
   const sync = e.uuid ? await getResultsSyncInfo(e.uuid) : { count: 0, lastSyncAt: null, closedAt: null };
   // KIN-878/KIN-889: lo mismo que ve el público. La foto se lee con la sesión del organizador (puede ser un evento privado) y, como en la ficha,
   // un evento con la fecha pasada cuenta como finalizado (KIN-656).
@@ -335,14 +367,15 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                       </div>
                       <p className="mt-0.5 break-words text-sm text-muted">{[groupRoleText(g), r.email].filter(Boolean).join(" · ")}</p>
                       <p className="mt-1 text-sm font-medium tabular-nums" data-testid="row-group-pay">{groupPayText(g)}</p>
-                      <div className="mt-3 space-y-2">
+                      <ul className="mt-3 space-y-1 rounded-xl bg-sand p-3 text-xs">
                         {g.regs.map((x) => (
-                          <div key={x.id} className="rounded-xl bg-sand p-3">
-                            <p className="text-xs font-medium">{[regDetail(x), packagesText(x.packages)].filter(Boolean).join(" · ")}</p>
-                            <div className="mt-2"><PaymentCell r={x} lang={lang} slug={e.id} t={t} /></div>
-                          </div>
+                          <li key={x.id} className="flex flex-wrap justify-between gap-x-3">
+                            <span className="font-medium">{[regDetail(x), packagesText(x.packages)].filter(Boolean).join(" · ")}</span>
+                            <span className="tabular-nums text-muted">{mxn(x.amountCents / 100, lang)} · {regState(x)}</span>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
+                      <div className="mt-3"><PersonPaymentCell g={g} lang={lang} slug={e.id} t={t} detail={regDetail} /></div>
                     </div>
                   );
                 })}
@@ -380,7 +413,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                           </td>
                           <td className="whitespace-nowrap py-2 pr-4">
                             <p className="text-xs font-semibold uppercase tracking-wide">{groupRoleText(g)}</p>
-                            {g.regs.map((x) => <div key={x.id} className={`${line} text-xs text-muted`}>{regDetail(x)}</div>)}
+                            {g.regs.map((x) => <div key={x.id} className={`${line} text-xs text-muted`}>{!g.paid && g.paidCents > 0 ? `${regDetail(x)} · ${regState(x)}` : regDetail(x)}</div>)}
                           </td>
                           {e.drawType === "lazada_sorteada" && (
                             <td className="whitespace-nowrap py-2 pr-4 tabular-nums" data-testid="row-packages">
@@ -390,7 +423,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                           )}
                           <td className="whitespace-nowrap py-2 pr-3">
                             <p className="text-xs font-medium tabular-nums" data-testid="row-group-pay">{groupPayText(g)}</p>
-                            {g.regs.map((x) => <div key={x.id} className={`${line} justify-center`}><PaymentCell r={x} lang={lang} slug={e.id} t={t} /></div>)}
+                            <div className="mt-1"><PersonPaymentCell g={g} lang={lang} slug={e.id} t={t} detail={regDetail} /></div>
                           </td>
                           <td className="py-2 pr-3 text-right">{groupMenu(g)}</td>
                         </tr>

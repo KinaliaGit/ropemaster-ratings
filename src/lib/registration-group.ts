@@ -1,6 +1,7 @@
 // KIN-842: quien se inscribe de cabecero Y de pialador en el mismo evento tiene DOS inscripciones (cada una con su lugar en el cupo, su costo, sus paquetes
 // y su pago). Para quien administra se muestra UNA vez, con el rol «Ambos». Esto es solo presentación: las inscripciones siguen siendo dos en la base y
-// todo lo demás (cupos, sorteo, equipos, pagos, quitar) sigue trabajando por inscripción.
+// todo lo demás (cupos, sorteo, equipos, quitar) sigue trabajando por inscripción.
+// El pago también es de cada inscripción en la base, pero se cobra por persona con una sola acción (KIN-888, `paymentParts`).
 
 export type GroupableRegistration = { id: string; roperId: string; role: string | null; amountCents: number; paymentStatus: string; packages: number };
 
@@ -37,4 +38,24 @@ export function groupRegistrations<T extends GroupableRegistration>(rows: T[]): 
     const paidCents = regs.filter((r) => r.paymentStatus === "pagado").reduce((sum, r) => sum + r.amountCents, 0);
     return { key: list[0].id, roperId: list[0].roperId, role, regs, totalCents, paidCents, balanceCents: totalCents - paidCents, paid: regs.every((r) => r.paymentStatus === "pagado"), packages: regs.reduce((sum, r) => sum + r.packages, 0) };
   });
+}
+
+export type PayableRegistration = { id: string; amountCents: number; paymentStatus: string; paymentMethod: string | null; paidAt: string | null };
+
+/** Un cobro ya hecho: lo que se marcó junto (misma hora y forma de pago) se deshace junto. */
+export type PaymentPart<T extends PayableRegistration> = { regs: T[]; method: string | null; cents: number };
+
+/** Lo que falta por cobrar de una persona (sus inscripciones pendientes) y lo ya pagado, separado por cobro (KIN-888). */
+export function paymentParts<T extends PayableRegistration>(regs: T[]): { pending: T[]; parts: PaymentPart<T>[] } {
+  const parts = new Map<string, PaymentPart<T>>();
+  for (const r of regs) {
+    if (r.paymentStatus !== "pagado") continue;
+    // Un pago en línea es de una sola inscripción; sin hora no se puede saber si fue el mismo cobro.
+    const key = r.paymentMethod === "stripe" || !r.paidAt ? r.id : `${r.paymentMethod}|${r.paidAt}`;
+    const part = parts.get(key) ?? { regs: [], method: r.paymentMethod, cents: 0 };
+    part.regs.push(r);
+    part.cents += r.amountCents;
+    parts.set(key, part);
+  }
+  return { pending: regs.filter((r) => r.paymentStatus === "pendiente"), parts: [...parts.values()] };
 }

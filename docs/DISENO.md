@@ -83,7 +83,7 @@ Al unir las ramas, `0011_codigos_de_conexion` queda por detrás de la última mi
 ## Pagos de inscripción (migración 0018)
 
 La inscripción nace `pendiente`. Tres formas de pagarla:
-- **Efectivo o transferencia:** el organizador del evento (activo) la marca "pagado" con el método y puede deshacerlo (`set_registration_payment`; la tabla no se escribe directo).
+- **Efectivo o transferencia:** el organizador del evento (activo) la marca "pagado" con el método y puede deshacerlo (`set_registration_payment`; la tabla no se escribe directo). Quien corre los dos lados se cobra con **una sola acción** (KIN-888, `set_person_payment`): en una transacción marca solo sus inscripciones pendientes, y «Deshacer» regresa solo las que marcó ese cobro (comparten `paid_at`).
   Sus instrucciones de pago (CLABE, banco, "paga en la arena") van en `event_payment_info`, que SOLO ven él y quienes están inscritos en ese evento (no son públicas).
 - **En línea (Stripe):** el botón "Pagar en línea" solo aparece si Stripe está configurado. `/api/checkout` toma el monto de la inscripción en la base (nunca del navegador);
   el webhook `/api/stripe/webhook` verifica la firma y confirma con la service role (`confirm_stripe_payment`, idempotente por id de cobro). Un pago en línea no se deshace a mano.

@@ -2,6 +2,7 @@
 // Sin dependencias para poder probarla con `node --test` (ver tests/app-event-upload.test.mjs). El contrato está en docs/SYNC_API.md.
 //
 // Reglas: el evento nace SIEMPRE como borrador; reenviar el mismo `app_id` no duplica ni modifica nada; solo eventos de equipo (casual).
+// `series` es opcional (KIN-922): sin ella el evento nace individual (sin serie), como los que se crean en la web (KIN-750).
 
 export const CONTRACT_VERSION = 1;
 export const MAX_BYTES = 8 * 1024;
@@ -19,7 +20,7 @@ export type EventInput = {
   app_id: string; slug: string; name: string; date: string; venue: string; disciplines: string[]; draw_type: DrawType;
   shots: number | null; rounds: number | null; max_roper_rating: number | null; max_team_rating: number | null; entry_fee_cents: number;
 };
-export type UploadEventBody = { ok: true; event: EventInput; series: SeriesInput };
+export type UploadEventBody = { ok: true; event: EventInput; series: SeriesInput | null };
 
 const isRealDate = (value: unknown): value is string => {
   if (typeof value !== "string" || !DATE.test(value)) return false;
@@ -89,10 +90,9 @@ export function parseUploadEventBody(text: string, suffix: () => string = random
   const fee = e.entry_fee_cents === undefined || e.entry_fee_cents === null ? 0 : e.entry_fee_cents;
   if (typeof fee !== "number" || !Number.isInteger(fee) || fee < 0 || fee > 100_000_000) return fail(400, "invalid_field", "event.entry_fee_cents debe ser un entero en centavos.");
 
-  // Un evento vive siempre dentro de una serie (KIN-659): la app nunca manda uno suelto.
-  if (body.series === undefined || body.series === null) return fail(400, "series_required", "series es obligatoria: un evento se sube dentro de su serie.");
-  let series: SeriesInput;
-  {
+  // `series` ausente o null: evento individual (KIN-922). Con ella, el evento y su serie se suben juntos y se vinculan por `series.app_id`.
+  let series: SeriesInput | null = null;
+  if (body.series !== undefined && body.series !== null) {
     if (typeof body.series !== "object" || Array.isArray(body.series)) return fail(400, "invalid_body", "series debe ser un objeto.");
     const s = body.series as Record<string, unknown>;
     if (typeof s.app_id !== "string" || !UUID.test(s.app_id)) return fail(400, "invalid_field", "series.app_id debe ser un UUID.");
@@ -133,7 +133,84 @@ export function buildUploadEventResponse(row: UploadEventRow) {
 export function dbFailure(message: string): { status: 409 | 422; code: string; error: string } | null {
   if (message.includes("outside_series")) return { status: 422, code: "outside_series", error: "La fecha del evento cae fuera de las fechas de su serie." };
   if (message.includes("series_not_found")) return { status: 422, code: "series_not_found", error: "La serie no existe en la web o no es tuya." };
+  if (message.includes("rounds_locked")) return { status: 422, code: "fields_locked", error: "Las rondas ya no se pueden cambiar: el evento tiene resultados." };
+  if (message.includes("draw_type_locked")) return { status: 422, code: "fields_locked", error: "El tipo de sorteo ya no se puede cambiar: el evento tiene inscritos o resultados." };
   if (message.includes("series_full")) return { status: 422, code: "series_full", error: "La serie ya tiene 30 eventos en la web." };
   if (message.includes("events_slug_key") || message.includes("event_series_slug_key")) return { status: 409, code: "slug_taken", error: "El enlace del evento ya existe. Reintenta." };
   return null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Actualizar un evento ya subido (KIN-923): `PATCH /api/app/eventos/<id>`.
+// El cuerpo trae SOLO los campos que la app cambió, cada uno con `from` (lo que la app creía que había en la web) y `to` (lo nuevo). La web
+// compara por campo: si el valor actual ya no es el `from`, alguien lo cambió en la web y responde `changed_on_web` sin tocar nada, salvo
+// que venga `force: true` (el organizador eligió sobrescribir). Contrato en docs/SYNC_API.md.
+
+export const UPDATABLE_FIELDS = ["name", "date", "venue", "rounds", "max_roper_rating", "max_team_rating", "draw_type", "shots", "entry_fee_cents"] as const;
+export type UpdatableField = (typeof UPDATABLE_FIELDS)[number];
+export type FieldChange = { from: string | number | null; to: string | number | null };
+export type UpdateEventBody = { ok: true; changes: Partial<Record<UpdatableField, FieldChange>>; force: boolean };
+
+/** Valida y normaliza el valor nuevo (`to`) de un campo con las mismas reglas que la subida. `undefined` = no cumple. */
+function updatedValue(field: UpdatableField, value: unknown): string | number | null | undefined {
+  switch (field) {
+    case "name": { const t = textOf(value, 120); return t ? t : undefined; }
+    case "date": return isRealDate(value) ? value : undefined;
+    case "venue": return value === null || value === undefined ? "" : (textOf(value, 120) ?? undefined);
+    case "rounds": return value === null ? null : typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 10 ? value : undefined;
+    case "max_roper_rating": return ratingOrNull(value, 10);
+    case "max_team_rating": return ratingOrNull(value, 20);
+    case "draw_type": return DRAW_TYPES.find((t) => t === value);
+    case "shots": return value === null ? null : typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 999 ? value : undefined;
+    case "entry_fee_cents": return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100_000_000 ? value : undefined;
+  }
+}
+
+export function parseUpdateEventBody(text: string): UpdateEventBody | Failure {
+  if (new TextEncoder().encode(text).length > MAX_BYTES) return fail(413, "payload_too_large", "El cuerpo es demasiado grande.");
+  let data: unknown;
+  try { data = JSON.parse(text); } catch { return fail(400, "invalid_json", "El cuerpo no es un JSON válido."); }
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return fail(400, "invalid_body", "El cuerpo debe ser un objeto JSON.");
+  const body = data as Record<string, unknown>;
+  if (body.contract_version === undefined) return fail(400, "invalid_body", "Falta contract_version.");
+  if (body.contract_version !== CONTRACT_VERSION) return fail(426, "version_unsupported", `Esta web habla la versión ${CONTRACT_VERSION} del contrato. Actualiza la app.`);
+  if (body.force !== undefined && typeof body.force !== "boolean") return fail(400, "invalid_field", "force debe ser verdadero o falso.");
+  const raw = body.changes;
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return fail(400, "invalid_body", "Falta changes.");
+  const keys = Object.keys(raw);
+  if (keys.length === 0) return fail(400, "invalid_body", "changes no trae ningún campo.");
+  const changes: Partial<Record<UpdatableField, FieldChange>> = {};
+  for (const key of keys) {
+    const field = UPDATABLE_FIELDS.find((f) => f === key);
+    if (!field) return fail(400, "invalid_field", `changes.${key} no se puede actualizar desde la app.`);
+    const entry = (raw as Record<string, unknown>)[key];
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry) || !("from" in entry) || !("to" in entry)) {
+      return fail(400, "invalid_field", `changes.${key} debe traer from y to.`);
+    }
+    const { from, to } = entry as { from: unknown; to: unknown };
+    if (from !== null && typeof from !== "string" && typeof from !== "number") return fail(400, "invalid_field", `changes.${key}.from debe ser texto, número o null.`);
+    const value = updatedValue(field, to);
+    if (value === undefined) return fail(400, "invalid_field", `changes.${key}.to no es válido.`);
+    changes[field] = { from: from as FieldChange["from"], to: value };
+  }
+  if (changes.draw_type?.to === "round_robin" && changes.shots && changes.shots.to !== null) {
+    return fail(400, "invalid_field", "Los tiros por paquete solo existen en lazada_sorteada.");
+  }
+  return { ok: true, changes, force: body.force === true };
+}
+
+export type UpdateRow = {
+  outcome: "updated" | "unchanged" | "not_found" | "event_finished" | "fields_locked" | "changed_on_web";
+  fields?: unknown; conflicts?: unknown;
+};
+
+export function buildUpdateEventResponse(row: UpdateRow): { status: 200 | 404 | 409 | 422; body: Record<string, unknown> } {
+  switch (row.outcome) {
+    case "updated": return { status: 200, body: { contract_version: CONTRACT_VERSION, updated: true, fields: row.fields ?? [] } };
+    case "unchanged": return { status: 200, body: { contract_version: CONTRACT_VERSION, updated: false, fields: [] } };
+    case "event_finished": return { status: 409, body: { code: "event_finished", error: "El evento ya terminó o tiene los resultados cerrados: no se actualiza." } };
+    case "fields_locked": return { status: 422, body: { code: "fields_locked", error: "Con inscritos o resultados hay campos que ya no se pueden cambiar.", fields: row.fields ?? [] } };
+    case "changed_on_web": return { status: 409, body: { code: "changed_on_web", error: "Alguien cambió el evento en la web después de la última vez que la app lo supo.", conflicts: row.conflicts ?? [] } };
+    default: return { status: 404, body: { code: "event_not_found", error: "El evento no existe o no es tuyo." } };
+  }
 }

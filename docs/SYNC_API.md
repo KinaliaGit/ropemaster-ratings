@@ -41,7 +41,7 @@ contraseña (por ejemplo, la persona que captura en la arena). Decisiones en KIN
 
 1. El organizador crea el enlace en el panel (*App local → Enlaces por evento*): elige el evento (solo `publicado` o `finalizado`), para quién es y los permisos.
    La web entrega una **invitación** (`rmi_…`) que se muestra una sola vez. Es de un solo uso y **vence a las 72 h**. En la base solo queda su hash.
-2. La app (o el operador) la canjea sin `Authorization`: `POST /api/app/conexion` con `{ contract_version, invite, device_name? }`
+2. La app (o el operador) la canjea sin `Authorization`: `POST /api/app/conexion` con `{ contract_version, invite, device_name?, event_id? }`
    (ejemplos: `sync-examples/conexion.request.json` y `conexion.response.json`). Responde el **token del evento** (`rme_…`, también una sola vez), el evento,
    los `scopes` y `expires_at`. Con ese token se usa `Authorization: Bearer <token>` como siempre.
 3. Permisos (`scopes`): `event:read` (siempre: ver el evento, sus inscritos y quién ya pagó), `results:write` (subir resultados, cerrar y reabrir)
@@ -73,6 +73,11 @@ Códigos nuevos: `403 scope_denied` (el token no tiene el permiso o la ruta no a
 uno que dejó de ser público: no se distinguen). Al canjear: `401 invalid_invite` cuando la invitación no existe, ya se usó, venció, se revocó o su evento ya no está publicado
 (todos se ven igual y gastan el límite de intentos: 20 por IP en 5 minutos, `429 rate_limited` con `Retry-After`); además `400`, `413` (más de 4 KB) y `426` como en el login.
 La respuesta 200 incluye `organizer` (id y nombre del dueño del evento).
+
+**`event_id` al reconectar (KIN-892).** Cuando la app vuelve a conectar un evento que ya tiene, manda su `event_id`. Si la invitación todavía sirve pero es de
+**otro** evento, la web responde `409 invite_other_event` con `event: { id, name }` y **no la canjea** (sigue sirviendo para su evento, y no gasta el límite de
+intentos). Una invitación que ya no sirve responde `401 invalid_invite` como siempre. Sin `event_id` nada cambia. Campo agregado sin subir `contract_version`:
+una web anterior lo ignora y canjea, y la app descarta ese acceso al ver que el evento no es el suyo.
 
 ## `POST /api/app/logout`
 `Authorization: Bearer <token>`. Revoca **solo** el token con el que se llama (ese equipo, o ese enlace si es un token de evento). Siempre responde `200 { "ok": true, "revoked": <boolean> }`:
@@ -206,7 +211,8 @@ La app (donde se creó el evento, con su serie) lo sube a la web para que el org
 - **El evento nace SIEMPRE como `borrador`.** La app nunca publica: el organizador completa en la web lo que la app no sabe y lo publica. Un borrador no aparece
   en `GET /api/app/eventos` ni en el sitio público; cuando el organizador lo publica, llega a la app con el mismo `id` que la respuesta de esta subida, así que la app
   lo reconoce (`event.remote_id`) y no lo trata como evento nuevo.
-- **Serie y evento van juntos.** `series` es OBLIGATORIA (KIN-659: un evento vive siempre dentro de una serie; sin ella, `400 series_required`). La serie se vincula por `series.app_id` (el uuid de la serie en la app), nunca por
+- **Serie y evento van juntos.** `series` es OPCIONAL (KIN-922). Con ella, serie y evento se suben juntos y la serie se vincula por `series.app_id` (el uuid de la serie en la app), nunca por
+- **Evento individual (KIN-922).** Sin `series` (ausente o `null`) el evento nace como borrador **individual**, sin serie, igual que los que se crean en la web (KIN-750); no se inventa ninguna serie. Cambio aditivo del contrato 1: una app anterior sigue mandando `series` y funciona igual. Una web anterior a este cambio responde `400 series_required` a un evento sin serie.
   nombre: si ya existe una serie de este organizador con ese `app_id` se reutiliza (y NO se modifica); si no, se crea con la plantilla vacía (ciudad, sede, cupo,
   modalidades y categorías las completa el organizador en la web antes de agregar eventos desde allá). La fecha del evento debe caer dentro de las fechas de la serie.
 - **Idempotente.** `event.app_id` (el uuid del evento en la app) es único por organizador. Reenviar el mismo evento (por ejemplo tras un corte) responde `200` con el
@@ -243,11 +249,64 @@ Respuesta `201` (se creó) o `200` (ya existía): `{ contract_version, created, 
 | `401` | `invalid_token` | Token inválido, revocado o vencido | no, pide reconectar |
 | `403` | `organizer_not_active` | La cuenta no es de organizador activo | no |
 | `413` | `payload_too_large` | Más de 8 KB | no |
-| `400` | `series_required` | Falta `series`. La subida desde la app sigue exigiéndola; los eventos individuales se crean en la web (KIN-750) | no |
+| `400` | `series_required` | Solo en una web anterior a KIN-922: exigía `series`. Hoy `series` es opcional y un evento sin ella nace individual | no, la app pide actualizar la web |
 | `422` | `outside_series` | La fecha del evento cae fuera de las fechas de su serie | no, la app avisa |
 | `422` | `series_not_found` | `series.id` no existe o es de otro organizador | no |
 | `422` | `series_full` | La serie ya tiene 30 eventos en la web | no |
 | `409` | `slug_taken` | Choque raro de enlaces | sí, de inmediato (la web genera otro) |
+| `426` | `version_unsupported` | La web ya no habla esa versión | no, pide actualizar |
+| `429` / `503` | `rate_limited` / `service_unavailable` | Igual que el resto de la API | sí, con espera |
+
+## Actualizar un evento ya subido: `PATCH /api/app/eventos/<event_id>` (KIN-923)
+
+La app edita un evento que ya está en la web (lo subió ella o lo importó) y manda solo lo que cambió. Cambio **aditivo** del contrato 1: una app anterior no lo usa y sigue funcionando; una web anterior responde `404` o `405` y la app lo explica. Ejemplos: [`evento-actualizar.request.json`](sync-examples/evento-actualizar.request.json) y [`evento-actualizar-conflicto.response.json`](sync-examples/evento-actualizar-conflicto.response.json).
+
+- **La app nunca publica ni cambia estado, visibilidad, inscripciones ni pagos.** Solo estos campos: `name`, `date`, `venue`, `rounds`, `max_roper_rating`, `max_team_rating`, `draw_type`, `shots` (tiros por paquete) y `entry_fee_cents`.
+- **Cuerpo:** `{ contract_version, force?, changes: { <campo>: { from, to } } }`. `to` es el valor nuevo y se valida igual que en la subida. `from` es lo que la app creía que había en la web (texto, número o `null`).
+- **Conflicto por campo (no por `updated_at`, que también se mueve con cada inscripción o pago).** Si el valor actual de la web ya no es el `from` de la app (y tampoco es ya el `to`), alguien lo cambió en la web después de la última vez que la app lo supo: `409 changed_on_web` con `conflicts: [{ field, current }]` y **no se cambia nada**. Con `force: true` (el organizador eligió sobrescribir) se aplica igual.
+- **Con inscritos** (cualquier inscripción) se bloquean `draw_type`, `shots` y `entry_fee_cents`; **con resultados** se bloquean `rounds`. Con varias categorías se bloquea `entry_fee_cents` (solo se cambia la categoría única, la «General» que crea la subida). Responde `422 fields_locked` con `fields: [{ field, reason }]` (`has_registrations`, `has_results`, `several_categories`) y **no se cambia nada**, ni siquiera los campos permitidos de la misma petición.
+- **Evento finalizado o con los resultados cerrados:** `409 event_finished`, no se toca.
+- Al pasar `draw_type` a `round_robin` los tiros por paquete se vacían. `venue` mantiene en la web la arena enlazada (ver «Arena del evento»).
+- Atómico: todo se aplica o nada. Cada actualización aplicada queda en `event_app_updates_log` (campos y si fue forzada). Reenviar lo mismo es inofensivo: `200` con `updated: false`.
+
+Respuesta `200`: `{ contract_version, updated, fields }` (`fields` son los campos que cambiaron).
+
+| HTTP | `code` | Cuándo | ¿Reintentar? |
+|---|---|---|---|
+| `400` | `invalid_json`, `invalid_body`, `invalid_field` | Cuerpo mal formado, campo desconocido o fuera de rango | no, es un error de la app |
+| `401` | `invalid_token` | Token inválido, revocado o vencido | no, pide reconectar |
+| `403` | `organizer_not_active` | La cuenta no es de organizador activo | no |
+| `404` | `event_not_found` | El evento no existe o no es del organizador (no se distingue) | no |
+| `409` | `changed_on_web` | La web cambió un campo después | no: la app muestra la diferencia y el organizador elige |
+| `409` | `event_finished` | Finalizado o con resultados cerrados | no |
+| `413` | `payload_too_large` | Más de 8 KB | no |
+| `422` | `fields_locked` | Hay campos bloqueados por inscritos o resultados | no |
+| `422` | `outside_series` | La fecha nueva cae fuera de las fechas de su serie | no, la app avisa |
+| `426` | `version_unsupported` | La web ya no habla esa versión | no, pide actualizar |
+| `429` / `503` | `rate_limited` / `service_unavailable` | Igual que el resto de la API | sí, con espera |
+
+## Subir y actualizar series: `POST /api/app/series` y `PATCH /api/app/series/<series_id>` (KIN-924)
+
+La app sube una serie **sola** (sin su primer evento) y después actualiza su nombre y fechas. Cambio **aditivo** del contrato 1: una app o una web anterior sigue funcionando (la serie también puede seguir naciendo junto con su primer evento, en `POST /api/app/eventos`). Una web anterior responde `404` o `405` y la app lo explica. Ejemplos: `docs/sync-examples/serie-subida.request.json`, `serie-actualizar.request.json` y `serie-actualizar-conflicto.response.json`.
+
+- **La plantilla de la serie es solo de la web:** la serie nace con plantilla vacía y la app nunca la manda ni la cambia. Tampoco viaja nada «solo app» (puntos por posición, estado). La app nunca publica ni cambia visibilidad.
+- **`POST`** — cuerpo `{ contract_version, series: { app_id, name, start_date, end_date } }` (`name` de 2 a 120 caracteres, fechas `AAAA-MM-DD`, la de fin no antes que la de inicio). Respuesta `201` (creada) o `200` (ya existía) `{ contract_version, created, series: { id, slug } }`. Es idempotente por `series.app_id`: reenviarlo no duplica ni modifica nada. Si después se sube un evento con ese mismo `series.app_id` (`POST /api/app/eventos`), la web reutiliza esta serie.
+- **`PATCH`** — cuerpo `{ contract_version, force?, changes: { name | start_date | end_date: { from, to } } }`, con el mismo manejo de conflictos por campo que los eventos (KIN-923): si el valor actual de la web ya no es el `from` (ni el `to`), responde `409 changed_on_web` con `conflicts: [{ field, current }]` y **no cambia nada**; con `force: true` (el organizador eligió sobrescribir) se aplica. Atómico: todo o nada.
+- **Las fechas nuevas nunca pueden dejar fuera a un evento de la serie:** `422 events_outside_range` con `first_event` y `last_event` (las fechas de sus eventos). No se salta con `force`.
+- Cada actualización aplicada queda en `series_app_updates_log` (campos y si fue forzada). Reenviar lo mismo es inofensivo: `200` con `updated: false`.
+
+Respuesta `200` del `PATCH`: `{ contract_version, updated, fields }`.
+
+| HTTP | `code` | Cuándo | ¿Reintentar? |
+|---|---|---|---|
+| `400` | `invalid_json`, `invalid_body`, `invalid_field` | Cuerpo mal formado, campo desconocido o fuera de rango | no, es un error de la app |
+| `401` | `invalid_token` | Token inválido, revocado o vencido | no, pide reconectar |
+| `403` | `organizer_not_active` | La cuenta no es de organizador activo | no |
+| `404` | `series_not_found` | La serie no existe o no es del organizador (no se distingue) | no |
+| `409` | `changed_on_web` | La web cambió un campo después | no: la app muestra la diferencia y el organizador elige |
+| `409` | `slug_taken` | Choque raro del enlace al crear | sí, una vez |
+| `413` | `payload_too_large` | Más de 8 KB | no |
+| `422` | `events_outside_range` | Las fechas nuevas dejarían fuera a eventos de la serie | no, la app avisa |
 | `426` | `version_unsupported` | La web ya no habla esa versión | no, pide actualizar |
 | `429` / `503` | `rate_limited` / `service_unavailable` | Igual que el resto de la API | sí, con espera |
 

@@ -24,3 +24,17 @@ export async function setRegistrationPayment(formData: FormData) {
   }
   redirect(`/${l}/organizador/eventos/${encodeURIComponent(slug)}${error ? "?pagoError=1" : ""}`);
 }
+
+// KIN-888: cobra (o deshace) en UNA sola operación varias inscripciones de la misma persona en el evento. Cobrar toca solo las
+// pendientes, así que repetir la acción no cobra dos veces; un pago en línea no se toca.
+export async function setPersonPayment(formData: FormData) {
+  const l = formData.get("lang") === "en" ? "en" : "es";
+  const slug = String(formData.get("slug") ?? "");
+  const ids = formData.getAll("id").map(String);
+  const method = String(formData.get("method") ?? "");
+  const s = await getSession();
+  if (s?.role !== "organizador" || !s.verified || ids.length === 0 || !ids.every((id) => UUID.test(id))) redirect(`/${l}/organizador`);
+  const { error } = await (await createServerSupabase()).rpc("set_person_payment", { p_registrations: ids, p_method: method === "pendiente" ? null : method });
+  if (!error) updateTag("registrations");
+  redirect(`/${l}/organizador/eventos/${encodeURIComponent(slug)}${error ? "?pagoError=1" : ""}`);
+}

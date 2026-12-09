@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupRegistrations } from "../src/lib/registration-group.ts";
+import { groupRegistrations, paymentParts } from "../src/lib/registration-group.ts";
 import { matchesRegistration } from "../src/lib/registration-filter.ts";
 
 const reg = (id, roperId, role, over = {}) => ({ id, roperId, role, amountCents: 40000, paymentStatus: "pendiente", packages: 1, ...over });
@@ -37,11 +37,32 @@ test("el filtro por rol deja pasar a quien es «Ambos» en cualquiera de los dos
   assert.equal(matchesRegistration({ ...both, role: "header" }, { q: "", pago: "", rol: "heeler" }), false);
 });
 
-test("la tabla del organizador agrupa por persona y cada acción sigue siendo de una inscripción", async () => {
+test("la tabla del organizador agrupa por persona, cobra con una sola acción y saca por inscripción", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../src/app/[lang]/organizador/eventos/[id]/page.tsx", import.meta.url), "utf8");
   assert.match(src, /groupRegistrations\(rows\)/);
   assert.match(src, /groups\.map\(\(g\)/, "la tabla y las tarjetas recorren personas, no inscripciones");
   assert.match(src, /removeButton\(r, g\.regs\.length > 1\)/, "al sacar, cada botón dice de cuál rol es");
+  assert.equal(src.match(/<PersonPaymentCell g=\{g\}/g)?.length, 2, "KIN-888: celular y escritorio pintan un solo control de pago por persona");
+  assert.doesNotMatch(src, /<PaymentCell r=\{x\}/, "ya no hay un par de botones por inscripción");
   assert.match(src, /room = hasCapacityLimit\(e\.capacity\) \? Math\.max\(0, e\.capacity - rows\.length\)/, "el cupo sigue contando inscripciones: un «Ambos» ocupa un lugar por rol");
+});
+
+const pay = (id, status, method = null, paidAt = null, amountCents = 40000) => ({ id, paymentStatus: status, paymentMethod: method, paidAt, amountCents });
+const ids = (parts) => parts.map((p) => [p.regs.map((r) => r.id), p.method, p.cents]);
+
+test("KIN-888: un clic cobra solo lo pendiente; un reembolso no se cobra", () => {
+  const { pending, parts } = paymentParts([pay("a", "pagado", "stripe", "2026-12-01T10:00:00Z"), pay("b", "pendiente"), pay("c", "reembolsado")]);
+  assert.deepEqual(pending.map((r) => r.id), ["b"]);
+  assert.deepEqual(ids(parts), [[["a"], "stripe", 40000]]);
+});
+
+test("KIN-888: lo que se marcó junto se deshace junto; lo marcado aparte, aparte", () => {
+  const click = "2026-12-07T18:00:00.123456+00:00";
+  const together = paymentParts([pay("a", "pagado", "efectivo", click, 50000), pay("b", "pagado", "efectivo", click, 30000)]);
+  assert.deepEqual(together.pending, []);
+  assert.deepEqual(ids(together.parts), [[["a", "b"], "efectivo", 80000]]);
+  const apart = paymentParts([pay("a", "pagado", "efectivo", "2026-12-01T10:00:00Z"), pay("b", "pagado", "efectivo", click), pay("c", "pagado", "transferencia", click)]);
+  assert.deepEqual(ids(apart.parts).map(([x]) => x), [["a"], ["b"], ["c"]]);
+  assert.deepEqual(paymentParts([pay("a", "pagado", "efectivo"), pay("b", "pagado", "efectivo")]).parts.length, 2, "sin hora de pago no se juntan");
 });

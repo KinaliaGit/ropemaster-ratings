@@ -11,8 +11,8 @@ type Labels = {
 };
 
 const field = "mt-1 w-full rounded-xl border border-line bg-white px-4 py-2.5 outline-none focus:border-ink";
-const link = "font-medium underline underline-offset-2 hover:text-brand-hot";
-const primary = "w-full rounded-full bg-brand py-3 text-sm font-medium text-white transition hover:bg-brand-hot disabled:cursor-not-allowed disabled:opacity-50";
+const link = "font-medium text-brand-hot hover:text-ink";
+const primary = "btn btn-primary w-full";
 
 // Crear cuenta con correo y contraseña, como organizador o como participante.
 export function RegistroForm({ lang, l, error, checkEmail, initialRole, email, resent }: { lang: "es" | "en"; l: Labels; error?: string; checkEmail?: boolean; initialRole: Role; email?: string; resent?: boolean }) {
@@ -21,7 +21,7 @@ export function RegistroForm({ lang, l, error, checkEmail, initialRole, email, r
   return (
     <div className="page-narrow">
       <h1 className="text-3xl font-semibold">{l.title}</h1>
-      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{l.errors[error] ?? l.errors.generic}</p>}
+      {error && <p role="alert" className="notice notice-error mt-4">{l.errors[error] ?? l.errors.generic}</p>}
       {checkEmail && (
         <div role="status" className="mt-4 rounded-xl bg-brand-soft p-3 text-sm">
           <p>{l.checkEmail}</p>
@@ -29,7 +29,7 @@ export function RegistroForm({ lang, l, error, checkEmail, initialRole, email, r
           {email && (
             <form action={resendConfirmation} className="mt-2">
               <input type="hidden" name="lang" value={lang} /><input type="hidden" name="role" value={initialRole} /><input type="hidden" name="email" value={email} />
-              <button className="font-medium underline underline-offset-2 hover:text-brand-hot">{l.resend}</button>
+              <button className="font-medium hover:text-brand-hot text-brand-hot">{l.resend}</button>
             </form>
           )}
         </div>

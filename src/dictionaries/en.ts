@@ -5,7 +5,7 @@ export const en: Dict = {
   meta: { title: "Rope Master Ratings", description: "The global registry of ropers: rating, history and results from every event." },
   common: { brand: "Rope Master", ratings: "Ratings", loading: "Loading…", back: "Back", of: "of", pager: { nav: "Pagination", prev: "Previous", next: "Next", range: "{from}–{to} of {total}" } },
   roles: { legend: "Which role do you usually compete in?", header: "Header", heeler: "Heeler", both: "Both", favoriteLegend: "Which is your favorite role, the one you use most?", favorite: "favorite", undefined: "Not set" },
-  nav: { panel: "My dashboard", payments: "Payments", series: "Series", arenas: "Arenas", myLazador: "My roper profile", createLazador: "Create my roper profile", events: "Events", participants: "Participants", myPanel: "My organizer dashboard", signInOrUp: "Sign in / Sign up", signIn: "Sign in", menu: "Menu", localApp: "Connect Rope Master", myAccount: "My account", signOut: "Sign out", language: "Language" },
+  nav: { panel: "My dashboard", payments: "Payments", series: "Series", arenas: "Arenas", myLazador: "My roper profile", createLazador: "Create my roper profile", events: "Events", participants: "Participants", myPanel: "My organizer dashboard", signInOrUp: "Sign in / Sign up", signIn: "Sign in", menu: "Menu", localApp: "Connect Rope Master", myAccount: "My account", signOut: "Sign out", language: "Language", top: "Back to top" },
   promo: {
     label: "Rope Master", title: "The software to run your roping event.",
     text: "Run roping series and events: teams, times, judges and results, synced live.",
@@ -45,7 +45,7 @@ export const en: Dict = {
     phase: { draft: "Draft", upcoming: "Upcoming", open: "Registration open", full: "Full", closed: "Registration closed", finished: "Finished" },
     list: { back: "All series", searchLabel: "Search series", searchPlaceholder: "Series name or organizer", filterLabel: "Status", all: "All", noResults: "No series match your search.", clear: "Clear filters",
       title: "Series", empty: "There are no series with published events yet.",
-      state: { upcoming: "Upcoming", ongoing: "Ongoing", finished: "Finished" }, eventsOne: "event", openWord: "open for registration", next: "Next event", open: "View series",
+      state: { upcoming: "Upcoming", ongoing: "Ongoing", finished: "Finished" }, eventsOne: "event", progress: (a: number, b: number) => `${a} of ${b} ${b === 1 ? "event" : "events"}`, nextShort: "Next", complete: "Complete", done: "finished", toCome: "to come", openNow: "open", openWord: "open for registration", next: "Next event", open: "View series",
     },
   },
   pay: {
@@ -186,7 +186,7 @@ export const en: Dict = {
       del: {
         zone: "Danger zone", eventText: "Its registrations are deleted too. This can't be undone.", seriesText: "Can't be undone. Only if the series has no events.",
         eventButton: "Delete event", seriesButton: "Delete series", eventTitle: "Delete this event?", seriesTitle: "Delete this series?",
-        name: "Name", date: "Date", enrolled: "Registered", word: "delete", typePrompt: (w: string) => `Type “${w}” to confirm`,
+        name: "Name", date: "Date", enrolled: "Registered",
         reasonLabel: "Reason (registered people will see it)", reasonPlaceholder: "E.g. The event was canceled because of rain", minChars: "Write at least 10 characters.",
         notify: (n: number) => n === 1 ? "The registered person will be notified with your reason." : `The ${n} registered people will be notified with your reason.`, cancel: "Cancel", confirm: "Delete",
         seriesHasEvents: "Delete the series events first.", goToEvents: "See the events", finishedNote: "A finished event can't be deleted.", resultsNote: "An event with results can't be deleted.",

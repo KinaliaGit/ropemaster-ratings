@@ -317,7 +317,6 @@ export async function deleteEvent(formData: FormData) {
   if (s?.role !== "organizador" || !s.verified) redirect(`/${l}/organizador`);
   const back = (code: string) => redirect(`/${l}/organizador/eventos/${encodeURIComponent(slug)}?borrarError=${code}`);
   if (!UUID_RE.test(id)) return back("not_found");
-  if (!["eliminar", "borrar", "delete"].includes(text(formData.get("confirmWord"), 20).toLowerCase())) return back("confirm");
   const supabase = await createServerSupabase();
   // Datos para el correo: se leen ANTES, porque después el evento ya no existe.
   const { data: ev } = await supabase.from("events").select("name, event_date, city, venue, organizer_name").eq("id", id).eq("organizer_id", s.id).maybeSingle();

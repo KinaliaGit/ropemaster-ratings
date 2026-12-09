@@ -22,16 +22,16 @@ async function Form({ props }: { props: PageProps<"/[lang]/recuperar/nueva"> }) 
     <div className="page-narrow">
       <h1 className="text-3xl font-semibold">{r.newTitle}</h1>
       <p className="mt-2 text-muted">{r.newIntro}</p>
-      {typeof sp.error === "string" && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{errors[sp.error] ?? r.errorGeneric}</p>}
+      {typeof sp.error === "string" && <p id="form-error" role="alert" className="notice notice-error mt-4">{errors[sp.error] ?? r.errorGeneric}</p>}
       <form action={setNewPassword} className="card mt-4 space-y-4 p-6">
         <input type="hidden" name="lang" value={lang} />
-        <label className="block text-sm font-medium">{r.newPassword}<input required type="password" name="password" autoComplete="new-password" minLength={MIN_PASSWORD} maxLength={MAX_PASSWORD} className={field} /></label>
-        <label className="block text-sm font-medium">{r.confirmPassword}<input required type="password" name="confirm" autoComplete="new-password" minLength={MIN_PASSWORD} maxLength={MAX_PASSWORD} className={field} /></label>
-        <button className="w-full rounded-full bg-ink py-3 text-sm font-medium text-white transition hover:bg-brand-hot">{r.save}</button>
+        <label className="block text-sm font-medium">{r.newPassword}<input required type="password" name="password" autoComplete="new-password" aria-invalid={sp.error ? true : undefined} aria-describedby={sp.error ? "form-error" : undefined} minLength={MIN_PASSWORD} maxLength={MAX_PASSWORD} className={field} /></label>
+        <label className="block text-sm font-medium">{r.confirmPassword}<input required type="password" name="confirm" autoComplete="new-password" aria-invalid={sp.error ? true : undefined} aria-describedby={sp.error ? "form-error" : undefined} minLength={MIN_PASSWORD} maxLength={MAX_PASSWORD} className={field} /></label>
+        <button className="btn btn-primary w-full">{r.save}</button>
       </form>
       <form action={cancelRecovery} className="mt-4 text-center">
         <input type="hidden" name="lang" value={lang} />
-        <button className="inline-block py-2 text-sm font-medium text-brand-hot underline">{r.cancel}</button>
+        <button className="inline-block py-2 text-sm font-medium text-brand-hot hover:text-ink">{r.cancel}</button>
       </form>
     </div>
   );

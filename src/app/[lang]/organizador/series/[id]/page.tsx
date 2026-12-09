@@ -1,3 +1,4 @@
+import { dateBlock } from "@/lib/upcoming";
 import { BackLink } from "@/components/BackLink";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -56,6 +57,8 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
   const inviteeCounts = countInvitees(invitees);
   const inv = m.inv;
   const counts = countSeriesEvents(events);
+  const headFinished = events.filter((e) => e.status === "finalizado").length;
+  const headOpen = events.filter((e) => eventPhase({ status: e.status, enrolled: e.enrolled, capacity: e.capacity, opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed }) === "open").length;
   const shown = filterSeriesEvents(events, list, matchesEvent);
   const at = paginate(shown.length, list.page, SERIES_EVENTS_PAGE_SIZE);
   // La serie siempre es pública; invitar tiene sentido cuando tiene eventos privados (o van a nacer privados por la plantilla) o ya hay invitados.
@@ -68,59 +71,42 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
   return (
     <>
       <div className="page">
+       <div className="mx-auto max-w-3xl">
         <BackLink href={`/${lang}/organizador?ver=series`}>{m.back}</BackLink>
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-3xl font-semibold">{x.name}</h1>
-            <p className="text-muted">{fmtDate(x.startDate, lang)} – {fmtDate(x.endDate, lang)}</p>
-            {x.description && <p className="mt-2 max-w-2xl whitespace-pre-line text-sm">{x.description}</p>}
+        <header className="mt-3 rounded-3xl bg-ink p-6 text-white sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <p className="text-xs text-white/70">{t.series.label} · <span className="tabular-nums">{events.length}</span> {events.length === 1 ? t.series.list.eventsOne : t.series.eventsCount}</p>
+            <div className="flex flex-wrap gap-2">
+              {anyPublic && <Link href={`/${lang}/series/${x.id}`} className="btn btn-sm bg-white/10 text-white hover:bg-white/20">{m.publicPage}</Link>}
+              <Link href={`/${lang}/organizador/series/${x.id}/editar`} className="btn btn-sm bg-white text-ink hover:bg-white/90">{m.edit}</Link>
+            </div>
           </div>
-          <div className="flex gap-2">
-            {anyPublic && <Link href={`/${lang}/series/${x.id}`} className="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line">{m.publicPage}</Link>}
-            <Link href={`/${lang}/organizador/series/${x.id}/editar`} className="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line">{m.edit}</Link>
-          </div>
-        </div>
-        {flags.nueva && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{m.created}</p>}
-        {flags.editada && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{m.saved}</p>}
-        {flags.evento && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.eventoGuardado}</p>}
-        {flags.agregados > 0 && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.agregados.replace("{n}", String(flags.agregados))}</p>}
-        {flags.borrado && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.borrado}</p>}
-        {flags.publicados && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.publicados}</p>}
-        {flags.masivo === "ninguno" && <p role="status" className="mt-6 rounded-2xl bg-sand p-4 text-sm">{ev.msg.bulk.ninguno}</p>}
+          <h1 className="mt-1 break-words text-3xl font-semibold leading-tight">{x.name}</h1>
+          <p className="mt-2 text-sm text-white/80"><span className="tabular-nums">{fmtDate(x.startDate, lang)} – {fmtDate(x.endDate, lang)}</span></p>
+          {x.description && <p className="mt-3 max-w-2xl whitespace-pre-line text-sm text-white/90">{x.description}</p>}
+          {events.length > 0 && (
+            <dl className="mt-6 flex gap-8 border-t border-white/15 pt-4">
+              {[[headFinished, t.series.list.done], [events.length - headFinished, t.series.list.toCome], ...(headOpen > 0 ? [[headOpen, t.series.list.openNow]] : [])].map(([n, label]) => <div key={label}><dd className="text-2xl font-semibold tabular-nums">{n}</dd><dt className="text-xs text-white/70">{label}</dt></div>)}
+            </dl>
+          )}
+        </header>
+        {flags.nueva && <p role="status" className="notice notice-ok mt-6 font-medium">{m.created}</p>}
+        {flags.editada && <p role="status" className="notice notice-ok mt-6 font-medium">{m.saved}</p>}
+        {flags.evento && <p role="status" className="notice notice-ok mt-6 font-medium">{ev.msg.eventoGuardado}</p>}
+        {flags.agregados > 0 && <p role="status" className="notice notice-ok mt-6 font-medium">{ev.msg.agregados.replace("{n}", String(flags.agregados))}</p>}
+        {flags.borrado && <p role="status" className="notice notice-ok mt-6 font-medium">{ev.msg.borrado}</p>}
+        {flags.publicados && <p role="status" className="notice notice-ok mt-6 font-medium">{ev.msg.publicados}</p>}
+        {flags.masivo === "ninguno" && <p role="status" className="notice notice-info mt-6">{ev.msg.bulk.ninguno}</p>}
         {flags.masivo && flags.masivo !== "ninguno" && (
-          <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">
+          <p role="status" className="notice notice-ok mt-6 font-medium">
             {flags.ok} {(ev.msg.bulk as Record<string, string>)[flags.masivo] ?? ""}{flags.omitidos > 0 && <span className="font-normal">. {flags.omitidos} {ev.msg.bulk.skipped}</span>}
           </p>
         )}
-        {flags.incompletos > 0 && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{ev.msg.incompletos.replace("{n}", String(flags.incompletos))}</p>}
-        {!template.city.trim() && <p role="status" data-testid="empty-template" className="mt-6 rounded-2xl bg-sand p-4 text-sm">{m.emptyTemplate} <Link href={`/${lang}/organizador/series/${x.id}/editar`} className="font-medium underline">{m.edit} →</Link></p>}
-        {delError && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{delError}</p>}
+        {flags.incompletos > 0 && <p role="alert" className="notice notice-error mt-6">{ev.msg.incompletos.replace("{n}", String(flags.incompletos))}</p>}
+        {!template.city.trim() && <p role="status" data-testid="empty-template" className="notice notice-info mt-6">{m.emptyTemplate} <Link href={`/${lang}/organizador/series/${x.id}/editar`} className="font-medium text-brand-hot hover:text-ink">{m.edit}</Link></p>}
+        {delError && <p role="alert" className="notice notice-error mt-6">{delError}</p>}
 
-        <section aria-labelledby="share" className="card mt-6 p-5">
-          <h2 id="share" className="text-base font-semibold">{t.org.share.title}</h2>
-          <p className="mt-0.5 text-sm text-muted">{anyPublic ? m.shareHint : m.noPublic}</p>
-          <CopyLink url={shareUrl} copy={t.org.share.copy} copied={t.org.share.copied} whatsappLabel={t.org.share.whatsapp} whatsappText={t.org.share.whatsappText} />
-        </section>
-
-        {hasPrivate && <section aria-labelledby="invitados" className="card mt-6 p-5" data-testid="series-invitees">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 id="invitados" className="text-base font-semibold">{inv.title} <span className="font-normal tabular-nums text-muted">({invitees.length})</span></h2>
-              <p className="mt-0.5 text-sm text-muted">{inv.hint}</p>
-            </div>
-            <Link href={`/${lang}/organizador/series/${x.id}/invitados`} className="inline-flex min-h-10 items-center rounded-full bg-sand px-4 text-sm font-medium hover:bg-line">{inv.manage}</Link>
-          </div>
-          <div className="mt-3"><SeriesInviteBox seriesId={x.uuid} lang={lang} l={inv} /></div>
-          {invitees.length > 0 && (
-            <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
-              <span><span className="tabular-nums font-medium text-ink">{inviteeCounts.sin_responder}</span> {inv.counts.invited}</span>
-              <span><span className="tabular-nums font-medium text-ink">{inviteeCounts.inscrita}</span> {inv.counts.enrolled}</span>
-              <span><span className="tabular-nums font-medium text-ink">{inviteeCounts.rechazo}</span> {inv.counts.declined}</span>
-            </p>
-          )}
-        </section>}
-
-        <section id="eventos" aria-label={ev.title} className="card mt-10 scroll-mt-24 p-5">
+        <section id="eventos" aria-label={ev.title} className="mt-8 scroll-mt-24">
           <SeriesEventsForm
             lang={lang} slug={x.id} seriesName={x.name} startDate={x.startDate} endDate={x.endDate} existing={events.length} error={addError ?? undefined}
             labels={{ title: ev.title, createOne: ev.createOne, addMany: ev.addMany, addTitle: ev.addTitle, addHint: ev.addHint, name: ev.name, date: ev.date, addRow: ev.addRow, removeRow: ev.removeRow, createDraft: ev.createDraft, createPublish: ev.createPublish, range: ev.range, defaultName: ev.defaultName }}
@@ -128,7 +114,7 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
 
         {events.length === 0 ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{ev.none}</p> : (
           <>
-            <form method="get" action={`/${lang}/organizador/series/${x.id}`} role="search" aria-label={ev.searchLabel} className="mt-3 flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink sm:max-w-lg">
+            <form method="get" action={`/${lang}/organizador/series/${x.id}`} role="search" aria-label={ev.searchLabel} className="mt-3 flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink">
               {list.state && <input type="hidden" name="estado" value={list.state} />}
               <button aria-label={ev.searchLabel} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-sand hover:text-ink">
                 <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m13.5 13.5 4 4M8.5 15a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13Z" /></svg>
@@ -145,36 +131,38 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
             </nav>
             <form action={bulkSeriesEvents}>
               <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={x.id} />
-              <SeriesBulkBar l={ev.bulk} />
+              <SeriesBulkBar l={{ ...ev.bulk, cancel: t.org.del.cancel }} />
               {shown.length === 0 ? (
-                <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{ev.noResults} <Link href={`/${lang}/organizador/series/${x.id}#eventos`} className="font-medium underline">{ev.clear}</Link></p>
+                <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{ev.noResults} <Link href={`/${lang}/organizador/series/${x.id}#eventos`} className="font-medium text-brand-hot hover:text-ink">{ev.clear}</Link></p>
               ) : (
-                <ul className="mt-3 space-y-3">
+                <ul className="stagger card mt-4 divide-y divide-line overflow-hidden">
                   {shown.slice(at.start, at.end).map((e) => {
                     const phase = eventPhase({ status: e.status, enrolled: e.enrolled, capacity: e.capacity, opensAt: e.registrationOpensAt, closesAt: e.registrationClosesAt, closed: e.registrationClosed });
+                    const d = dateBlock(e.date, lang);
                     return (
-                      <li key={e.uuid} className="rounded-2xl border border-line p-4">
-                        <div className="flex items-start gap-3">
-                          <input type="checkbox" name="ids" value={e.uuid} disabled={e.status === "finalizado"} aria-label={e.name} className="mt-1 size-4 shrink-0 accent-ink" />
-                          <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <p className="text-sm tabular-nums text-muted">{e.date ? fmtDate(e.date, lang) : "–"}</p>
-                              <p className="font-semibold leading-snug">{e.name}</p>
-                              <p className="mt-1 text-sm text-muted">
-                                {ev.enrolled} <span className="tabular-nums">{fmtEnrolled(e.enrolled, e.capacity)}</span>
-                                {" · "}{e.registrationOpensAt ? `${ev.opensOn} ${fmtDeadline(e.registrationOpensAt, e.timezone, lang)}` : ev.opensNow}
-                                {e.registrationClosesAt && <>{" · "}{ev.closesOn} {fmtDeadline(e.registrationClosesAt, e.timezone, lang)}</>}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              {e.visibility === "privado" && <span className="rounded-full bg-sand px-2.5 py-1 text-xs font-medium">{ev.private}</span>}
-                              <PhaseBadge phase={phase} label={t.series.phase[phase]} />
+                      <li key={e.uuid} className="px-4 py-3">
+                        <div className="flex items-start gap-3 sm:gap-4">
+                          <input type="checkbox" name="ids" value={e.uuid} disabled={e.status === "finalizado"} aria-label={e.name} className="mt-3.5 size-4 shrink-0 accent-ink" />
+                          <div className="w-12 shrink-0 rounded-xl bg-sand py-1.5 text-center leading-tight" aria-hidden={!d}>
+                            <span className="block text-lg font-semibold tabular-nums">{d?.day ?? "–"}</span>
+                            <span className="block text-xs text-muted">{d?.month}</span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words font-medium leading-snug">{e.name}</p>
+                            <p className="mt-0.5 text-sm text-muted">
+                              {ev.enrolled} <span className="tabular-nums">{fmtEnrolled(e.enrolled, e.capacity)}</span>
+                              {" · "}{e.registrationOpensAt ? `${ev.opensOn} ${fmtDeadline(e.registrationOpensAt, e.timezone, lang)}` : ev.opensNow}
+                              {e.registrationClosesAt && <>{" · "}{ev.closesOn} {fmtDeadline(e.registrationClosesAt, e.timezone, lang)}</>}
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              <Link href={`/${lang}/organizador/eventos/${e.id}`} className="btn btn-primary btn-sm">{ev.manage}</Link>
+                              {e.status !== "finalizado" && <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="btn btn-secondary btn-sm">{ev.edit}</Link>}
                             </div>
                           </div>
-                        </div>
-                        <div className="mt-3 flex flex-wrap items-center gap-2 pl-7">
-                          <Link href={`/${lang}/organizador/eventos/${e.id}`} className="inline-flex min-h-10 items-center rounded-full bg-ink px-4 text-xs font-medium text-white hover:bg-brand-hot">{ev.manage}</Link>
-                          {e.status !== "finalizado" && <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="inline-flex min-h-10 items-center rounded-full bg-sand px-4 text-xs font-medium hover:bg-line">{ev.edit}</Link>}
+                          <div className="flex shrink-0 flex-col items-end gap-1.5">
+                            <PhaseBadge phase={phase} label={t.series.phase[phase]} />
+                            {e.visibility === "privado" && <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-medium">{ev.private}</span>}
+                          </div>
                         </div>
                       </li>
                     );
@@ -188,22 +176,47 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
 
         </section>
 
-        <section aria-labelledby="danger" className="mt-14 max-w-xl rounded-2xl border border-red-200 p-5">
-          <h2 id="danger" className="text-lg font-semibold text-red-800">{t.org.del.zone}</h2>
+        <section aria-labelledby="share" className="card mt-10 p-5">
+          <h2 id="share" className="text-base font-semibold">{t.org.share.title}</h2>
+          <p className="mt-0.5 text-sm text-muted">{anyPublic ? m.shareHint : m.noPublic}</p>
+          <CopyLink url={shareUrl} copy={t.org.share.copy} copied={t.org.share.copied} whatsappLabel={t.org.share.whatsapp} whatsappText={t.org.share.whatsappText} />
+
+        {hasPrivate && <section aria-labelledby="invitados" className="mt-5 border-t border-line pt-5" data-testid="series-invitees">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id="invitados" className="text-base font-semibold">{inv.title} <span className="font-normal tabular-nums text-muted">({invitees.length})</span></h2>
+              <p className="mt-0.5 text-sm text-muted">{inv.hint}</p>
+            </div>
+            <Link href={`/${lang}/organizador/series/${x.id}/invitados`} className="btn btn-secondary">{inv.manage}</Link>
+          </div>
+          <div className="mt-3"><SeriesInviteBox seriesId={x.uuid} lang={lang} l={inv} /></div>
+          {invitees.length > 0 && (
+            <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
+              <span><span className="tabular-nums font-medium text-ink">{inviteeCounts.sin_responder}</span> {inv.counts.invited}</span>
+              <span><span className="tabular-nums font-medium text-ink">{inviteeCounts.inscrita}</span> {inv.counts.enrolled}</span>
+              <span><span className="tabular-nums font-medium text-ink">{inviteeCounts.rechazo}</span> {inv.counts.declined}</span>
+            </p>
+          )}
+        </section>}
+        </section>
+
+        <section aria-labelledby="danger" className="mt-14 border-t border-line pt-6">
+          <h2 id="danger" className="text-sm font-semibold text-danger">{t.org.del.zone}</h2>
           <p className="mt-1 text-sm text-muted">{t.org.del.seriesText}</p>
-          {flags.borrarError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{(t.org.del.errors as Record<string, string>)[flags.borrarError] ?? t.org.del.errors.failed}</p>}
+          {flags.borrarError && <p role="alert" className="notice notice-error mt-3">{(t.org.del.errors as Record<string, string>)[flags.borrarError] ?? t.org.del.errors.failed}</p>}
           <div className="mt-4">
             {events.length > 0 ? (
-              <p className="text-sm">{t.org.del.seriesHasEvents} <a href="#eventos" className="font-medium text-brand-hot hover:underline">{t.org.del.goToEvents} →</a></p>
+              <p className="text-sm">{t.org.del.seriesHasEvents} <a href="#eventos" className="font-medium text-brand-hot hover:text-ink">{t.org.del.goToEvents}</a></p>
             ) : (
               <DeleteConfirmDialog
                 action={deleteSeries} lang={lang} id={x.id} fields={{ slug: x.id }} needReason={false}
                 summary={[[t.org.del.name, x.name], [t.org.del.date, `${fmtDate(x.startDate, lang)} – ${fmtDate(x.endDate, lang)}`]]}
-                l={{ button: t.org.del.seriesButton, title: t.org.del.seriesTitle, typePrompt: t.org.del.typePrompt(t.org.del.word), word: t.org.del.word, reasonLabel: "", reasonPlaceholder: "", minChars: "", notify: null, cancel: t.org.del.cancel, confirm: t.org.del.confirm }}
+                l={{ button: t.org.del.seriesButton, title: t.org.del.seriesTitle, reasonLabel: "", reasonPlaceholder: "", minChars: "", notify: null, cancel: t.org.del.cancel, confirm: t.org.del.seriesButton }}
               />
             )}
           </div>
         </section>
+       </div>
       </div>
     </>
   );

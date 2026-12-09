@@ -96,7 +96,7 @@ export function EventForm({ lang, labels: l, disciplines, initial, arenas, arena
       {editing && initial && <input type="hidden" name="slug" value={initial.slug} />}
       {series && <input type="hidden" name="seriesId" value={series.id} />}
       {summary.length > 0 && (
-        <div id="event-form-error" tabIndex={-1} role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800" data-testid="form-errors">
+        <div id="event-form-error" tabIndex={-1} role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger" data-testid="form-errors">
           <p className="font-medium">{l.errorsHeading}</p>
           <ul className="mt-1 list-disc pl-5">{summary.map((m, i) => <li key={i}>{m}</li>)}</ul>
         </div>
@@ -158,12 +158,12 @@ function EventFields({ l, disciplines, initial, series, arenas, arenaLabels, val
   const bad = (field: string) => invalid.some((i) => i.field === field);
   // Clases y atributos de accesibilidad de un campo; `margin` cambia el margen superior cuando el campo no va dentro de una etiqueta.
   const a = (field: string, margin = "mt-1") => ({
-    className: `${margin} ${BASE} ${bad(field) ? "border-red-600" : "border-line"}`,
+    className: `${margin} ${BASE} ${bad(field) ? "border-danger" : "border-line"}`,
     "aria-invalid": bad(field) || undefined,
     "aria-describedby": bad(field) ? `err-${field}` : undefined,
   });
-  const msg = (field: string) => bad(field) ? <p id={`err-${field}`} role="alert" className="mt-1 text-xs font-medium text-red-700">{invalid.find((i) => i.field === field)?.message}</p> : null;
-  const req = <span aria-hidden className="ml-0.5 text-red-700">*</span>;
+  const msg = (field: string) => bad(field) ? <p id={`err-${field}`} role="alert" className="mt-1 text-xs font-medium text-danger">{invalid.find((i) => i.field === field)?.message}</p> : null;
+  const req = <span aria-hidden className="ml-0.5 text-danger">*</span>;
   const opt = <span className="ml-1.5 text-xs font-normal text-muted">{l.optional}</span>;
 
   // Costo de inscripción: la categoría única del evento (KIN-774). Se sigue guardando como categoría porque las inscripciones y los cobros dependen de ella;
@@ -209,7 +209,7 @@ function EventFields({ l, disciplines, initial, series, arenas, arenaLabels, val
         <legend className="text-sm font-medium">{l.drawType}{req}</legend>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {(["round_robin", "lazada_sorteada"] as const).map((t) => (
-            <label key={t} className={`flex items-center rounded-xl border p-3 text-sm has-checked:border-ink has-checked:bg-sand ${bad("drawType") ? "border-red-600" : "border-line"} ${locked ? "opacity-70" : "cursor-pointer"}`}>
+            <label key={t} className={`flex items-center rounded-xl border p-3 text-sm has-checked:border-ink has-checked:bg-sand ${bad("drawType") ? "border-danger" : "border-line"} ${locked ? "opacity-70" : "cursor-pointer"}`}>
               <input type="radio" name={locked ? undefined : "drawType"} value={t} checked={drawType === t} disabled={locked} onChange={() => setDrawType(t)} aria-describedby={bad("drawType") ? "err-drawType" : undefined} className="mr-2 accent-brand" />
               {t === "round_robin" ? l.roundRobin : l.lazadaSorteada}
             </label>
@@ -348,14 +348,14 @@ function EventFields({ l, disciplines, initial, series, arenas, arenaLabels, val
         </fieldset>
       )}
       {created ? (
-        <p role="status" className="rounded-xl bg-sand p-4 text-sm" data-testid="event-created">{l.photosCreated}</p>
+        <p role="status" className="notice notice-info" data-testid="event-created">{l.photosCreated}</p>
       ) : initial && !series ? (
-        <button disabled={pending} className="w-full rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-brand-hot disabled:opacity-60">{l.save}</button>
+        <button disabled={pending} className="btn btn-brand w-full">{l.save}</button>
       ) : (
         <div className="flex gap-3">
-          <button name="intent" value="draft" disabled={pending} className="flex-1 rounded-full bg-sand py-3 text-sm font-medium transition hover:bg-line disabled:opacity-60">{l.saveDraft}</button>
+          <button name="intent" value="draft" disabled={pending} className="btn btn-secondary flex-1">{l.saveDraft}</button>
           {/* KIN-769: al publicar se pregunta quién puede ver el evento (público o privado); guardar borrador no pregunta nada */}
-          <PublishDialog publishLabel={l.publish} labels={l.visibility} className="flex-1 rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-brand-hot" />
+          <PublishDialog publishLabel={l.publish} labels={l.visibility} className="btn btn-brand flex-1" />
         </div>
       )}
     </>

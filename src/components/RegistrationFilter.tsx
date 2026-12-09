@@ -62,7 +62,7 @@ export function RegistrationFilter({ rows, l, children, name = "inscritos", paym
         )}
       </div>
       {shown.size === 0 && (
-        <p role="status" className="mt-3 rounded-2xl bg-sand p-4 text-sm text-muted">{l.none} <button type="button" onClick={() => setQuery(EMPTY)} className="font-medium text-ink underline">{l.clear}</button></p>
+        <p role="status" className="notice notice-info mt-3 text-muted">{l.none} <button type="button" onClick={() => setQuery(EMPTY)} className="font-medium text-ink hover:text-brand-hot">{l.clear}</button></p>
       )}
       <div ref={list} hidden={shown.size === 0}>{children}</div>
       <Pager at={at} l={l.pager} onPage={setPage} />

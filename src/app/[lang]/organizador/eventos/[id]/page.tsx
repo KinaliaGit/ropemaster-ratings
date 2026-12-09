@@ -59,7 +59,7 @@ function PaymentCell({ r, lang, slug, t }: { r: Reg; lang: Lang; slug: string; t
         <span className="text-muted">{mxn(r.amountCents / 100, lang)} · {t.pay.method[(r.paymentMethod ?? "efectivo") as "efectivo" | "transferencia" | "stripe"]}</span>
         {r.paymentMethod !== "stripe" && (
           <PayForm lang={lang} slug={slug} id={r.id} method="pendiente">
-            <button className="min-h-9 text-xs font-medium text-muted underline underline-offset-2 hover:text-ink">{t.pay.undo}</button>
+            <button className="min-h-9 text-xs font-medium text-muted hover:text-ink">{t.pay.undo}</button>
           </PayForm>
         )}
       </PaidStatus>
@@ -201,13 +201,13 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                     <p>{e.registrationClosesAt ? `${t.org.ev.closesAt} ${fmtDeadline(e.registrationClosesAt, e.timezone, lang)}` : t.org.ev.noDeadline}</p>
                     {!regOpen && e.status === "publicado" && e.registrationClosesAt && <p className="text-xs">{t.org.ev.reopenHint}</p>}
                   </div>
-                  {e.series && <p className="mt-1 text-sm"><Link href={`/${lang}/organizador/series/${e.series.slug}`} className="font-medium text-brand-hot hover:underline">{t.org.ev.partOfSeries}: {e.series.name} →</Link></p>}
+                  {e.series && <p className="mt-1 text-sm"><Link href={`/${lang}/organizador/series/${e.series.slug}`} className="font-medium text-brand-hot hover:text-ink">{t.org.ev.partOfSeries}: {e.series.name}</Link></p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {e.status === "borrador" && (
                     <form action={setEventStatus}>
                       <input type="hidden" name="id" value={e.id} /><input type="hidden" name="lang" value={lang} />
-                      <button className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-hot">{t.org.ev.publish}</button>
+                      <button className="btn btn-brand">{t.org.ev.publish}</button>
                     </form>
                   )}
                   <ButtonDialog testId="share" label={t.org.ev.share} closeLabel={t.org.poster.close} defaultOpen={justCreated !== null}>
@@ -235,8 +235,8 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                     </div>
                   </ButtonDialog>
                   {/* KIN-807: el póster se arma desde aquí, a la vista (no dentro de «Compartir»). */}
-                  {e.status === "publicado" && <EventPoster eventSlug={e.id} lang={lang} organizerId={s.id} l={posterLabels} buttonClassName="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line" />}
-                  {e.status !== "finalizado" && <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="rounded-full bg-sand px-4 py-2 text-sm font-medium hover:bg-line">{t.org.form.edit}</Link>}
+                  {e.status === "publicado" && <EventPoster eventSlug={e.id} lang={lang} organizerId={s.id} l={posterLabels} buttonClassName="btn btn-secondary" />}
+                  {e.status !== "finalizado" && <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="btn btn-secondary">{t.org.form.edit}</Link>}
                   <MoreMenu label={t.org.ev.more}>
                     {e.status !== "borrador" && <Link href={`/${lang}/eventos/${e.id}`} className={MENU_ITEM}>{t.org.ev.publicPage}</Link>}
                     {e.status === "publicado" && (
@@ -248,10 +248,10 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                     {e.status === "finalizado" || !e.uuid ? <p className="px-3 py-2 text-xs text-muted">{t.org.del.finishedNote}</p> : (
                       <div className="border-t border-line pt-1.5">
                         <DeleteConfirmDialog
-                          triggerClassName="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-700 transition-colors hover:bg-red-700 hover:text-white"
+                          triggerClassName="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-danger transition-colors hover:bg-danger hover:text-white"
                           action={deleteEvent} lang={lang} id={e.uuid} fields={{ slug: e.id, id: e.uuid }} needReason={e.enrolled > 0}
                           summary={[[t.org.del.name, e.name], [t.org.del.date, e.date ? fmtDate(e.date, lang) : "–"], [t.org.del.enrolled, String(e.enrolled)]]}
-                          l={{ button: t.org.del.eventButton, title: t.org.del.eventTitle, typePrompt: t.org.del.typePrompt(t.org.del.word), word: t.org.del.word, reasonLabel: t.org.del.reasonLabel, reasonPlaceholder: t.org.del.reasonPlaceholder, minChars: t.org.del.minChars, notify: e.enrolled > 0 ? t.org.del.notify(e.enrolled) : null, cancel: t.org.del.cancel, confirm: t.org.del.confirm }}
+                          l={{ button: t.org.del.eventButton, title: t.org.del.eventTitle, reasonLabel: t.org.del.reasonLabel, reasonPlaceholder: t.org.del.reasonPlaceholder, minChars: t.org.del.minChars, notify: e.enrolled > 0 ? t.org.del.notify(e.enrolled) : null, cancel: t.org.del.cancel, confirm: t.org.del.eventButton }}
                         />
                       </div>
                     )}
@@ -259,23 +259,21 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                 </div>
               </div>
               {missing.length > 0 && (
-                <div role="alert" data-testid="publish-missing" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">
-                  <p className="font-medium">{t.org.ev.publishMissing}</p>
-                  <ul className="mt-1 list-disc pl-5">{missing.map((m) => <li key={m}>{t.org.ev.missingField[m]}</li>)}</ul>
-                  <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="mt-2 inline-block font-medium underline">{t.org.form.edit} →</Link>
-                </div>
+                <p role="alert" data-testid="publish-missing" className="mt-6 text-sm text-danger">
+                  {t.org.ev.publishMissing} <span className="font-medium">{missing.map((m) => t.org.ev.missingField[m]).join(", ")}</span>{" "}
+                  <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="btn btn-secondary btn-sm ml-1">{t.org.form.edit}</Link>
+                </p>
               )}
               {missing.length === 0 && gaps.length > 0 && (
-                <div data-testid="event-gaps" className="mt-6 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
-                  <p className="font-medium">{t.org.ev.incompleteEvent}</p>
-                  <ul className="mt-1 list-disc pl-5">{gaps.map((m) => <li key={m}>{t.org.ev.missingField[m]}</li>)}</ul>
-                  <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="mt-2 inline-block font-medium underline">{t.org.form.edit} →</Link>
-                </div>
+                <p data-testid="event-gaps" className="mt-6 text-sm text-muted">
+                  {t.org.ev.incompleteEvent} <span className="font-medium text-ink">{gaps.map((m) => t.org.ev.missingField[m]).join(", ")}</span>{" "}
+                  <Link href={`/${lang}/organizador/eventos/${e.id}/editar`} className="btn btn-secondary btn-sm ml-1">{t.org.form.edit}</Link>
+                </p>
               )}
-              {pagoError && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{t.pay.error}</p>}
-              {sacadoMsg && <p role="status" className={`mt-6 rounded-2xl p-4 text-sm ${["ok", "reenroll", "refund"].includes(sacado!) ? "bg-brand-soft font-medium" : "bg-red-50 text-red-800"}`}>{sacadoMsg}</p>}
-              {justEdited && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{t.org.form.saved}</p>}
-              {borrarError && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{(t.org.del.errors as Record<string, string>)[borrarError] ?? t.org.del.errors.failed}</p>}
+              {pagoError && <p role="alert" className="notice notice-error mt-6">{t.pay.error}</p>}
+              {sacadoMsg && <p role="status" className={`mt-6 rounded-2xl p-4 text-sm ${["ok", "reenroll", "refund"].includes(sacado!) ? "bg-brand-soft font-medium" : "bg-danger/10 text-danger"}`}>{sacadoMsg}</p>}
+              {justEdited && <p role="status" className="notice notice-ok mt-6 font-medium">{t.org.form.saved}</p>}
+              {borrarError && <p role="alert" className="notice notice-error mt-6">{(t.org.del.errors as Record<string, string>)[borrarError] ?? t.org.del.errors.failed}</p>}
               <nav className="mt-6 flex gap-6 border-b border-line text-sm" data-testid="org-tabs">
                 {([["inscritos", t.org.ev.enrolledTitle], ...(hasLiveTab ? [["en-vivo", t.org.res.liveTab] as const] : []), ["resultados", t.org.res.title]] as const).map(([key, label]) => (
                   <Link key={key} href={`/${lang}/organizador/eventos/${e.id}${key === "inscritos" ? "" : `?tab=${key}`}`} scroll={false} aria-current={shownTab === key ? "page" : undefined}
@@ -291,7 +289,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                       {e.status === "publicado" && !notYet && (
                         <form action={setRegistrationOpen}>
                           <input type="hidden" name="id" value={e.id} /><input type="hidden" name="lang" value={lang} /><input type="hidden" name="open" value={regOpen ? "false" : "true"} />
-                          <button className="rounded-full px-2.5 py-1.5 text-sm font-medium text-muted max-sm:px-1 underline underline-offset-2 hover:text-ink">{regOpen ? t.org.ev.closeNow : t.org.ev.reopen}</button>
+                          <button className="rounded-full px-2.5 py-1.5 text-sm font-medium text-muted max-sm:px-1 hover:text-ink">{regOpen ? t.org.ev.closeNow : t.org.ev.reopen}</button>
                         </form>
                       )}
                       </div>
@@ -408,7 +406,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   <h2 id="waitlist" className="text-xl font-semibold">{wl.title} <span className="font-normal text-muted tabular-nums">({waitlist.length})</span></h2>
                   <p className="mt-1 text-sm text-muted">{wl.hint}</p>
                   {waitlist.length > 0 && room !== null && <p className="mt-2 text-sm font-medium" data-testid="waitlist-room">{room > 0 ? wl.room(room) : wl.full}</p>}
-                  {espMsg && <p role="status" className={`mt-3 rounded-xl p-3 text-sm ${["ok", "removed"].includes(espera!) ? "bg-brand-soft font-medium" : "bg-red-50 text-red-800"}`}>{espMsg}</p>}
+                  {espMsg && <p role="status" className={`mt-3 rounded-xl p-3 text-sm ${["ok", "removed"].includes(espera!) ? "bg-brand-soft font-medium" : "bg-danger/10 text-danger"}`}>{espMsg}</p>}
                   <RegistrationList show={waitlist.length > 1} name="espera" payments={false} rows={waitlist.map((w) => ({ id: w.id, search: `${w.name} ${w.email ?? ""}`, paid: false, role: w.role ?? "", category: w.category }))}
                     l={{ ...t.org.ev.filter, pager: t.common.pager, paid: t.org.ev.paid, role: t.org.ev.manualRole, header: t.roles.header, heeler: t.roles.heeler, category: t.org.ev.category }}>
                   <div className="card mt-3 divide-y divide-line">
@@ -424,7 +422,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                           <div className="flex items-center gap-2">
                             <form action={promoteWaitlistEntry}>
                               <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={e.id} /><input type="hidden" name="id" value={w.id} />
-                              <button disabled={blocked !== null} aria-describedby={blocked ? `wl-${w.id}` : undefined} className="rounded-full bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-brand-hot disabled:cursor-not-allowed disabled:opacity-40">{wl.promote}</button>
+                              <button disabled={blocked !== null} aria-describedby={blocked ? `wl-${w.id}` : undefined} className="btn btn-primary btn-sm">{wl.promote}</button>
                             </form>
                             <form action={removeWaitlistEntry}>
                               <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={e.id} /><input type="hidden" name="id" value={w.id} />
@@ -432,7 +430,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                             </form>
                           </div>
                         )}
-                        {e.status === "publicado" && blocked && <p id={`wl-${w.id}`} className="w-full text-xs text-amber-900" data-testid="waitlist-blocked">{blocked}</p>}
+                        {e.status === "publicado" && blocked && <p id={`wl-${w.id}`} className="w-full text-xs text-warn" data-testid="waitlist-blocked">{blocked}</p>}
                       </div>
                       );
                     })}
@@ -454,7 +452,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                           <Link href={`/${lang}/participantes/${x.roperId}`} className="-my-1.5 inline-block py-1.5 font-semibold hover:text-brand-hot">{x.name}</Link>
                           <p className="text-sm text-muted">{x.category} · {rm.on} {fmtDate(x.removedAt.slice(0, 10), lang)}</p>
                         </div>
-                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${x.paymentStatus === "pagado" ? (x.refundPending ? "bg-amber-100 text-amber-900" : "bg-brand-soft text-brand-hot") : "bg-sand text-muted"}`}>
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${x.paymentStatus === "pagado" ? (x.refundPending ? "bg-warn/10 text-warn" : "bg-brand-soft text-brand-hot") : "bg-sand text-muted"}`}>
                           {x.paymentStatus === "pagado" ? (x.refundPending ? rm.refundPending : rm.refundDone) : rm.notPaid}
                         </span>
                       </div>
@@ -464,7 +462,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                         {x.paymentStatus === "pagado" && (
                           <form action={setRemovalRefunded}>
                             <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={e.id} /><input type="hidden" name="id" value={x.id} /><input type="hidden" name="done" value={x.refundPending ? "true" : "false"} />
-                            <button className="min-h-9 rounded-full bg-ink px-3 text-xs font-medium text-white hover:bg-brand-hot">{x.refundPending ? rm.markRefunded : rm.undoRefund}</button>
+                            <button className="btn btn-primary btn-sm">{x.refundPending ? rm.markRefunded : rm.undoRefund}</button>
                           </form>
                         )}
                         <form action={setRemovalReenroll}>
@@ -497,7 +495,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                   )}
                   {(sync.count > 0 || sync.closedAt) && <p className="mt-1">{sync.closedAt ? `${t.org.res.closed} ${fmtDeadline(sync.closedAt, e.timezone, lang)}` : t.org.res.open}</p>}
                 </div>
-                {liveFailed && <p role="alert" className="mt-4 rounded-2xl bg-amber-50 p-3 text-sm font-medium text-amber-900">{t.org.res.liveError}</p>}
+                {liveFailed && <p role="alert" className="notice notice-warn mt-4">{t.org.res.liveError}</p>}
                 {teamBoard && hasIndividual && (
                   <nav aria-label={t.org.res.viewLabel} className="mt-4 flex w-full rounded-full bg-sand p-1 sm:w-72" data-testid="org-results-view">
                     {([["equipos", t.org.res.byTeam], ["individual", t.org.res.byRoper]] as const).map(([key, label]) => (

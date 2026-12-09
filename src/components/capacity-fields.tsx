@@ -43,7 +43,7 @@ export function useCapacity(values: FormValues | undefined, initial: CapacityIni
 export type CapacityState = ReturnType<typeof useCapacity>;
 
 export function CapacityFields({ state: s, labels: l, invalid, message }: { state: CapacityState; labels: CapacityLabels; invalid: boolean; message?: ReactNode }) {
-  const field = `mt-1 ${BASE} ${invalid ? "border-red-600" : "border-line"}`;
+  const field = `mt-1 ${BASE} ${invalid ? "border-danger" : "border-line"}`;
   const aria = { "aria-invalid": invalid || undefined, "aria-describedby": invalid ? "err-capacity" : undefined };
   return (
     <div>

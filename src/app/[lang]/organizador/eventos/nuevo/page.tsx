@@ -22,7 +22,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/eventos/n
           <div className="page">
             <h1 className="text-3xl font-semibold">{f.title}</h1>
             <p className="mt-1 text-sm text-muted">{f.blurb}</p>
-            <p className="mt-1 text-sm text-muted" data-testid="new-event-series-hint">{f.seriesHint} <Link href={`/${lang}/organizador/series/nueva`} className="font-medium text-brand-hot hover:underline">{f.seriesLink}</Link></p>
+            <p className="mt-1 text-sm text-muted" data-testid="new-event-series-hint">{f.seriesHint} <Link href={`/${lang}/organizador/series/nueva`} className="font-medium text-brand-hot hover:text-ink">{f.seriesLink}</Link></p>
             <EventForm
               lang={lang}
               labels={f} arenas={arenas} arenaLabels={t.org.arenas.picker}

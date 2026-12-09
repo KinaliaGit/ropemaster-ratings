@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { replaceEventLinkAction, revokeEventLinkAction, type CreateLinkResult } from "@/lib/event-link-actions";
+import { DIALOG_BOX, DIALOG_TITLE, DIALOG_ACTIONS, DIALOG_CANCEL, DIALOG_OK, DIALOG_DANGER } from "./dialog-styles";
 
 export type EventLinkCardLabels = {
   defaultLabel: string; empty: string; generate: string; newCode: string; reconnect: string; working: string;
@@ -74,7 +75,7 @@ export function EventLinkCard({ eventId, link, l }: { eventId: string; link: Eve
             <input readOnly value={shownCode} aria-label={l.code} onFocus={(e) => e.currentTarget.select()} data-testid="event-link-code"
               className="w-full rounded-full border border-line bg-white py-2.5 pl-4 pr-24 font-mono text-sm outline-none focus:border-ink" />
             <button type="button" onClick={copy} data-testid="event-link-copy"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-ink px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-brand-hot">{copied ? `${l.copied} ✓` : l.copy}</button>
+              className="btn btn-primary btn-sm absolute right-1.5 top-1/2 -translate-y-1/2">{copied ? `${l.copied} ✓` : l.copy}</button>
           </div>
           <p className="mt-2 text-sm text-muted">{l.codeHint}</p>
         </div>
@@ -85,24 +86,24 @@ export function EventLinkCard({ eventId, link, l }: { eventId: string; link: Eve
           className={`min-h-11 rounded-full px-6 text-sm font-medium transition disabled:opacity-60 ${link ? "border border-line hover:border-ink" : "bg-ink text-white hover:bg-brand-hot"}`}>{busy ? l.working : primary}</button>
         {link && (
           <button type="button" disabled={busy} data-testid="event-link-revoke" onClick={() => setConfirming("revoke")}
-            className="rounded-full px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-60">{l.revoke}</button>
+            className="rounded-full px-4 py-2 text-sm font-medium text-danger transition hover:bg-danger/10 disabled:opacity-60">{l.revoke}</button>
         )}
       </div>
       <dialog ref={dialog} role="alertdialog" aria-labelledby={`link-confirm-${eventId}`} aria-describedby={`link-confirm-text-${eventId}`} data-testid="event-link-confirm-box"
         onClose={() => setConfirming(null)} onClick={(e) => { if (e.target === dialog.current) setConfirming(null); }}
-        className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-0 text-ink shadow-[0_12px_32px_-12px_rgba(20,19,17,0.35)] backdrop:bg-black/40">
-        <div className="p-6">
-          <h3 id={`link-confirm-${eventId}`} className="text-lg font-semibold">{title}</h3>
-          <p id={`link-confirm-text-${eventId}`} className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{confirming === "revoke" ? l.confirmRevoke : l.confirmReconnect}</p>
-          <div className="mt-5 flex gap-3">
+        className={DIALOG_BOX}>
+        <div>
+          <h3 id={`link-confirm-${eventId}`} className={DIALOG_TITLE}>{title}</h3>
+          <p id={`link-confirm-text-${eventId}`} className="mt-2 text-sm text-muted">{confirming === "revoke" ? l.confirmRevoke : l.confirmReconnect}</p>
+          <div className={DIALOG_ACTIONS}>
             <button type="button" onClick={() => setConfirming(null)} data-testid="event-link-cancel"
-              className="flex-1 rounded-full bg-sand py-3 text-sm font-medium transition hover:bg-line">{l.confirmNo}</button>
+              className={DIALOG_CANCEL}>{l.confirmNo}</button>
             <button type="button" onClick={confirming === "revoke" ? revoke : replace} data-testid="event-link-confirm"
-              className={`flex-1 rounded-full py-3 text-sm font-medium text-white transition ${confirming === "revoke" ? "bg-red-700 hover:bg-red-800" : "bg-brand hover:bg-brand-hot"}`}>{l.confirmYes}</button>
+              className={confirming === "revoke" ? DIALOG_DANGER : DIALOG_OK}>{l.confirmYes}</button>
           </div>
         </div>
       </dialog>
-      {error && <p role="alert" className="mt-2 text-sm text-red-700" data-testid="event-link-error">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-danger" data-testid="event-link-error">{error}</p>}
     </div>
   );
 }

@@ -37,8 +37,8 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/arenas/[i
               <BackLink href={`/${lang}/organizador/arenas`}>{a.back}</BackLink>
               <h1 className="mt-2 text-3xl font-semibold">{arena.name}</h1>
               {arena.city && <p className="mt-1 text-sm text-muted">{arena.city}</p>}
-              {(sp.guardada === "1" || sp.unida === "1") && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{sp.unida === "1" ? a.merged : a.saved}</p>}
-              {error && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{(a.errors as Record<string, string>)[error] ?? a.errors.failed}</p>}
+              {(sp.guardada === "1" || sp.unida === "1") && <p role="status" className="notice notice-ok mt-6 font-medium">{sp.unida === "1" ? a.merged : a.saved}</p>}
+              {error && <p role="alert" className="notice notice-error mt-6">{(a.errors as Record<string, string>)[error] ?? a.errors.failed}</p>}
 
               <h2 className="mt-8 text-xl font-semibold">{a.historyEvents} <span className="text-base font-normal tabular-nums text-muted">({arena.events.length})</span></h2>
               {arena.events.length === 0 ? <p className="mt-3 rounded-2xl bg-sand p-5 text-center text-muted">{a.noEvents}</p> : (
@@ -77,7 +77,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/arenas/[i
                 </div>
                 <label className="block text-sm font-medium">{a.notes}<textarea name="notes" rows={2} maxLength={500} defaultValue={arena.notes} className={input} /></label>
                 <p className="text-xs text-muted">{a.renameNote}</p>
-                <button className="rounded-full bg-brand px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-hot">{a.save}</button>
+                <button className="btn btn-brand">{a.save}</button>
               </form>
 
               <h2 className="mt-10 text-xl font-semibold">{a.mergeTitle}</h2>
@@ -91,7 +91,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/arenas/[i
                       {others.map((x) => <option key={x.id} value={x.id}>{x.name}{x.city ? ` · ${x.city}` : ""}</option>)}
                     </Select>
                   </label>
-                  <button className="rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-hot">{a.mergeBtn}</button>
+                  <button className="btn btn-primary">{a.mergeBtn}</button>
                 </form>
               )}
 
@@ -100,7 +100,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/arenas/[i
               {!inUse && (
                 <form action={deleteArena} className="mt-3">
                   <input type="hidden" name="lang" value={lang} /><input type="hidden" name="id" value={arena.id} />
-                  <button className="rounded-full border border-line px-5 py-2.5 text-sm font-medium text-red-800 hover:border-red-800">{a.deleteBtn}</button>
+                  <button className="rounded-full border border-line px-5 py-2.5 text-sm font-medium text-danger hover:border-danger">{a.deleteBtn}</button>
                 </form>
               )}
             </div>

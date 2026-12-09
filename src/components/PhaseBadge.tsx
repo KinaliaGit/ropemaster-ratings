@@ -1,7 +1,7 @@
 import type { EventPhase } from "@/lib/event-time";
 
 const style: Record<EventPhase, string> = {
-  draft: "bg-sand text-muted", upcoming: "bg-amber-100 text-amber-900", open: "bg-brand-soft text-brand-hot", full: "bg-sand text-ink", closed: "bg-sand text-muted", finished: "bg-ink text-white",
+  draft: "bg-sand text-muted", upcoming: "bg-warn/10 text-warn", open: "bg-brand-soft text-brand-hot", full: "bg-sand text-ink", closed: "bg-sand text-muted", finished: "bg-ink text-white",
 };
 
 // Etapa de un evento de la serie: borrador, próximo, inscripciones abiertas, cupo lleno, cerradas o finalizado.

@@ -58,7 +58,7 @@ export function NoticeWatcher({ userId, count, latest, href, text, linkLabel }: 
   if (onNotices || isChoosingPassword(pathname) || seen === undefined || !showBanner({ count, latest }, seen)) return null;
   return (
     <div role="status" className="bg-brand-soft px-5 py-2 text-center text-sm font-medium">
-      {text} · <Link href={href} className="underline hover:text-brand-hot">{linkLabel}</Link>
+      {text} · <Link href={href} className="font-medium hover:text-brand-hot text-brand-hot">{linkLabel}</Link>
     </div>
   );
 }

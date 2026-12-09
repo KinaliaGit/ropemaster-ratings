@@ -61,7 +61,7 @@ export function AvatarUploader({ url, initials, name, l, compact = false, badge 
         {compact ? busy && <span className="text-xs text-muted">{l.saving}</span> : <button type="button" onClick={() => input.current?.click()} disabled={busy} className="rounded-full border border-line px-4 py-1.5 text-sm font-medium transition hover:border-ink disabled:opacity-60">{busy ? l.saving : shown ? l.change : l.add}</button>}
         {shown && !(compact && busy) && <button type="button" onClick={onRemove} disabled={busy} className={`rounded-full text-muted transition hover:text-ink disabled:opacity-60 ${compact ? "px-2 py-2 text-xs" : "px-3 py-1.5 text-sm"}`}>{l.remove}</button>}
       </div>
-      {error && <p role="alert" className="max-w-[14rem] text-center text-xs text-red-700">{error === "tooBig" ? l.tooBig : l.error}</p>}
+      {error && <p role="alert" className="max-w-[14rem] text-center text-xs text-danger">{error === "tooBig" ? l.tooBig : l.error}</p>}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => onPick(e.target.files?.[0])} />
     </div>
   );

@@ -27,13 +27,13 @@ async function PerfilInner({ params }: { params: PageProps<"/[lang]/participante
     <div className="page">
       <BackLink href={`/${lang}/participantes`}>{t.people.title}</BackLink>
       {/* Mismo encabezado que «Mi cuenta»: foto con el rating encima, nombre y etiquetas. */}
-      <div className="mt-3 flex items-start gap-3 sm:gap-4">
+      <div className="mt-4 flex items-start gap-4 sm:gap-6">
         <div className="relative shrink-0">
-          <Avatar name={r.name} initials={initials(r.name)} url={publicAvatarUrl(r.avatarPath)} className="size-14 text-base sm:size-16 sm:text-lg" />
-          {modes[0] && <span role="img" aria-label={`${t.people.rating}: ${fmtRating(r.stats[modes[0].id]!.rating)}`} className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-cream bg-brand px-2 text-xs font-semibold tabular-nums text-ink">{fmtRating(r.stats[modes[0].id]!.rating)}</span>}
+          <Avatar name={r.name} initials={initials(r.name)} url={publicAvatarUrl(r.avatarPath)} className="size-20 text-xl sm:size-24 sm:text-2xl" />
+          {modes[0] && <span role="img" aria-label={`${t.people.rating}: ${fmtRating(r.stats[modes[0].id]!.rating)}`} className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-cream bg-brand px-2 text-xs font-semibold tabular-nums text-white">{fmtRating(r.stats[modes[0].id]!.rating)}</span>}
         </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="break-words text-xl font-semibold leading-tight sm:text-3xl">{r.name}</h1>
+        <div className="min-w-0 flex-1 pt-1">
+          <h1 className="break-words text-2xl font-semibold leading-tight sm:text-4xl">{r.name}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2">
             {r.role && <span className="inline-flex min-h-8 items-center rounded-full bg-sand px-2.5 text-[13px] font-medium sm:px-3 sm:text-sm">{r.role.role === "both" && r.role.favorite ? `${t.roles.both} · ${t.roles[r.role.favorite]}` : roleText(r.role, t.roles)}</span>}
             {modes[0] && <RatingChip label={t.ratingInfo.of(t.disc[modes[0].id].label)} value={fmtRating(r.stats[modes[0].id]!.rating)} initial={r.stats[modes[0].id]!.events === 0 ? t.ratingInfo.initial : null} l={{ button: t.ratingInfo.button, title: t.ratingInfo.title, text: t.ratingInfo.text }} />}
@@ -47,7 +47,7 @@ async function PerfilInner({ params }: { params: PageProps<"/[lang]/participante
         <RoperHistorySection id={r.id} lang={lang} t={t} />
       </Suspense>
 
-      <p className="mt-6 text-xs text-muted">{t.people.contactNote} <Link href={`/${lang}/registro`} className="underline">{t.people.report}</Link>.</p>
+      <p className="mt-6 text-xs text-muted">{t.people.contactNote} <Link href={`/${lang}/registro`} className="font-medium text-brand-hot hover:text-ink">{t.people.report}</Link>.</p>
     </div>
   );
 }

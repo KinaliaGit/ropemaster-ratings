@@ -21,11 +21,11 @@ export async function RatingEvolution({ id, lang, t }: { id: string; lang: Lang;
                 <span className="min-w-0 break-words">
                   {fmtDate(c.at.slice(0, 10), lang)}
                   {ACTIVE_DISCIPLINES.length > 1 && <span className="text-muted"> · {t.disc[c.discipline as keyof Dict["disc"]].label}</span>}
-                  {c.eventName && <span className="text-muted"> · {a.afterEvent} {c.eventSlug ? <Link href={`/${lang}/eventos/${c.eventSlug}`} className="underline hover:text-brand-hot">{c.eventName}</Link> : c.eventName}</span>}
+                  {c.eventName && <span className="text-muted"> · {a.afterEvent} {c.eventSlug ? <Link href={`/${lang}/eventos/${c.eventSlug}`} className="font-medium hover:text-brand-hot text-brand-hot">{c.eventName}</Link> : c.eventName}</span>}
                 </span>
                 <span className="tabular-nums font-semibold">
                   {fmtRating(c.rating)}
-                  {delta !== null && delta !== 0 && <span className={`ml-2 text-xs font-medium ${delta > 0 ? "text-emerald-700" : "text-red-700"}`}>{delta > 0 ? "+" : ""}{delta.toFixed(1)}</span>}
+                  {delta !== null && delta !== 0 && <span className={`ml-2 text-xs font-medium ${delta > 0 ? "text-ok" : "text-danger"}`}>{delta > 0 ? "+" : ""}{delta.toFixed(1)}</span>}
                 </span>
               </li>
             );

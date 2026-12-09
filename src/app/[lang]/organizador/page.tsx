@@ -78,12 +78,12 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
           </div>
           {s.verified ? (
             <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-              <Link href={`/${lang}/organizador/eventos/nuevo`} data-testid="new-individual-event" className="rounded-full bg-brand px-4 py-3 text-center text-sm font-medium text-white hover:bg-brand-hot">{t.org.newEvent}</Link>
-              <Link href={`/${lang}/organizador/series/nueva`} className="rounded-full bg-sand px-4 py-3 text-center text-sm font-medium hover:bg-line">{t.org.newSeries}</Link>
+              <Link href={`/${lang}/organizador/eventos/nuevo`} data-testid="new-individual-event" className="btn btn-brand">{t.org.newEvent}</Link>
+              <Link href={`/${lang}/organizador/series/nueva`} className="btn btn-secondary">{t.org.newSeries}</Link>
             </div>
           ) : <p className="self-start rounded-full bg-sand px-5 py-2.5 text-sm font-medium text-muted">{t.org.newEvent}</p>}
         </div>
-        {s.verified && !overview && <p role="alert" className="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{t.org.overview.loadError}</p>}
+        {s.verified && !overview && <p role="alert" className="notice notice-error mt-4">{t.org.overview.loadError}</p>}
         {STRIPE_ENABLED && <StripeConnectButton lang={lang} {...t.org.stripe} />}
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
@@ -105,19 +105,19 @@ async function Panel({ s, lang, t, welcome, deleted, seriesDeleted, verified, ar
           ))}
         </nav>
         {tab === "series" ? (
-          series === null ? <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{t.org.overview.loadError}</p>
+          series === null ? <p role="alert" className="notice notice-error mt-3">{t.org.overview.loadError}</p>
             : total === 0 ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{series.length === 0 ? t.org.series.none : query ? t.home.searchEmpty(query) : t.org.arenas.filter.empty}</p>
               : <OrgSeries items={seriesInArena.slice(0, shownCount)} lang={lang} t={t} />
         ) : list.length === 0
           ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{mine.length === 0 ? t.org.noEvents : inArena.length === 0 ? (query ? t.home.searchEmpty(query) : t.org.arenas.filter.empty) : o.tabEmpty}</p>
           : <OrgEvents events={list.slice(0, shownCount)} info={info} lang={lang} t={t} liveIds={liveIds} />}
         {total > shownCount && (
-          <div className="mt-4 text-center"><Link href={href({ n: String(shownCount + ORG_PAGE_SIZE) })} scroll={false} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-6 text-sm font-medium hover:border-ink">{t.people.loadMore}</Link></div>
+          <div className="mt-4 text-center"><Link href={href({ n: String(shownCount + ORG_PAGE_SIZE) })} scroll={false} className="btn btn-outline">{t.people.loadMore}</Link></div>
         )}
 
         {/* La app local se consulta de vez en cuando: va como enlace al final (KIN-761). Su página vuelve a comprobar el permiso. */}
         <div className="mt-6">
-          <Link href={`/${lang}/organizador/app`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-ink">{t.nav.localApp}<span aria-hidden>›</span></Link>
+          <Link href={`/${lang}/organizador/app`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-ink">{t.nav.localApp}</Link>
         </div>
         {s.verified && s.license === "valid" && s.licenseUntil && <p className="mt-1 text-xs text-muted">{t.org.license.validUntil} {fmtDate(s.licenseUntil.slice(0, 10), lang)}</p>}
       </div>

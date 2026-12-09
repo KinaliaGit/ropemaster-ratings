@@ -55,7 +55,7 @@ export function EnrolledList({ slug, lang, initial, next: initialNext, labels }:
       ))}
       {next !== null && (
         <div className="mt-6 text-center">
-          <button onClick={loadMore} disabled={loading} className="rounded-full border border-line bg-white px-6 py-2.5 text-sm font-medium transition hover:border-ink disabled:opacity-60">{labels.loadMore}</button>
+          <button onClick={loadMore} disabled={loading} className="btn btn-outline">{labels.loadMore}</button>
           {failed && <p className="mt-3 text-sm text-muted">{labels.loadError}</p>}
         </div>
       )}

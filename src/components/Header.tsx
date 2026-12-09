@@ -19,7 +19,7 @@ async function Account({ lang, t }: { lang: Lang; t: Dict }) {
   const s = await getSession();
   if (!s) return (
     <div className="flex items-center gap-2">
-      <Link href={`/${lang}/entrar`} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-ink px-4 text-sm font-medium text-white transition hover:bg-brand-hot sm:min-h-0 sm:py-2">
+      <Link href={`/${lang}/entrar`} className="btn btn-primary sm:min-h-0 sm:py-2">
         <span className="sm:hidden">{t.nav.signIn}</span><span className="hidden sm:inline">{t.nav.signInOrUp}</span>
       </Link>
       <GuestMenu label={t.nav.menu} items={publicItems(lang, t).map(({ href, label }) => ({ href, label }))} />
@@ -71,7 +71,7 @@ function barItems(lang: Lang, t: Dict, organizer: boolean): NavItem[] {
   if (!organizer) return publicItems(lang, t);
   const base = `/${lang}/organizador`;
   return [
-    { href: base, label: t.nav.panel, except: [`${base}/pagos`] },
+    { href: base, label: t.nav.panel, except: [`${base}/pagos`, `${base}/participantes`] },
     { href: `/${lang}`, label: t.nav.events, exact: true }, // la portada pública de eventos
     publicItems(lang, t)[1], // Series: el listado público (la administración de series sigue siendo una pestaña del panel)
     publicItems(lang, t)[2], // Participantes: el mismo directorio que ve todo el mundo, con la info de cada lazador

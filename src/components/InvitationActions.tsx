@@ -38,7 +38,7 @@ export function InvitationActions({ lang, item, l, compact = false, onDone }: { 
         <button type="button" onClick={decline} disabled={busy} data-testid={`invite-decline-${item.slug}`}
           className={`inline-flex items-center justify-center rounded-full font-medium text-muted transition hover:text-ink disabled:opacity-60 ${size}`}>{busy ? l.declining : l.decline}</button>
       </div>
-      {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
     </div>
   );
 }

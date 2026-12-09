@@ -25,7 +25,7 @@ export function RopeMasterPromo({ lang, t }: { lang: Lang; t: Dict }) {
         ))}
       </ul>
       <div className="relative mt-10 flex flex-wrap items-center gap-3">
-        <a href={productUrl(lang)} target="_blank" rel="noopener noreferrer" className="rounded-full bg-brand px-6 py-3 text-sm font-medium text-white transition hover:bg-brand-hot">{p.learn} ↗</a>
+        <a href={productUrl(lang)} target="_blank" rel="noopener noreferrer" className="btn btn-brand">{p.learn} ↗</a>
         <a href={licensesUrl(lang)} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/30 px-6 py-3 text-sm font-medium transition hover:border-white">{p.licenses}</a>
         <span className="text-sm text-white/55">{p.sync}</span>
       </div>

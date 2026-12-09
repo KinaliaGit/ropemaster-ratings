@@ -16,8 +16,8 @@ export function ArenaFields({ arenas, labels: l, initial, invalid = false, descr
   const chosen = arenas.find((a) => a.id === sel);
   // KIN-774: el formulario de eventos marca la arena con borde rojo cuando el servidor la rechaza.
   // KIN-834: la arena es obligatoria; la misma marca que los demás campos obligatorios del formulario.
-  const req = <span aria-hidden className="ml-0.5 text-red-700">*</span>;
-  const input = invalid ? base.replace("border-line", "border-red-600") : base;
+  const req = <span aria-hidden className="ml-0.5 text-danger">*</span>;
+  const input = invalid ? base.replace("border-line", "border-danger") : base;
   const a11y = { "aria-invalid": invalid || undefined, "aria-describedby": invalid ? describedBy : undefined };
   return (
     <div className="space-y-4" data-testid="arena-fields">

@@ -13,7 +13,7 @@ const EVENT = "e0000000-0000-0000-0000-0000000000e1";
 // Las filas tal como las entrega la función de la base (app_organizer_events): de aquí sale el ejemplo del contrato.
 const dbRow = () => ({
   id: EVENT, slug: "rodeo-norte-2026", name: "Rodeo Norte 2026", event_date: "2026-12-06", city: "Monterrey", venue: "Lienzo Charro del Norte",
-  description: "Rodeo de fin de año, lazo en equipo.", disciplines: ["lazo"], capacity: 100, capacity_headers: 60, capacity_heelers: 40, visibility: "publico", max_roper_rating: 6.5, draw_type: "lazada_sorteada", lazada_shots_per_package: 3, max_team_rating: 12.5, rounds: 4, short_go: true, event_time: "10:00:00", series: example.events[0].series, arena: example.events[0].arena, status: "publicado", changed_at: "2026-11-05T18:30:00+00:00",
+  description: "Rodeo de fin de año, lazo en equipo.", disciplines: ["lazo"], capacity: 100, capacity_headers: 60, capacity_heelers: 40, visibility: "publico", max_roper_rating: 6.5, draw_type: "lazada_sorteada", lazada_shots_per_package: 3, lazada_allowed_halves: [2, 4, 6], max_team_rating: 12.5, rounds: 4, short_go: true, event_time: "10:00:00", series: example.events[0].series, arena: example.events[0].arena, status: "publicado", changed_at: "2026-11-05T18:30:00+00:00",
   categories: example.events[0].categories,
   registrations: example.events[0].registrations,
   waitlist: example.events[0].waitlist.map((w) => { const row = { ...w }; delete row.position; return row; }), // la ruta la agrega; `position` lo calcula buildEventsPage
@@ -43,9 +43,9 @@ test("el ejemplo cumple el contrato: tipos, enums, centavos enteros y fechas ISO
       assert.ok(Number.isInteger(r.packages) && r.packages >= 1 && r.packages <= 99, "packages es un entero de 1 a 99");
       assert.ok(r.packages === 1 || event.draw_type === "lazada_sorteada", "más de un paquete solo en Lazada Sorteada");
       const fee = event.categories.find((c) => c.id === r.category_id).fee_cents;
-      if (r.payment_status !== "reembolsado") assert.equal(r.amount_cents, fee * r.packages, "el monto es costo * paquetes");
+      if (r.payment_status !== "reembolsado") assert.equal(r.amount_cents, Math.ceil(fee * r.package_halves / 2), "el monto es costo * medios paquetes / 2"); assert.equal(r.packages, Math.ceil(r.package_halves / 2), "packages va redondeado hacia arriba");
       assert.ok(event.categories.some((c) => c.id === r.category_id && c.name === r.category), "la categoría de la inscripción existe en el evento");
-      assert.deepEqual(Object.keys(r).sort(), ["amount_cents", "category", "category_id", "id", "name", "packages", "payment_method", "payment_status", "role", "roper_global_id"],
+      assert.deepEqual(Object.keys(r).sort(), ["amount_cents", "category", "category_id", "id", "name", "package_halves", "packages", "payment_method", "payment_status", "role", "roper_global_id"],
         "ni correo ni celular ni ids de cuenta");
     }
   }
@@ -139,7 +139,7 @@ test("la lista de espera (KIN-726) viaja aparte de los inscritos, en orden, con 
   assert.equal(event.waitlist.length, 2);
   assert.deepEqual(event.waitlist.map((w) => w.position), [1, 2]);
   for (const w of event.waitlist) {
-    assert.deepEqual(Object.keys(w).sort(), ["category", "category_id", "id", "joined_at", "name", "packages", "position", "role", "roper_global_id"]);
+    assert.deepEqual(Object.keys(w).sort(), ["category", "category_id", "id", "joined_at", "name", "package_halves", "packages", "position", "role", "roper_global_id"]);
     assert.ok(w.role === null || ["header", "heeler"].includes(w.role));
     assert.ok(Number.isInteger(w.packages) && w.packages >= 1 && w.packages <= 99);
     assert.match(w.joined_at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);

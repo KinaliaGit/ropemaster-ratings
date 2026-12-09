@@ -118,16 +118,16 @@ export type EventRegistration = { id: string; roperId: string; name: string; cat
 export async function listEventRegistrations(eventUuid: string): Promise<EventRegistration[]> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.from("registrations")
-    .select("id, roper_id, payment_status, payment_method, amount_cents, role, packages, event_categories(name), ropers!roper_id(full_name)")
+    .select("id, roper_id, payment_status, payment_method, amount_cents, role, packages, package_halves, event_categories(name), ropers!roper_id(full_name)")
     .eq("event_id", eventUuid).order("created_at", { ascending: true });
   if (error) throw new Error(`No se pudieron leer los inscritos: ${error.message}`);
-  type Row = { id: string; roper_id: string; payment_status: string; payment_method: string | null; amount_cents: number; role: string | null; packages: number; event_categories: { name: string } | null; ropers: { full_name: string } | null };
+  type Row = { id: string; roper_id: string; payment_status: string; payment_method: string | null; amount_cents: number; role: string | null; packages: number; package_halves: number | null; event_categories: { name: string } | null; ropers: { full_name: string } | null };
   const rows = data as unknown as Row[];
   const ids = [...new Set(rows.map((r) => r.roper_id))];
   const { data: contacts } = ids.length ? await supabase.from("roper_contacts").select("roper_id, email").in("roper_id", ids) : { data: [] };
   const emails = new Map((contacts ?? []).map((c) => [c.roper_id, c.email]));
   return rows.map((r) => ({
-    id: r.id, roperId: r.roper_id, name: r.ropers?.full_name ?? "—", category: r.event_categories?.name ?? "", role: r.role, packages: r.packages ?? 1,
+    id: r.id, roperId: r.roper_id, name: r.ropers?.full_name ?? "—", category: r.event_categories?.name ?? "", role: r.role, packages: (r.package_halves ?? (r.packages ?? 1) * 2) / 2, // KIN-890: con medios paquetes puede ser 1.5
     paymentStatus: r.payment_status, paymentMethod: r.payment_method, amountCents: r.amount_cents, email: emails.get(r.roper_id) ?? null,
   }));
 }
@@ -185,16 +185,16 @@ export type EventWaitlistEntry = { id: string; roperId: string; place: number; n
 export async function listEventWaitlist(eventUuid: string): Promise<EventWaitlistEntry[]> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.from("event_waitlist")
-    .select("id, roper_id, role, packages, created_at, event_categories(name), ropers(full_name)")
+    .select("id, roper_id, role, packages, package_halves, created_at, event_categories(name), ropers(full_name)")
     .eq("event_id", eventUuid).order("created_at", { ascending: true }).order("id", { ascending: true });
   if (error) throw new Error(`No se pudo leer la lista de espera: ${error.message}`);
-  type Row = { id: string; roper_id: string; role: string | null; packages: number; created_at: string; event_categories: { name: string } | null; ropers: { full_name: string } | null };
+  type Row = { id: string; roper_id: string; role: string | null; packages: number; package_halves: number | null; created_at: string; event_categories: { name: string } | null; ropers: { full_name: string } | null };
   const rows = data as unknown as Row[];
   const ids = [...new Set(rows.map((r) => r.roper_id))];
   const { data: contacts } = ids.length ? await supabase.from("roper_contacts").select("roper_id, email").in("roper_id", ids) : { data: [] };
   const emails = new Map((contacts ?? []).map((c) => [c.roper_id, c.email]));
   return rows.map((r, i) => ({
-    id: r.id, roperId: r.roper_id, place: i + 1, name: r.ropers?.full_name ?? "—", category: r.event_categories?.name ?? "", role: r.role, packages: r.packages,
+    id: r.id, roperId: r.roper_id, place: i + 1, name: r.ropers?.full_name ?? "—", category: r.event_categories?.name ?? "", role: r.role, packages: (r.package_halves ?? r.packages * 2) / 2,
     joinedAt: r.created_at, email: emails.get(r.roper_id) ?? null,
   }));
 }

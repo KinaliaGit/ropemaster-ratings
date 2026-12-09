@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { mxn, type Lang } from "@/lib/format";
 import { enrollPackages, type EnrollRole } from "@/lib/enroll-packages";
+import { defaultHalves, halvesLabel } from "@/lib/package-choices";
 
 type Labels = {
   roleTitle: string; roleHint: string; header: string; heeler: string; both: string; marked: string;
@@ -15,13 +16,19 @@ type Labels = {
 //  * Ambos ("los dos"): los paquetes de cada lado POR SEPARADO (`packages_header` y `packages_heeler`, de 0 a 99, al menos 1 en total). Cada lado con
 //    paquetes es una inscripción con su lugar en el cupo.
 // El resumen (paquetes, tiros y total a pagar) sigue a la categoría marcada en el mismo formulario; es solo informativo: el monto lo calcula la base.
-export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, defaultRole, markedRole, labels }: {
-  lang: Lang; categories: { id: string; fee: number }[]; shotsPerPackage: number | null; defaultRole: "header" | "heeler"; markedRole: "header" | "heeler" | null; labels: Labels;
+// KIN-890: con una lista de cantidades en venta (`offered`, en medios paquetes: 2 = un paquete) NO hay campo numérico: la persona escoge con botones solo
+// entre esas cantidades (viene marcado un paquete si se vende) y por lado en «Ambos» (con 0 para no correr de ese lado). Sin lista sigue el número entero de siempre.
+export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, offered, defaultRole, markedRole, labels }: {
+  lang: Lang; categories: { id: string; fee: number }[]; shotsPerPackage: number | null; offered: number[] | null; defaultRole: "header" | "heeler"; markedRole: "header" | "heeler" | null; labels: Labels;
 }) {
   const [role, setRole] = useState<EnrollRole>(defaultRole);
   const [single, setSingle] = useState("1");
   const [header, setHeader] = useState("1");
   const [heeler, setHeeler] = useState("1");
+  const startHalves = offered ? String(defaultHalves(offered)) : "2";
+  const [singleH, setSingleH] = useState(startHalves);
+  const [headerH, setHeaderH] = useState(startHalves);
+  const [heelerH, setHeelerH] = useState(startHalves);
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
   const root = useRef<HTMLDivElement>(null);
 
@@ -37,12 +44,29 @@ export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, defau
 
   const p = enrollPackages(role, { single, header, heeler });
   const fee = categories.find((c) => c.id === categoryId)?.fee ?? categories[0]?.fee ?? 0;
-  const shots = shotsPerPackage === null ? null : p.total * shotsPerPackage;
+  // Total en medios paquetes: con lista sale de los botones; sin lista, del número entero (el doble).
+  const totalHalves = offered ? (role === "both" ? Number(headerH) + Number(heelerH) : Number(singleH)) : p.total * 2;
+  const valid = offered ? totalHalves >= 1 : p.valid;
+  const shots = shotsPerPackage === null ? null : (totalHalves * shotsPerPackage) / 2;
   const hint = (text: string) => text.replace("{shots}", shotsPerPackage === null ? "—" : String(shotsPerPackage));
   const field = (name: string, label: string, value: string, set: (v: string) => void, min: number) => (
     <label className="block text-sm font-medium">{label}
       <input name={name} type="number" required min={min} max={99} step={1} value={value} onChange={(e) => set(e.target.value)} inputMode="numeric" className="mt-1 w-28 rounded-xl border border-line bg-white px-3 py-2 tabular-nums outline-none focus:border-ink" />
     </label>
+  );
+  // Botones (radios con forma de botón) con las cantidades en venta; `zero` agrega «0» para el lado que no corre.
+  const choice = (name: string, label: string, value: string, set: (v: string) => void, zero: boolean) => (
+    <fieldset className="min-w-0" data-testid={`choices-${name}`}>
+      <legend className="text-sm font-medium">{label}</legend>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {[...(zero ? [0] : []), ...(offered ?? [])].map((h) => (
+          <label key={h} className="cursor-pointer rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium tabular-nums has-checked:border-ink has-checked:bg-sand">
+            <input type="radio" name={name} value={h} required checked={value === String(h)} onChange={() => set(String(h))} className="sr-only" />
+            {halvesLabel(h)}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
   const roleName = (r: EnrollRole) => (r === "both" ? labels.both : r === "header" ? labels.header : labels.heeler);
   return (
@@ -60,22 +84,29 @@ export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, defau
       </fieldset>
       {role === "both" ? (
         <div className="space-y-3" data-testid="packages-by-side">
-          <div className="flex flex-wrap gap-4">
-            {field("packages_header", labels.packagesHeader, header, setHeader, 0)}
-            {field("packages_heeler", labels.packagesHeeler, heeler, setHeeler, 0)}
-          </div>
+          {offered ? (
+            <div className="flex flex-wrap gap-5">
+              {choice("halves_header", labels.packagesHeader, headerH, setHeaderH, true)}
+              {choice("halves_heeler", labels.packagesHeeler, heelerH, setHeelerH, true)}
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-4">
+              {field("packages_header", labels.packagesHeader, header, setHeader, 0)}
+              {field("packages_heeler", labels.packagesHeeler, heeler, setHeeler, 0)}
+            </div>
+          )}
           <p className="text-xs text-muted">{hint(labels.sidesHint)}</p>
-          {!p.valid && <p role="alert" className="text-xs font-medium text-red-800">{labels.needOne}</p>}
+          {!valid && <p role="alert" className="text-xs font-medium text-red-800">{labels.needOne}</p>}
         </div>
       ) : (
         <div className="space-y-1" data-testid="packages-single">
-          {field("packages", labels.packages, single, setSingle, 1)}
+          {offered ? choice("halves", labels.packages, singleH, setSingleH, false) : field("packages", labels.packages, single, setSingle, 1)}
           <p className="text-xs text-muted">{hint(labels.packagesHint)}</p>
         </div>
       )}
       <p aria-live="polite" className="rounded-xl bg-sand p-3 text-sm" data-testid="packages-total">
         <span className="font-medium">{labels.total}: </span>
-        <span className="tabular-nums">{p.total} {p.total === 1 ? labels.package : labels.packagesWord}{shots === null ? "" : ` · ${shots} ${shots === 1 ? labels.shot : labels.shots}`} · {mxn(fee * p.total, lang)}</span>
+        <span className="tabular-nums">{halvesLabel(totalHalves)} {totalHalves === 2 ? labels.package : labels.packagesWord}{shots === null ? "" : ` · ${shots} ${shots === 1 ? labels.shot : labels.shots}`} · {mxn((fee * totalHalves) / 2, lang)}</span>
       </p>
     </div>
   );

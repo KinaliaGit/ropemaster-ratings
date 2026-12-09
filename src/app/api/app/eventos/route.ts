@@ -59,16 +59,17 @@ export async function GET(request: Request) {
     if (page.length > 0) {
       const { data: extras, error: extrasError } = await db
         .from("events")
-        .select("id, visibility, max_roper_rating, draw_type, lazada_shots_per_package, max_team_rating, rounds, short_go, event_time, capacity_headers, capacity_heelers, series:event_series(id, slug, name, start_date, end_date), arena:arenas(id, name, city)")
+        .select("id, visibility, max_roper_rating, draw_type, lazada_shots_per_package, lazada_allowed_halves, max_team_rating, rounds, short_go, event_time, capacity_headers, capacity_heelers, series:event_series(id, slug, name, start_date, end_date), arena:arenas(id, name, city)")
         .in("id", page.map((row) => row.id));
       if (extrasError) return unavailable();
-      const byId = new Map((extras ?? []).map((row) => [row.id as string, row as unknown as Pick<EventRow, "visibility" | "max_roper_rating" | "draw_type" | "lazada_shots_per_package" | "max_team_rating" | "rounds" | "short_go" | "event_time" | "capacity_headers" | "capacity_heelers"> & { series: EventSeriesRef | null; arena: EventArenaRef | null }]));
+      const byId = new Map((extras ?? []).map((row) => [row.id as string, row as unknown as Pick<EventRow, "visibility" | "max_roper_rating" | "draw_type" | "lazada_shots_per_package" | "lazada_allowed_halves" | "max_team_rating" | "rounds" | "short_go" | "event_time" | "capacity_headers" | "capacity_heelers"> & { series: EventSeriesRef | null; arena: EventArenaRef | null }]));
       for (const row of page) {
         const extra = byId.get(row.id);
         row.visibility = extra?.visibility === "privado" ? "privado" : "publico";
         row.max_roper_rating = extra?.max_roper_rating ?? null;
         row.draw_type = extra?.draw_type ?? "round_robin";
         row.lazada_shots_per_package = extra?.lazada_shots_per_package ?? null;
+        row.lazada_allowed_halves = extra?.lazada_allowed_halves ?? null;
         row.max_team_rating = extra?.max_team_rating ?? null;
         row.rounds = extra?.rounds ?? null;
         row.short_go = extra?.short_go ?? true;
@@ -84,12 +85,12 @@ export async function GET(request: Request) {
     if (page.length > 0) {
       const { data: waiting, error: waitingError } = await db
         .from("event_waitlist")
-        .select("id, event_id, category_id, role, packages, created_at, event_categories(name), ropers(id, full_name, merged_into)")
+        .select("id, event_id, category_id, role, packages, package_halves, created_at, event_categories(name), ropers(id, full_name, merged_into)")
         .in("event_id", page.map((row) => row.id))
         .order("created_at", { ascending: true })
         .order("id", { ascending: true });
       if (waitingError) return unavailable();
-      type WaitingRow = { id: string; event_id: string; category_id: string | null; role: "header" | "heeler" | null; packages: number; created_at: string; event_categories: { name: string } | null; ropers: { id: string; full_name: string; merged_into: string | null } | null };
+      type WaitingRow = { id: string; event_id: string; category_id: string | null; role: "header" | "heeler" | null; packages: number; package_halves: number | null; created_at: string; event_categories: { name: string } | null; ropers: { id: string; full_name: string; merged_into: string | null } | null };
       const list = (waiting ?? []) as unknown as WaitingRow[];
       const mergedIds = [...new Set(list.map((w) => w.ropers?.merged_into).filter((id): id is string => !!id))];
       const canon = new Map<string, string>();
@@ -104,11 +105,18 @@ export async function GET(request: Request) {
         const global = w.ropers.merged_into ?? w.ropers.id;
         const entry: WaitlistRow = {
           id: w.id, roper_global_id: global, name: (w.ropers.merged_into ? canon.get(w.ropers.merged_into) : null) ?? w.ropers.full_name, category_id: w.category_id,
-          category: w.event_categories?.name ?? null, role: w.role, packages: w.packages, joined_at: w.created_at,
+          category: w.event_categories?.name ?? null, role: w.role, packages: w.packages, package_halves: w.package_halves, joined_at: w.created_at,
         };
         byEvent.set(w.event_id, [...(byEvent.get(w.event_id) ?? []), entry]);
       }
       for (const row of page) row.waitlist = byEvent.get(row.id) ?? [];
+    }
+    // Medios paquetes de las inscripciones (KIN-890), también aparte de la función SQL: solo las filas con medios; el resto se entiende `packages * 2`.
+    if (page.length > 0) {
+      const { data: halves, error: halvesError } = await db.from("registrations").select("id, package_halves").in("event_id", page.map((row) => row.id)).not("package_halves", "is", null);
+      if (halvesError) return unavailable();
+      const halvesById = new Map((halves ?? []).map((h) => [h.id as string, Number(h.package_halves)]));
+      for (const row of page) for (const r of row.registrations ?? []) r.package_halves = halvesById.get(r.id) ?? null;
     }
     return json(buildEventsPage(rows, auth.organizer, snapshot));
   } catch {

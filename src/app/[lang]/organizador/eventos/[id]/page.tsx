@@ -45,6 +45,7 @@ import { fmtDate, mxn } from "@/lib/format";
 import { formatRounds } from "@/lib/event-rounds";
 import { fmtEnrolled, hasCapacityLimit, roomBlock } from "@/lib/event-capacity";
 import { getDictionary, resolveLang } from "@/lib/i18n";
+import { halvesLabel } from "@/lib/package-choices";
 
 type ManageProps = { s: Session; id: string; lang: Lang; t: Dict; justCreated: "publicado" | "borrador" | null; justCreatedPrivate: boolean; justEdited: boolean; pagoError: boolean; sacado: string | null; espera: string | null; missing: MissingField[]; borrarError: string | null; shareUrl: string; stateLabel: Record<string, string>; tab: "inscritos" | "en-vivo" | "resultados"; vista: "equipos" | "individual" };
 
@@ -126,7 +127,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const packagesText = (n: number) => {
     if (e.drawType !== "lazada_sorteada") return "";
     const shots = e.lazadaShotsPerPackage === null ? null : n * e.lazadaShotsPerPackage;
-    return `${n} ${n === 1 ? t.people.packageOne : t.people.packageMany}${shots === null ? "" : ` (${shots} ${shots === 1 ? t.people.shotOne : t.people.shotMany})`}`;
+    return `${halvesLabel(Math.round(n * 2))} ${n === 1 ? t.people.packageOne : t.people.packageMany}${shots === null ? "" : ` (${shots} ${shots === 1 ? t.people.shotOne : t.people.shotMany})`}`;
   };
   // `scope` (KIN-842): con quien tiene dos inscripciones (Ambos) cada botón dice de cuál rol saca, para que quede claro que afecta solo a ese rol.
   const removeButton = (r: Reg, scope = false) => (e.status !== "finalizado" && (
@@ -363,7 +364,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                           <td className="whitespace-nowrap py-2 pr-4">{manyCategories ? <>{r.category}{r.role && <p className="text-xs text-muted">{roleText(r)}</p>}</> : roleText(r) || "–"}</td>
                           {e.drawType === "lazada_sorteada" && (
                             <td className="whitespace-nowrap py-2 pr-4 tabular-nums" data-testid="row-packages">
-                              <span className="font-semibold">{r.packages}</span>
+                              <span className="font-semibold">{halvesLabel(Math.round(r.packages * 2))}</span>
                               {e.lazadaShotsPerPackage !== null && <span className="text-xs text-muted"> · {r.packages * e.lazadaShotsPerPackage} {r.packages * e.lazadaShotsPerPackage === 1 ? t.people.shotOne : t.people.shotMany}</span>}
                             </td>
                           )}
@@ -385,7 +386,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                           </td>
                           {e.drawType === "lazada_sorteada" && (
                             <td className="whitespace-nowrap py-2 pr-4 tabular-nums" data-testid="row-packages">
-                              <p className="font-semibold">{g.packages}</p>
+                              <p className="font-semibold">{halvesLabel(Math.round(g.packages * 2))}</p>
                               {g.regs.map((x) => <div key={x.id} className={`${line} text-xs text-muted`}>{packagesText(x.packages)}</div>)}
                             </td>
                           )}
@@ -417,7 +418,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
                       <div key={w.id} data-row={w.id} className="flex flex-wrap items-center justify-between gap-3 p-4 [&[hidden]]:hidden">
                         <div className="min-w-[14rem] flex-1">
                           <p><span className="mr-2 rounded-full bg-sand px-2 py-0.5 text-xs font-medium tabular-nums" title={wl.place}>#{w.place}</span><Link href={`/${lang}/participantes/${w.roperId}`} className="-my-1.5 inline-block py-1.5 font-semibold hover:text-brand-hot">{w.name}</Link></p>
-                          <p className="mt-0.5 text-sm text-muted">{w.category}{w.role ? ` · ${t.roles[w.role as "header" | "heeler"]}` : ""}{e.drawType === "lazada_sorteada" ? ` · ${w.packages} ${t.enroll.packages.toLowerCase()}` : ""}{w.email ? ` · ${w.email}` : ""} · {wl.joined} {fmtDate(w.joinedAt.slice(0, 10), lang)}</p>
+                          <p className="mt-0.5 text-sm text-muted">{w.category}{w.role ? ` · ${t.roles[w.role as "header" | "heeler"]}` : ""}{e.drawType === "lazada_sorteada" ? ` · ${halvesLabel(Math.round(w.packages * 2))} ${t.enroll.packages.toLowerCase()}` : ""}{w.email ? ` · ${w.email}` : ""} · {wl.joined} {fmtDate(w.joinedAt.slice(0, 10), lang)}</p>
                         </div>
                         {e.status === "publicado" && (
                           <div className="flex items-center gap-2">

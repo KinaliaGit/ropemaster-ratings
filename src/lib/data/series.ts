@@ -29,8 +29,19 @@ export async function getPublicSeries(slug: string): Promise<{ series: SeriesIte
   if (error) throw new Error(`No se pudo leer la serie: ${error.message}`);
   if (!data) return null;
   const events = (await listPublicEvents()).filter((e) => e.series?.slug === slug).sort(byDate);
-  if (events.length === 0) return null; // sin eventos visibles no hay página pública
+  // KIN-891: puede no haber eventos públicos; la página decide si hay algo que mostrar (públicos o privados visibles para quien visita).
   return { series: toItem(data as Row), events };
+}
+
+/**
+ * KIN-891: la serie vista con la sesión de quien visita, sin caché. La base solo la deja leer si esa persona ve algún evento suyo
+ * (la política «series visibles» aplica las reglas de `events`), así que sirve para una serie cuyos eventos son todos privados.
+ */
+export async function getSeriesRowForViewer(slug: string): Promise<SeriesItem | null> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.from("event_series").select(COLUMNS).eq("slug", slug).maybeSingle();
+  if (error) throw new Error(`No se pudo leer la serie: ${error.message}`);
+  return data ? toItem(data as Row) : null;
 }
 
 /** KIN-867: todas las series con algún evento visible para el público, con esos eventos. Solo ve lo que ve la llave anónima: nada privado ni borradores. */

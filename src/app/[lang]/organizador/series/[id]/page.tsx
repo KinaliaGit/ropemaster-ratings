@@ -21,7 +21,8 @@ import { matchesEvent, parseSearch } from "@/lib/search";
 import { paginate, parsePage } from "@/lib/pagination";
 import { countSeriesEvents, filterSeriesEvents, SERIES_EVENTS_PAGE_SIZE, SERIES_EVENT_FILTERS, type SeriesEventFilter } from "@/lib/series-events-list";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
-import { eventPhase, fmtDeadline } from "@/lib/event-time";
+import { eventPhase, fmtDeadline, hasEventPassed, statusByDate } from "@/lib/event-time";
+import { sortSeriesEvents } from "@/lib/series-groups";
 import { fmtDate } from "@/lib/format";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 import type { Session } from "@/lib/session";
@@ -46,7 +47,10 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
   // Un organizador solo gestiona sus propias series (la base además lo impone).
   const found = await getOrganizerSeries(s.id, id);
   if (!found) notFound();
-  const { series: x, template, events } = found;
+  const { series: x, template } = found;
+  // KIN-891: mismo orden que la página pública de la serie: primero lo que falta (el más cercano) y después lo que ya terminó (el más reciente).
+  // Aquí también hay borradores: uno con la fecha ya pasada cuenta como terminado.
+  const events = sortSeriesEvents(found.events, (e) => statusByDate(e) === "finalizado" || hasEventPassed(e));
   const m = t.org.series, ev = m.ev;
   const invitees = await listSeriesInvitees(x.uuid);
   const inviteeCounts = countInvitees(invitees);

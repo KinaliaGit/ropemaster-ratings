@@ -160,7 +160,7 @@ export function EventInvitations({ eventId, lang, rows, l, pager }: { eventId: s
         </div>
         {suggestNote && <p role="status" className="mt-1 text-xs text-muted" data-testid="invite-suggest-note">{suggestNote}</p>}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-xl text-xs text-muted">{l.form.hint} {l.form.suggest.hint}</p>
+          <p className="max-w-xl text-xs text-muted">{l.form.hint}</p>
           <button disabled={busy || raw.trim() === ""} data-testid="invite-submit" className="min-h-10 rounded-full bg-ink px-5 text-sm font-medium text-white transition hover:bg-brand-hot disabled:opacity-60">{busy ? l.form.sending : l.form.submit}</button>
         </div>
       </form>

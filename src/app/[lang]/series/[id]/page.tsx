@@ -65,7 +65,7 @@ async function SerieInner({ params }: { params: PageProps<"/[lang]/series/[id]">
       <BackLink href={`/${lang}/series`}>{t.series.list.back}</BackLink>
       <p className="label mt-2">{t.series.label}</p>
       <h1 className="mt-1 text-3xl font-semibold sm:text-4xl">{x.name}</h1>
-      <p className="mt-2 text-muted">{t.series.dates} {fmtDate(x.startDate, lang)} {t.series.to} {fmtDate(x.endDate, lang)} · <span className="tabular-nums">{total}</span> {t.series.eventsCount}</p>
+      <p className="mt-2 text-muted">{t.series.dates} {fmtDate(x.startDate, lang)} {t.series.to} {fmtDate(x.endDate, lang)} · <span className="tabular-nums">{total}</span> {total === 1 ? t.series.list.eventsOne : t.series.eventsCount}</p>
       {x.organizer && <p className="mt-1 text-sm text-muted">{t.series.organizedBy} {x.organizer}</p>}
       {x.description && <p className="mt-6 max-w-2xl whitespace-pre-line text-lg">{x.description}</p>}
 

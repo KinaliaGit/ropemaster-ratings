@@ -127,7 +127,7 @@ export async function deleteSeries(formData: FormData) {
   const seriesSlug = text(formData.get("slug"), 80);
   const session = await organizer(l);
   const back = (code: string) => redirect(`/${l}/organizador/series/${seriesSlug}?borrarError=${code}`);
-  if (!["borrar", "delete"].includes(text(formData.get("confirmWord"), 20).toLowerCase())) return back("confirm");
+  if (!["eliminar", "borrar", "delete"].includes(text(formData.get("confirmWord"), 20).toLowerCase())) return back("confirm");
   const supabase = await createServerSupabase();
   const found = await ownSeries(supabase, seriesSlug, session.id);
   if (!found) return back("not_found");

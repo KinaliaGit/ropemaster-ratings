@@ -83,7 +83,7 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
         {flags.nueva && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{m.created}</p>}
         {flags.editada && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{m.saved}</p>}
         {flags.evento && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.eventoGuardado}</p>}
-        {flags.agregados > 0 && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.agregados} {flags.agregados} {ev.msg.agregadosEnd}</p>}
+        {flags.agregados > 0 && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.agregados.replace("{n}", String(flags.agregados))}</p>}
         {flags.borrado && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.borrado}</p>}
         {flags.publicados && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{ev.msg.publicados}</p>}
         {flags.masivo === "ninguno" && <p role="status" className="mt-6 rounded-2xl bg-sand p-4 text-sm">{ev.msg.bulk.ninguno}</p>}
@@ -92,7 +92,7 @@ async function Manage({ s, id, lang, t, flags, shareUrl, list }: { s: Session; i
             {flags.ok} {(ev.msg.bulk as Record<string, string>)[flags.masivo] ?? ""}{flags.omitidos > 0 && <span className="font-normal">. {flags.omitidos} {ev.msg.bulk.skipped}</span>}
           </p>
         )}
-        {flags.incompletos > 0 && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{flags.incompletos} {ev.msg.incompletos}</p>}
+        {flags.incompletos > 0 && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{ev.msg.incompletos.replace("{n}", String(flags.incompletos))}</p>}
         {!template.city.trim() && <p role="status" data-testid="empty-template" className="mt-6 rounded-2xl bg-sand p-4 text-sm">{m.emptyTemplate} <Link href={`/${lang}/organizador/series/${x.id}/editar`} className="font-medium underline">{m.edit} →</Link></p>}
         {delError && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{delError}</p>}
 

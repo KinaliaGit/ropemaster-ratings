@@ -72,7 +72,7 @@ async function List({ lang, t, page, f }: { lang: Lang; t: Dict; page: number; f
                   <p className="font-semibold leading-snug">{c.name}</p>
                   {c.organizer && <p className="mt-0.5 text-sm text-muted">{t.series.organizedBy} {c.organizer}</p>}
                   <p className="mt-1 text-sm text-muted">
-                    <span className="tabular-nums">{c.eventsCount}</span> {t.series.eventsCount}
+                    <span className="tabular-nums">{c.eventsCount}</span> {c.eventsCount === 1 ? l.eventsOne : t.series.eventsCount}
                     {c.openCount > 0 && <>{" · "}<span className="tabular-nums">{c.openCount}</span> {l.openWord}</>}
                     {c.next && <>{" · "}{l.next}: {c.next.name}, {fmtDate(c.next.date, lang)}</>}
                   </p>
@@ -96,7 +96,6 @@ async function Inner({ props }: { props: PageProps<"/[lang]/series"> }) {
   return (
     <div className="page">
       <h1 className="text-2xl font-semibold sm:text-3xl">{t.series.list.title}</h1>
-      <p className="mt-2 text-muted">{t.series.list.subtitle}</p>
       <Controls lang={lang} t={t} f={f} />
       <List lang={lang} t={t} page={parsePage(sp.page)} f={f} />
     </div>

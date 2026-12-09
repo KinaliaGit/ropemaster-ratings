@@ -30,7 +30,6 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/arenas"> 
           <>
             <div className="page">
               <h1 className="text-3xl font-semibold">{a.title}</h1>
-              <p className="mt-1 max-w-2xl text-sm text-muted">{a.blurb}</p>
               {sp.agregada === "1" && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{a.added}</p>}
               {sp.borrada === "1" && <p role="status" className="mt-6 rounded-2xl bg-brand-soft p-4 text-sm font-medium">{a.deleteTitle} ✓</p>}
               {error && <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{(a.errors as Record<string, string>)[error] ?? a.errors.failed}</p>}
@@ -43,7 +42,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/organizador/arenas"> 
                     <Link key={x.id} href={`/${lang}/organizador/arenas/${x.id}`} className="card block p-5">
                       <p className="text-lg font-semibold leading-snug">{x.name}</p>
                       {x.city && <p className="mt-0.5 text-sm text-muted">{x.city}</p>}
-                      <p className="mt-3 text-sm"><span className="font-medium tabular-nums">{x.events}</span> {a.events} · <span className="font-medium tabular-nums">{x.series}</span> {a.series}</p>
+                      <p className="mt-3 text-sm"><span className="font-medium tabular-nums">{x.events}</span> {x.events === 1 ? a.eventsOne : a.events} · <span className="font-medium tabular-nums">{x.series}</span> {x.series === 1 ? a.seriesOne : a.series}</p>
                       <p className="mt-3 text-sm font-medium text-brand-hot">{a.open} →</p>
                     </Link>
                   ))}

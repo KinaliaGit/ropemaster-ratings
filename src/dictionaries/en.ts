@@ -221,7 +221,7 @@ export const en: Dict = {
       ringLabel: "collected", byEvent: "By event", complete: "Complete", paidOf: (a: number, b: number) => `${a} of ${b} paid`, missing: (m: string) => `${m} to go`,
       title: "Payments", blurb: "Expected, paid and who owes, by event.",
       expected: "Expected", collected: "Paid", pending: "Pending", events: "My events", noEvents: "There are no registrations with payments to show yet.", registered: "registrations", payments: "paid", pendings: "pending", open: "See who owes",
-      filters: "Filters", event: "Event", allEvents: "All events", status: "Status", statusPending: "Pending", statusPaid: "Paid", statusAll: "All", search: "Search by name", apply: "Filter", clear: "Clear filters",
+      filters: "Filters", event: "Event", allEvents: "All events", status: "Status", statusPending: "Pending", statusPaid: "Paid", statusAll: "All", search: "Search person by name", clear: "Clear filters",
       listTitle: "Who owes and who paid", empty: "Nothing to show with these filters.", showing: "Showing", of: "of", refine: "Narrow the filters to see the rest.",
       person: "Person", category: "Category", amount: "Amount", since: "Owed since", paidOn: "Paid on", method: "Method", action: "Action", eventCol: "Event", paidState: "Paid", pendingState: "Pending",
       loadError: "We couldn't load the payments. Try again.", unverified: "You need a valid license or an administrator's approval to see payments.",

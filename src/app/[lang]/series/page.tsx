@@ -44,8 +44,6 @@ function Controls({ lang, t, f }: { lang: Lang; t: Dict; f: SeriesFilter }) {
   );
 }
 
-const STATE_STYLE = { ongoing: "bg-brand-soft text-brand-hot", upcoming: "bg-sand text-ink", finished: "bg-sand text-muted" } as const;
-
 // KIN-867: el listado público de series. Solo lo que ve cualquier visitante: una serie sin eventos públicos no aparece.
 async function List({ lang, t, page, f }: { lang: Lang; t: Dict; page: number; f: SeriesFilter }) {
   // Los datos públicos se leen al atender la visita, no al compilar (así el build no necesita conectarse a la base).

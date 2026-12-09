@@ -1,4 +1,5 @@
 import { BackLink } from "@/components/BackLink";
+import { PickerMenu } from "@/components/PickerMenu";
 import { SearchInput } from "@/components/SearchInput";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -60,7 +61,6 @@ async function Content({ organizerId, lang, t, f, pagoError, done, shown, arena 
     const query = new URLSearchParams({ ...(arena ? { arena } : {}), ...extra }).toString();
     return `/${lang}/organizador/pagos${query ? `?${query}` : ""}`;
   };
-  const menuItem = (on: boolean) => `block rounded-xl px-3 py-2.5 text-sm ${on ? "bg-sand font-medium" : "hover:bg-sand"}`;
   const sum = inArena.reduce((a, x) => ({ expected: a.expected + x.expectedCents, paid: a.paid + x.paidCents, pending: a.pending + x.pendingCents, paidN: a.paidN + x.paidCount, pendingN: a.pendingN + x.pendingCount }), { expected: 0, paid: 0, pending: 0, paidN: 0, pendingN: 0 });
   // Redondeo hacia abajo: «100%» solo cuando de verdad no falta nada.
   const percent = sum.expected > 0 ? Math.floor((sum.paid / sum.expected) * 100) : 0;
@@ -72,12 +72,11 @@ async function Content({ organizerId, lang, t, f, pagoError, done, shown, arena 
   const alert = pagoError && <p role="alert" className="notice notice-error mt-4">{t.pay.error}</p>;
   const tabClass = (on: boolean) => `flex-1 whitespace-nowrap rounded-full px-1 py-2.5 text-center text-[13px] transition sm:text-sm ${on ? "bg-white font-medium shadow-[0_1px_3px_rgba(20,19,17,0.12)]" : "text-muted hover:text-ink"}`;
   const search = (
-    <form method="get" action={home} className="mt-3 flex items-center gap-1 rounded-full border border-line bg-white p-1 focus-within:border-ink" role="search" aria-label={p.filters}>
+    <form method="get" action={home} className="mt-3 flex items-center rounded-full border border-line bg-white p-1 focus-within:border-ink" role="search" aria-label={p.filters}>
       {detail && <input type="hidden" name="estado" value={f.status} />}{!detail && <input type="hidden" name="estado" value="todos" />}{f.event && <input type="hidden" name="evento" value={f.event} />}
       {/* Arena y pestaña viajan con la búsqueda para volver a ellas al vaciarla. */}
       {arena && <input type="hidden" name="arena" value={arena} />}{done && <input type="hidden" name="cobro" value="completos" />}
-      <SearchInput applied={f.q} maxLength={80} placeholder={p.search} aria-label={p.search} className="min-h-10 min-w-0 flex-1 bg-transparent pl-3 text-sm outline-none" />
-      <button className="btn btn-brand">{p.apply}</button>
+      <SearchInput applied={f.q} maxLength={80} placeholder={p.search} aria-label={p.search} autoComplete="off" enterKeyHint="search" className="min-h-10 min-w-0 flex-1 bg-transparent px-3 text-sm outline-none" />
     </form>
   );
   const bar = (paid: number, expected: number) => (
@@ -113,13 +112,9 @@ async function Content({ organizerId, lang, t, f, pagoError, done, shown, arena 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold">{p.byEvent}</h2>
           {(arenas.length > 1 || arena) && (
-            <details className="relative" data-testid="arena-filter">
-              <summary className="btn btn-outline btn-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">{arenas.find((a) => a.key === arena)?.name ?? t.org.arenas.filter.all}<svg aria-hidden viewBox="0 0 20 20" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 5 5 5-5" /></svg></summary>
-              <nav aria-label={t.org.arenas.filter.label} className="card absolute right-0 z-20 mt-1 max-h-72 w-64 overflow-y-auto p-1.5 shadow-[var(--shadow-pop)]">
-                <Link href={home} scroll={false} aria-current={!arena ? "page" : undefined} className={menuItem(!arena)}>{t.org.arenas.filter.all}</Link>
-                {arenas.map((a) => <Link key={a.key} href={`${home}?arena=${encodeURIComponent(a.key)}`} scroll={false} aria-current={arena === a.key ? "page" : undefined} className={menuItem(arena === a.key)}>{a.name}</Link>)}
-              </nav>
-            </details>
+            <PickerMenu key={arena} testId="arena-filter" search={{ placeholder: t.org.arenas.picker.search, none: t.org.arenas.picker.none }} label={t.org.arenas.filter.label}
+              value={arenas.find((a) => a.key === arena)?.name ?? t.org.arenas.filter.all} current={arena}
+              options={[{ key: "", name: t.org.arenas.filter.all }, ...arenas].map((a) => ({ key: a.key, name: a.name, href: a.key ? `${home}?arena=${encodeURIComponent(a.key)}` : home }))} />
           )}
         </div>
         {inArena.length === 0 ? <p className="mt-3 rounded-2xl bg-sand p-6 text-center text-muted">{totals.length === 0 ? p.noEvents : p.noneInArena}</p> : (

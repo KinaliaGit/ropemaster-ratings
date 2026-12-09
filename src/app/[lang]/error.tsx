@@ -19,7 +19,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
   return (
     <div className="page-narrow text-center">
       <p role="alert" className="text-muted">{t.message}</p>
-      <button type="button" onClick={() => startTransition(retry)} className="mt-6 min-h-11 rounded-full bg-ink px-6 text-sm font-medium text-white hover:bg-brand-hot">{t.retry}</button>
+      <button type="button" onClick={() => startTransition(retry)} className="btn btn-primary mt-6">{t.retry}</button>
     </div>
   );
 }

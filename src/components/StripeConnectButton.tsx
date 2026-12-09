@@ -14,7 +14,7 @@ export function StripeConnectButton({ lang, title, text, btn, opening }: Props) 
   return (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-brand-soft p-4">
       <p className="text-sm"><span className="font-semibold">{title}</span> {text}</p>
-      <button onClick={go} disabled={busy} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white hover:bg-brand-hot disabled:opacity-60">{busy ? opening : btn}</button>
+      <button onClick={go} disabled={busy} className="btn btn-primary">{busy ? opening : btn}</button>
     </div>
   );
 }

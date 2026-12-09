@@ -44,7 +44,7 @@ export function LiveBoard({ data, labels: l, embedded = false }: { data: LiveSna
     <>
       {!embedded && <>
       <div className="flex items-center justify-between gap-3 text-xs">
-        {phase === "live" ? <span className="inline-flex items-center gap-1.5 font-medium text-red-700"><span aria-hidden className="size-2 animate-pulse rounded-full bg-red-600 motion-reduce:animate-none" />{l.live}</span>
+        {phase === "live" ? <span className="inline-flex items-center gap-1.5 font-medium text-danger"><span aria-hidden className="size-2 animate-pulse rounded-full bg-danger motion-reduce:animate-none" />{l.live}</span>
           : <span className={`rounded-full px-2.5 py-0.5 font-medium ${phase === "final" ? "bg-ink text-white" : "bg-brand-soft text-brand-hot"}`}>{phase === "final" ? l.final : l.drawReady}</span>}
         <Ago since={data.updatedAt} labels={l} />
       </div>
@@ -201,7 +201,7 @@ function Average({ data, phase, me, labels: l }: { data: LiveSnapshot; phase: Li
 function MoreButton({ all, onClick, labels: l }: { all: boolean; onClick: () => void; labels: Labels }) {
   return (
     <div className="mt-4 text-center">
-      <button type="button" onClick={onClick} aria-expanded={all} className="min-h-11 rounded-full border border-line bg-white px-6 text-sm font-medium hover:border-ink">{all ? l.topOnly : l.allResults}</button>
+      <button type="button" onClick={onClick} aria-expanded={all} className="btn btn-outline">{all ? l.topOnly : l.allResults}</button>
     </div>
   );
 }
@@ -330,7 +330,7 @@ function MyTurns({ data, phase, me, ropers, labels: l }: { data: LiveSnapshot; p
     <section className="mt-4 rounded-[20px] bg-ink p-4 text-white" aria-live="polite">
       <div className="flex items-center justify-between gap-3 text-xs text-white/70">
         <span>{l.myTurns} · {me}</span>
-        <button type="button" onClick={() => saveRoper("")} className="min-h-10 shrink-0 underline">{l.change}</button>
+        <button type="button" onClick={() => saveRoper("")} className="font-medium min-h-10 shrink-0 text-brand-hot hover:text-ink">{l.change}</button>
       </div>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="live-my-turns" className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
         <span className="text-lg font-semibold sm:text-xl">{headline}</span>
@@ -354,7 +354,7 @@ function MyTurns({ data, phase, me, ropers, labels: l }: { data: LiveSnapshot; p
         )) : turns.map((t) => (
           <li key={t.n} className="border-t border-white/15 py-3">
             <div className="flex items-center gap-3 text-sm">
-              <span className={`grid size-8 shrink-0 place-items-center rounded-full font-semibold tabular-nums ${t.state === "current" ? "bg-brand text-ink" : "bg-white/10"}`} aria-label={fill(l.turn, { a: t.n })}>{t.n}</span>
+              <span className={`grid size-8 shrink-0 place-items-center rounded-full font-semibold tabular-nums ${t.state === "current" ? "bg-brand text-white" : "bg-white/10"}`} aria-label={fill(l.turn, { a: t.n })}>{t.n}</span>
               <span className="min-w-0 flex-1 break-words">{partner(t)}</span>
               {phase === "live" && t.state !== "done" && <span className="shrink-0 font-medium text-brand">{t.state === "current" ? l.nowShort : t.ahead === 1 ? l.isNext : fill(l.ahead, { a: t.ahead })}</span>}
             </div>
@@ -481,7 +481,7 @@ function Time({ ms, status, penaltyMs, labels: l }: { ms: number | null; status:
 
 // El número de turno, que es como los lazadores se ubican.
 function Turn({ n, label, active, large }: { n: number; label: string; active?: boolean; large?: boolean }) {
-  return <span className={`grid shrink-0 place-items-center rounded-full font-semibold tabular-nums ${large ? "size-11 text-xl sm:size-13 sm:text-2xl" : "size-9 text-sm"} ${active ? "bg-brand text-ink" : "bg-sand"}`} aria-label={fill(label, { a: n })}>{n}</span>;
+  return <span className={`grid shrink-0 place-items-center rounded-full font-semibold tabular-nums ${large ? "size-11 text-xl sm:size-13 sm:text-2xl" : "size-9 text-sm"} ${active ? "bg-brand text-white" : "bg-sand"}`} aria-label={fill(label, { a: n })}>{n}</span>;
 }
 
 // El nombre de quien mira va en naranja donde aparezca (y se anuncia a los lectores de pantalla).

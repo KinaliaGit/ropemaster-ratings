@@ -38,8 +38,8 @@ export function SeriesEventsForm({ lang, slug, seriesName, startDate, endDate, e
         <h2 className="text-xl font-semibold">{l.title} <span className="text-base font-normal tabular-nums text-muted">({existing}/30)</span></h2>
         {!full && (
           <div className="flex flex-wrap gap-2">
-            <Link href={`/${lang}/organizador/series/${slug}/eventos/nuevo`} className="inline-flex min-h-10 items-center rounded-full bg-ink px-4 text-sm font-medium text-white hover:bg-brand-hot">{l.createOne}</Link>
-            <button type="button" aria-expanded={open} aria-controls="agregar-varios" onClick={() => setOpen(!open)} className="inline-flex min-h-10 cursor-pointer items-center rounded-full bg-sand px-4 text-sm font-medium hover:bg-line">{l.addMany}</button>
+            <Link href={`/${lang}/organizador/series/${slug}/eventos/nuevo`} className="btn btn-primary">{l.createOne}</Link>
+            <button type="button" aria-expanded={open} aria-controls="agregar-varios" onClick={() => setOpen(!open)} className="btn btn-secondary cursor-pointer">{l.addMany}</button>
           </div>
         )}
       </div>
@@ -47,21 +47,21 @@ export function SeriesEventsForm({ lang, slug, seriesName, startDate, endDate, e
         <form id="agregar-varios" action={addSeriesEvents} className="mt-3 rounded-2xl border border-dashed border-ink/40 p-4">
           <input type="hidden" name="lang" value={lang} /><input type="hidden" name="slug" value={slug} />
           <p className="text-sm text-muted">{l.addHint}</p>
-          {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+          {error && <p role="alert" className="notice notice-error mt-3">{error}</p>}
           <div className="mt-3 space-y-3">
             {rows.map((r, i) => (
               <div key={i} className="grid gap-2 sm:grid-cols-[1fr_9.5rem_auto] sm:items-end">
                 <label className="block text-xs font-medium text-muted">{l.name}<input required name="evName" maxLength={120} value={r.name} onChange={(e) => set(i, { name: e.target.value })} className={`${field} mt-1 text-ink`} /></label>
                 <label className="block text-xs font-medium text-muted">{l.date}<input required name="evDate" type="date" min={startDate} max={endDate} value={r.date} onChange={(e) => set(i, { date: e.target.value })} className={`${field} mt-1 text-ink`} /></label>
-                <button type="button" disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))} className="rounded-full px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-30">{l.removeRow}</button>
+                <button type="button" disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))} className="rounded-full px-3 py-2 text-xs font-medium text-danger hover:bg-danger/10 disabled:opacity-30">{l.removeRow}</button>
               </div>
             ))}
           </div>
           <button type="button" onClick={add} disabled={rows.length >= 30 - existing} className="mt-3 min-h-10 text-sm font-medium text-brand-hot disabled:opacity-40">{l.addRow}</button>
-          <p className="mt-1 text-xs text-muted">{l.range} {startDate} → {endDate}</p>
+          <p className="mt-1 text-xs text-muted">{l.range} {startDate} – {endDate}</p>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <button name="intent" value="draft" className="flex-1 rounded-full bg-sand py-3 text-sm font-medium transition hover:bg-line">{l.createDraft}</button>
-            <button name="intent" value="publish" className="flex-1 rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-brand-hot">{l.createPublish}</button>
+            <button name="intent" value="draft" className="btn btn-secondary flex-1">{l.createDraft}</button>
+            <button name="intent" value="publish" className="btn btn-brand flex-1">{l.createPublish}</button>
           </div>
         </form>
       )}

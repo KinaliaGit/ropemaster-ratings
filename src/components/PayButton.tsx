@@ -17,8 +17,8 @@ export function PayButton({ registrationId, lang, label, busyLabel, errors }: Pr
 
   return (
     <>
-      <button type="button" onClick={pay} disabled={busy} className="w-full rounded-full bg-brand py-3 font-semibold text-white hover:bg-brand-hot disabled:opacity-60">{busy ? busyLabel : label}</button>
-      {error && <p role="alert" className="text-center text-sm text-red-700">{error}</p>}
+      <button type="button" onClick={pay} disabled={busy} className="btn btn-brand w-full">{busy ? busyLabel : label}</button>
+      {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
     </>
   );
 }

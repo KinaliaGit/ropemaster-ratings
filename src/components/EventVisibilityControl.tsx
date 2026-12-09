@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { setEventVisibilityAction } from "@/lib/invitation-actions";
 import type { Dict } from "@/dictionaries/es";
+import { DIALOG_BOX, DIALOG_TITLE, DIALOG_BODY, DIALOG_ACTIONS, DIALOG_CANCEL, DIALOG_OK } from "./dialog-styles";
 
 export type VisibilityControlLabels = Dict["org"]["invites"]["visibility"];
 
@@ -34,23 +35,23 @@ export function EventVisibilityControl({ eventId, visibility, enrolled, canChang
       </div>
       {canChange && (
         <button type="button" data-testid="visibility-change" onClick={() => { setError(null); dialog.current?.showModal(); }}
-          className="rounded-full bg-sand px-4 py-2 text-sm font-medium transition hover:bg-line">{isPrivate ? l.makePublic : l.makePrivate}</button>
+          className="btn btn-secondary">{isPrivate ? l.makePublic : l.makePrivate}</button>
       )}
       <dialog ref={dialog} aria-labelledby="visibility-dialog-title" data-testid="visibility-dialog"
         onClick={(e) => { if (e.target === dialog.current && !busy) dialog.current?.close(); }}
-        className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-6 text-ink shadow-[0_12px_32px_-12px_rgba(20,19,17,0.35)] backdrop:bg-black/40">
-        <h3 id="visibility-dialog-title" className="text-lg font-semibold">{isPrivate ? l.publicTitle : l.privateTitle}</h3>
-        <p className="mt-2 text-sm text-muted">{isPrivate ? l.publicBody : l.privateBody}</p>
+        className={DIALOG_BOX}>
+        <h3 id="visibility-dialog-title" className={DIALOG_TITLE}>{isPrivate ? l.publicTitle : l.privateTitle}</h3>
+        <p className={DIALOG_BODY}>{isPrivate ? l.publicBody : l.privateBody}</p>
         {!isPrivate && enrolled > 0 && (
           <label className="mt-4 flex cursor-pointer gap-3 rounded-xl border border-line p-3">
             <input type="checkbox" checked={inviteEnrolled} onChange={(e) => setInviteEnrolled(e.target.checked)} data-testid="visibility-invite-enrolled" className="mt-1 accent-brand" />
             <span><span className="block text-sm font-medium">{l.inviteEnrolled.replace("{n}", String(enrolled))}</span><span className="block text-xs text-muted">{l.inviteEnrolledHint}</span></span>
           </label>
         )}
-        {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-        <div className="mt-5 flex gap-3">
-          <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className="flex-1 rounded-full bg-sand py-3 text-sm font-medium transition hover:bg-line disabled:opacity-60">{l.cancel}</button>
-          <button type="button" disabled={busy} onClick={confirm} data-testid="visibility-confirm" className="flex-1 rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-brand-hot disabled:opacity-60">{busy ? l.saving : l.confirm}</button>
+        {error && <p role="alert" className="notice notice-error mt-3">{error}</p>}
+        <div className={DIALOG_ACTIONS}>
+          <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className={DIALOG_CANCEL}>{l.cancel}</button>
+          <button type="button" disabled={busy} onClick={confirm} data-testid="visibility-confirm" className={DIALOG_OK}>{busy ? l.saving : l.confirm}</button>
         </div>
       </dialog>
     </div>

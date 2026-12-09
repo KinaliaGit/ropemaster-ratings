@@ -53,20 +53,20 @@ async function Events({ lang, t, searchParams }: { lang: Lang; t: Dict; searchPa
       {(query || arena) && (
         <p className="mt-2 text-sm text-muted">
           {[query ? `«${query}»` : "", arena ? arenaOptions.find((o) => o.key === arena)?.name ?? "" : ""].filter(Boolean).join(" · ")}{" "}
-          <Link href={`/${lang}`} className="inline-block py-1.5 font-medium text-brand-hot hover:underline">{t.org.arenas.filter.clear}</Link>
+          <Link href={`/${lang}`} className="inline-block py-1.5 font-medium text-brand-hot hover:text-ink">{t.org.arenas.filter.clear}</Link>
         </p>
       )}
       <nav aria-label={t.home.title} className="mt-3 flex rounded-full bg-sand p-1 sm:max-w-sm">
         {tabs.map(([id, label, n]) => (
           <Link key={id} href={tabHref(id)} scroll={false} aria-current={view === id ? "page" : undefined}
-            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-1 py-2.5 text-[13px] transition sm:text-sm ${view === id ? "bg-white font-medium shadow-[0_1px_3px_rgba(20,19,17,0.12)]" : "text-muted hover:text-ink"}`}>{id === "vivo" && <span aria-hidden className="size-2 shrink-0 animate-pulse rounded-full bg-red-600 motion-reduce:animate-none" />}{label} <span className="tabular-nums">{n}</span></Link>
+            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-1 py-2.5 text-[13px] transition sm:text-sm ${view === id ? "bg-white font-medium shadow-[0_1px_3px_rgba(20,19,17,0.12)]" : "text-muted hover:text-ink"}`}>{id === "vivo" && <span aria-hidden className="size-2 shrink-0 animate-pulse rounded-full bg-danger motion-reduce:animate-none" />}{label} <span className="tabular-nums">{n}</span></Link>
         ))}
       </nav>
 
       {shown.length === 0 ? (
         <p className="mt-6 rounded-2xl bg-sand p-6 text-center text-muted">{query && all.length === 0 ? t.home.searchEmpty(query) : arena && all.length === 0 ? t.org.arenas.filter.empty : everything.length === 0 ? t.home.empty : t.home.tabEmpty}</p>
       ) : (
-        <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-4">{shown.map((e, i) => <EventCard key={e.id} e={e} live={isLive(e)} lang={lang} t={t} eager={i < 4} />)}</div>
+        <div className="stagger mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-4">{shown.map((e, i) => <EventCard key={e.id} e={e} live={isLive(e)} lang={lang} t={t} eager={i < 4} />)}</div>
       )}
       <RopeMasterPromo lang={lang} t={t} />
     </>

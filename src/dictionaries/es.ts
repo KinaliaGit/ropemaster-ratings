@@ -5,7 +5,7 @@ export const es = {
   meta: { title: "Rope Master Ratings", description: "El registro global de lazadores: rating, historial y resultados de cada evento." },
   common: { brand: "Rope Master", ratings: "Ratings", loading: "Cargando…", back: "Volver", of: "de", pager: { nav: "Paginación", prev: "Anterior", next: "Siguiente", range: "{from}–{to} de {total}" } },
   roles: { legend: "¿Con qué rol sueles competir?", header: "Cabecero", heeler: "Pialador", both: "Ambos", favoriteLegend: "¿Cuál es tu rol favorito, el que usas más?", favorite: "favorito", undefined: "Sin definir" },
-  nav: { panel: "Mi panel", payments: "Pagos", series: "Series", arenas: "Arenas", myLazador: "Mi perfil de lazador", createLazador: "Crear mi perfil de lazador", events: "Eventos", participants: "Participantes", myPanel: "Mi panel de organizador", signInOrUp: "Entrar / Registro", signIn: "Entrar", menu: "Menú", localApp: "Conectar Rope Master", myAccount: "Mi cuenta", signOut: "Salir", language: "Idioma" },
+  nav: { panel: "Mi panel", payments: "Pagos", series: "Series", arenas: "Arenas", myLazador: "Mi perfil de lazador", createLazador: "Crear mi perfil de lazador", events: "Eventos", participants: "Participantes", myPanel: "Mi panel de organizador", signInOrUp: "Entrar / Registro", signIn: "Entrar", menu: "Menú", localApp: "Conectar Rope Master", myAccount: "Mi cuenta", signOut: "Salir", language: "Idioma", top: "Volver arriba" },
   promo: {
     label: "Rope Master", title: "El software para organizar tu evento de lazo.",
     text: "Gestiona series y eventos de lazo: equipos, tiempos, jueces y resultados, sincronizados en vivo.",
@@ -45,7 +45,7 @@ export const es = {
     phase: { draft: "Borrador", upcoming: "Próximo", open: "Inscripciones abiertas", full: "Cupo lleno", closed: "Inscripciones cerradas", finished: "Finalizado" },
     list: { back: "Todas las series", searchLabel: "Buscar series", searchPlaceholder: "Nombre de la serie u organizador", filterLabel: "Estado", all: "Todas", noResults: "Ninguna serie coincide con tu búsqueda.", clear: "Quitar filtros",
       title: "Series", empty: "Aún no hay series con eventos publicados.",
-      state: { upcoming: "Próxima", ongoing: "En curso", finished: "Finalizada" }, eventsOne: "evento", openWord: "con inscripciones abiertas", next: "Próximo evento", open: "Ver serie",
+      state: { upcoming: "Próxima", ongoing: "En curso", finished: "Finalizada" }, eventsOne: "evento", progress: (a: number, b: number) => `${a} de ${b} ${b === 1 ? "evento" : "eventos"}`, nextShort: "Siguiente", complete: "Completa", done: "terminados", toCome: "por venir", openNow: "abiertos", openWord: "con inscripciones abiertas", next: "Próximo evento", open: "Ver serie",
     },
   },
   pay: {
@@ -186,7 +186,7 @@ export const es = {
       del: {
         zone: "Zona de peligro", eventText: "Se eliminan sus inscripciones. No se puede deshacer.", seriesText: "No se puede deshacer. Solo si la serie no tiene eventos.",
         eventButton: "Eliminar evento", seriesButton: "Eliminar serie", eventTitle: "¿Eliminar este evento?", seriesTitle: "¿Eliminar esta serie?",
-        name: "Nombre", date: "Fecha", enrolled: "Inscritos", word: "eliminar", typePrompt: (w: string) => `Escribe «${w}» para confirmar`,
+        name: "Nombre", date: "Fecha", enrolled: "Inscritos",
         reasonLabel: "Motivo (lo verán los inscritos)", reasonPlaceholder: "Ej. Se canceló el evento por lluvia", minChars: "Escribe al menos 10 caracteres.",
         notify: (n: number) => n === 1 ? "Avisaremos al inscrito con tu motivo." : `Avisaremos a los ${n} inscritos con tu motivo.`, cancel: "Cancelar", confirm: "Eliminar",
         seriesHasEvents: "Elimina primero los eventos de la serie.", goToEvents: "Ver los eventos", finishedNote: "Un evento finalizado no se puede eliminar.", resultsNote: "Un evento con resultados no se puede eliminar.",

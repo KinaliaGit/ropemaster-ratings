@@ -52,7 +52,7 @@ async function Page({ params, searchParams }: { params: PageProps<"/[lang]/event
         />}
       </div>
       <div className="mt-6 text-center">
-        <Link href={`/${lang}/eventos/${e.id}`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-6 text-sm font-medium hover:border-ink">{t.live.details}</Link>
+        <Link href={`/${lang}/eventos/${e.id}`} className="btn btn-outline">{t.live.details}</Link>
       </div>
      </div>
     </div>

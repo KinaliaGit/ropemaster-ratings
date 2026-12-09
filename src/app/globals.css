@@ -5,10 +5,14 @@
   --paper: #fbfaf7;
   --sand: #f2f0ea;
   --line: #e9e6df;
-  --muted: #77736a;
-  --orange: #f26b0f;
-  --orange-hot: #d9570a;
+  --muted: #706c63;
+  --orange: #c2410c;
+  --orange-hot: #9a3412;
   --orange-soft: #fff1e5;
+  --ok: #15803d;
+  --warn: #92400e;
+  --danger: #b91c1c;
+  --shadow-pop: 0 12px 32px -12px rgba(20, 19, 17, 0.3);
 }
 
 @theme inline {
@@ -21,6 +25,9 @@
   --color-brand: var(--orange);
   --color-brand-hot: var(--orange-hot);
   --color-brand-soft: var(--orange-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
   --color-label: var(--muted);
   --font-display: var(--font-inter);
   --font-sans: var(--font-inter);
@@ -40,6 +47,10 @@ h1, h2, h3, .font-display { font-family: var(--font-inter), sans-serif; letter-s
 /* KIN-851: mano en todo lo que se puede tocar y «no disponible» en lo deshabilitado. Va en la capa base para que lo hereden los componentes nuevos
    y una utilidad `cursor-*` pueda cambiarlo. Los enlaces ya lo traen del navegador. */
 @layer base {
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; }
+  a, button, summary, select, label, [role="button"], [role="tab"], [role="option"], [role="menuitem"] { touch-action: manipulation; }
+  dialog { overscroll-behavior: contain; }
   button, summary, select, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], [role="option"],
   input:is([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="reset"], [type="file"], [type="date"], [type="time"]),
   label:has(input:is([type="checkbox"], [type="radio"], [type="file"])),
@@ -51,6 +62,66 @@ h1, h2, h3, .font-display { font-family: var(--font-inter), sans-serif; letter-s
 .card { background: #fff; border: 1px solid var(--line); border-radius: 20px; }
 .card-link { transition: border-color 0.2s; }
 .card-link:hover { border-color: #cfcbc1; }
+
+/* ---- Sistema de botones: una sola forma para toda la app. Tamaño normal 44 px (táctil); `btn-sm` 36 px para filas y tarjetas. ---- */
+@utility btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 2.75rem; padding-inline: 1.25rem; border-radius: 9999px;
+  font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; white-space: nowrap; text-align: center;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+  &:disabled, &[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+}
+@utility btn-sm { min-height: 2.25rem; padding-inline: 1rem; font-size: 0.75rem; }
+@utility btn-primary { background-color: var(--ink); color: #fff; &:hover:not(:disabled) { background-color: var(--orange-hot); } }
+@utility btn-brand { background-color: var(--orange); color: #fff; &:hover:not(:disabled) { background-color: var(--orange-hot); } }
+@utility btn-secondary { background-color: var(--sand); color: var(--ink); &:hover:not(:disabled) { background-color: var(--line); } }
+@utility btn-outline { background-color: #fff; color: var(--ink); border: 1px solid var(--line); &:hover:not(:disabled) { border-color: var(--ink); } }
+@utility btn-danger { background-color: var(--danger); color: #fff; &:hover:not(:disabled) { background-color: color-mix(in srgb, var(--danger) 85%, black); } }
+
+/* ---- Avisos: una línea con icono y texto, sin caja ni borde. El icono acompaña al color (no se informa solo con color). ---- */
+@utility notice {
+  display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.875rem; line-height: 1.375;
+  &::before {
+    content: ""; flex: none; width: 1.125rem; height: 1.125rem; margin-top: 0.0625rem;
+    background-color: var(--notice-icon, var(--muted));
+    -webkit-mask: var(--notice-mask) center / contain no-repeat; mask: var(--notice-mask) center / contain no-repeat;
+  }
+}
+@utility notice-ok { --notice-icon: var(--ok); --notice-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='8'/%3E%3Cpath d='m6.5 10.2 2.3 2.3 4.7-4.9'/%3E%3C/svg%3E"); }
+@utility notice-error { color: #991b1b; --notice-icon: var(--danger); --notice-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='8'/%3E%3Cpath d='M10 6v4.5M10 13.6v.1'/%3E%3C/svg%3E"); }
+@utility notice-warn { color: var(--warn); --notice-icon: var(--warn); --notice-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='8'/%3E%3Cpath d='M10 6v4.5M10 13.6v.1'/%3E%3C/svg%3E"); }
+@utility notice-info { --notice-icon: var(--muted); --notice-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='8'/%3E%3Cpath d='M10 9v5M10 6.4v.1'/%3E%3C/svg%3E"); }
+
+/* ---- Movimiento: solo transform y opacity, corto, y apagado si la persona pide «reducir movimiento». ---- */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  /* Cada pantalla entra con un leve ascenso. */
+  .page, .page-narrow { animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  /* Listas y cuadrículas: las filas entran una tras otra (hasta la 8.ª; el resto entra junto). */
+  .stagger > * { animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .stagger > :nth-child(1) { animation-delay: 0ms; }
+  .stagger > :nth-child(2) { animation-delay: 50ms; }
+  .stagger > :nth-child(3) { animation-delay: 100ms; }
+  .stagger > :nth-child(4) { animation-delay: 150ms; }
+  .stagger > :nth-child(5) { animation-delay: 200ms; }
+  .stagger > :nth-child(6) { animation-delay: 250ms; }
+  .stagger > :nth-child(7) { animation-delay: 300ms; }
+  .stagger > :nth-child(n+8) { animation-delay: 350ms; }
+  /* Avisos y mensajes de estado. */
+  .notice { animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  /* Ventanas emergentes: el fondo aparece y la caja sube con un pequeño rebote. */
+  dialog[open] { animation: pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  dialog[open]::backdrop { animation: fade 0.22s ease-out both; }
+  /* Botones y tarjetas con respuesta al tacto y al cursor. */
+  .btn { transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.12s; }
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .card-link, a.card, .card.transition { transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s; }
+  a.card:hover, .card-link:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgba(20, 19, 17, 0.28); }
+  /* El botón de volver arriba y el de idioma entran suave. */
+  button[aria-label="Volver arriba"] { animation: pop 0.25s cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
 
 /* Contenedor de TODAS las pantallas (docs/RESPONSIVO.md): mismo ancho que la barra y el pie, así los márgenes no cambian al navegar.
    `page-narrow` es solo para entrar, registrarse, recuperar la contraseña y «no encontrado». */

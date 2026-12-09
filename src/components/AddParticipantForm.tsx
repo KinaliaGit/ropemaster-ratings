@@ -15,9 +15,10 @@ export function AddParticipantForm({ l }: { l: AddLabels }) {
   const dup = state && !state.ok && state.error === "duplicate" ? state : null;
   const err = state && !state.ok && state.error !== "duplicate" ? l.errors[state.error] : null;
   return (
-    <section className="card mt-6 p-5">
-      <h2 className="text-lg font-semibold">{l.title}</h2>
-      <p className="mt-1 text-sm text-muted">{l.blurb}</p>
+    <details className="group mt-5">
+      <summary className="btn btn-outline w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span aria-hidden className="text-lg leading-none transition-transform group-open:rotate-45">+</span>{l.title}</summary>
+    <section className="card mt-3 p-5">
+      <p className="text-sm text-muted">{l.blurb}</p>
       <form action={action} className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium">{l.name}<input name="name" required minLength={2} maxLength={80} autoComplete="off" className={input} /></label>
         <label className="text-sm font-medium">{l.email}
@@ -28,8 +29,9 @@ export function AddParticipantForm({ l }: { l: AddLabels }) {
         {dup && <p role="alert" className="rounded-2xl border border-line bg-sand p-4 text-sm sm:col-span-2">{l.duplicate}{dup.name ? <> <strong>{dup.name}</strong></> : null}</p>}
         {err && <p role="alert" className="text-sm font-medium text-brand-hot sm:col-span-2">{err}</p>}
         {state?.ok && <p role="status" className="text-sm font-medium sm:col-span-2">{l.added} {state.name}</p>}
-        <div className="sm:col-span-2"><button disabled={pending} className="rounded-full bg-brand px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-hot disabled:opacity-60">{l.btn}</button></div>
+        <div className="sm:col-span-2"><button disabled={pending} className="btn btn-brand">{l.btn}</button></div>
       </form>
     </section>
+    </details>
   );
 }

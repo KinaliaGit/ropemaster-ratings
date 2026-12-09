@@ -3,7 +3,7 @@ import type { paginate } from "@/lib/pagination";
 
 export type PagerLabels = { nav: string; prev: string; next: string; range: string };
 
-const button = "inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium";
+const button = "btn btn-outline";
 
 // KIN-847: el control de página de todas las tablas («11–20 de 47»). En el servidor se le dan enlaces (`href`); en el navegador, `onPage`.
 // Con una sola página no se dibuja.

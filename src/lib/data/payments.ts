@@ -52,8 +52,9 @@ type ListRow = {
 // Devuelve como máximo PAYMENT_ROWS_LIMIT filas y el total que coincide, para avisar cuando falten por mostrar.
 export async function listPaymentRows(organizerId: string, f: PaymentFilters): Promise<{ rows: PaymentRow[]; total: number }> {
   const supabase = await createServerSupabase();
+  // `ropers!roper_id`: desde la migración 0053 hay dos relaciones con lazadores (roper_id y paid_by_roper_id); sin indicar cuál, la consulta falla.
   let q = supabase.from("registrations")
-    .select("id, payment_status, payment_method, amount_cents, role, created_at, paid_at, events!inner(slug, name), event_categories(name), ropers!inner(full_name)", { count: "exact" })
+    .select("id, payment_status, payment_method, amount_cents, role, created_at, paid_at, events!inner(slug, name), event_categories(name), ropers!roper_id!inner(full_name)", { count: "exact" })
     .eq("events.organizer_id", organizerId)
     .in("payment_status", f.status === "todos" ? ["pendiente", "pagado"] : [f.status]);
   if (f.event) q = q.eq("events.slug", f.event);

@@ -39,9 +39,9 @@ export function PhotoUploadToast({ labels: l }: { labels: Labels }) {
       {snap.active ? (
         <span aria-hidden className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-line border-t-brand" />
       ) : (
-        <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${failed ? "bg-red-600" : "bg-green-600"}`} />
+        <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${failed ? "bg-danger" : "bg-green-600"}`} />
       )}
-      <p className={`min-w-0 flex-1 ${failed ? "text-red-800" : ""}`}>
+      <p className={`min-w-0 flex-1 ${failed ? "text-danger" : ""}`}>
         {snap.active ? fill(l.uploading, { d: snap.done, t: snap.total }) : failed ? fill(l.failed, { n: snap.failed }) : l.done}
       </p>
       {snap.finished && <button type="button" onClick={() => photoUploads.dismiss()} className="min-h-8 shrink-0 rounded-full px-3 text-xs font-medium text-muted hover:text-ink">{l.close}</button>}

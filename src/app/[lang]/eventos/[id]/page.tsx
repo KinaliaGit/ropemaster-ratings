@@ -92,14 +92,14 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
       {/* Celular: barra fija abajo con el botón de inscripción siempre a la mano (a todo el ancho; el selector de idioma en celular va en el pie). */}
       {open && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-cream/90 p-3 backdrop-blur-xl lg:hidden">
-          <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="block whitespace-nowrap rounded-full bg-ink px-5 py-3 text-center text-sm font-medium text-white transition hover:bg-brand-hot">
+          <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="btn btn-primary w-full">
             {t.event.enroll} · <span className="tabular-nums text-white/80">{t.event.from} {mxn(fromFee, lang).replace(" MXN", "")}</span>
           </Link>
         </div>
       )}
       {canWait && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-cream/90 p-3 backdrop-blur-xl lg:hidden">
-          <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="block whitespace-nowrap rounded-full bg-ink px-5 py-3 text-center text-sm font-medium text-white transition hover:bg-brand-hot">{t.event.joinWaitlist}</Link>
+          <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="btn btn-primary w-full">{t.event.joinWaitlist}</Link>
         </div>
       )}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,360px)_1fr] lg:gap-10">
@@ -115,7 +115,7 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
           <h1 className="text-3xl font-semibold sm:text-4xl">{e.name}</h1>
           {/* El mismo botón sirve durante y después: en vivo lleva a la ronda; terminado, a los resultados. */}
           {(publishingLive || e.status === "finalizado") && (
-            <Link href={`/${lang}/eventos/${e.id}/en-vivo`} data-testid="live-results-link" className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium text-white ${e.status === "finalizado" ? "bg-ink hover:bg-brand-hot" : "bg-red-600 hover:bg-red-700"}`}>
+            <Link href={`/${lang}/eventos/${e.id}/en-vivo`} data-testid="live-results-link" className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium text-white ${e.status === "finalizado" ? "bg-ink hover:bg-brand-hot" : "bg-danger hover:bg-danger"}`}>
               {e.status !== "finalizado" && <span aria-hidden className="size-2 animate-pulse rounded-full bg-white motion-reduce:animate-none" />}{e.status === "finalizado" ? t.live.watchFinal : t.live.watch}
             </Link>
           )}
@@ -126,7 +126,7 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
             {e.drawType === "lazada_sorteada" && e.lazadaShotsPerPackage !== null && <span className="font-normal text-muted"> · {e.lazadaShotsPerPackage} {t.event.shotsPerPackage.toLowerCase()}</span>}
           </p>
           <p className="mt-1 text-sm text-muted">{t.event.organizedBy} {e.organizer}</p>
-          {e.series && <p className="mt-1 text-sm"><Link href={`/${lang}/series/${e.series.slug}`} className="font-medium text-brand-hot hover:underline">{t.series.partOf}: {e.series.name} →</Link></p>}
+          {e.series && <p className="mt-1 text-sm"><Link href={`/${lang}/series/${e.series.slug}`} className="font-medium text-brand-hot hover:text-ink">{t.series.partOf}: {e.series.name}</Link></p>}
 
           {/* Terminado el evento, la inscripción ya no aplica. Solo se queda si quien visita aún debe su pago, para que vea cómo hacerlo. */}
           {(e.status !== "finalizado" || here.some((r) => r.paymentStatus === "pendiente")) && (
@@ -138,7 +138,7 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
               {e.maxRoperRating !== null && <p className="mt-3 text-xs text-muted">{t.event.maxRating}: <span className="tabular-nums">{e.maxRoperRating.toFixed(1)}</span></p>}
               {e.drawType === "lazada_sorteada" && e.maxTeamRating !== null && <p className="mt-1 text-xs text-muted">{t.event.maxTeamRating}: <span className="tabular-nums">{e.maxTeamRating.toFixed(1)}</span></p>}
               {e.drawType === "lazada_sorteada" && <p className="mt-1 text-xs text-muted">{t.event.packageFee}</p>}
-              {notice && <p role="status" data-testid="enrollment-notice" className="mt-4 rounded-xl bg-sand p-3 text-sm font-medium">{notice}</p>}
+              {notice && <p role="status" data-testid="enrollment-notice" className="notice notice-info mt-4">{notice}</p>}
               {here.length > 0
                 ? (
                   <div className="mt-4 rounded-2xl bg-brand-soft p-4" data-testid="my-enrollment">
@@ -153,34 +153,34 @@ async function EventoInner({ params, searchParams }: { params: PageProps<"/[lang
                         return (
                           <li key={r.id} data-testid="my-enrollment-row">
                             <p className="text-sm font-medium">{roleName} · {r.category}</p>
-                            <p className={`mt-0.5 text-xs ${paid ? "text-emerald-800" : pending ? "text-amber-900" : "text-muted"}`}>{paid ? `✓ ${t.account.paid}` : pending ? `${t.account.pending} · ${mxn(r.amountCents / 100, lang)}` : t.account.refunded}</p>
+                            <p className={`mt-0.5 text-xs ${paid ? "text-ok" : pending ? "text-warn" : "text-muted"}`}>{paid ? `✓ ${t.account.paid}` : pending ? `${t.account.pending} · ${mxn(r.amountCents / 100, lang)}` : t.account.refunded}</p>
                             <RegActions payLabel={help ? t.pay.howTitle : null}
                               panel={help ? <PayInstructions registrationId={r.id} amountCents={r.amountCents} paymentInfo={r.event?.paymentInfo ?? null} stripeOn={stripeOn} lang={lang} t={t} /> : null}
                               roleSlot={to && (r.role === "header" || r.role === "heeler") ? (
                                 <ChangeRoleDialog action={changeRegistrationRole} lang={lang} id={r.id} to={to} back={e.id}
-                                  className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium hover:border-ink"
+                                  className="btn btn-outline"
                                   l={{ button: t.account.changeRoleTo(t.roles[to]), title: t.account.changeRoleTitle, body: t.account.changeRoleBody(e.name, t.roles[r.role], t.roles[to]), confirm: t.account.changeRoleConfirm, cancel: t.account.changeRoleCancel }} />
                               ) : null} />
                           </li>
                         );
                       })}
                     </ul>
-                    <Link href={`/${lang}/mi-cuenta`} className="mt-3 inline-block text-sm font-medium text-brand-hot hover:underline">{t.event.seeMyAccount} →</Link>
+                    <Link href={`/${lang}/mi-cuenta`} className="mt-3 inline-block text-sm font-medium text-brand-hot hover:text-ink">{t.event.seeMyAccount}</Link>
                   </div>
                 )
                 : waitHere.length > 0
                 ? (
                   <div className="mt-4 rounded-2xl bg-sand p-4" data-testid="my-waitlist-state">
                     <p className="font-semibold">{t.event.youAreWaiting} · {t.account.waitlistPlace(waitHere[0].place)}</p>
-                    <Link href={`/${lang}/mi-cuenta`} className="mt-2 inline-block text-sm font-medium text-brand-hot hover:underline">{t.event.seeMyAccount} →</Link>
+                    <Link href={`/${lang}/mi-cuenta`} className="mt-2 inline-block text-sm font-medium text-brand-hot hover:text-ink">{t.event.seeMyAccount}</Link>
                   </div>
                 )
                 : open
-                ? <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="mt-4 block rounded-full bg-ink py-3 text-center text-sm font-medium text-white transition hover:bg-brand-hot">{t.event.enroll}</Link>
+                ? <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="btn btn-primary mt-4 w-full">{t.event.enroll}</Link>
                 : canWait
                 ? <>
                     <p className="mt-4 rounded-full bg-sand py-3 text-center text-sm text-muted">{t.event.full}</p>
-                    <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="mt-2 block rounded-full bg-ink py-3 text-center text-sm font-medium text-white transition hover:bg-brand-hot">{t.event.joinWaitlist}</Link>
+                    <Link href={`/${lang}/eventos/${e.id}/inscribirse`} className="btn btn-primary mt-2 w-full">{t.event.joinWaitlist}</Link>
                     {waiting > 0 && <p className="mt-2 text-center text-xs font-medium text-muted" data-testid="waitlist-count">{t.event.waitlistCount(waiting)}</p>}
                   </>
                 : <p className="mt-4 rounded-full bg-sand py-3 text-center text-sm text-muted">{e.status === "finalizado" ? t.event.eventFinished : notYet ? t.event.notYetOpen : !regOpen ? t.event.registrationClosed : t.event.full}</p>}

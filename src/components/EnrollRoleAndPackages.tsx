@@ -96,7 +96,7 @@ export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, offer
             </div>
           )}
           <p className="text-xs text-muted">{hint(labels.sidesHint)}</p>
-          {!valid && <p role="alert" className="text-xs font-medium text-red-800">{labels.needOne}</p>}
+          {!valid && <p role="alert" className="text-xs font-medium text-danger">{labels.needOne}</p>}
         </div>
       ) : (
         <div className="space-y-1" data-testid="packages-single">

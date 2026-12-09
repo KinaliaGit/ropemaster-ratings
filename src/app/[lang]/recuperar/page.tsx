@@ -18,15 +18,15 @@ async function Form({ props }: { props: PageProps<"/[lang]/recuperar"> }) {
     <div className="page-narrow">
       <h1 className="text-3xl font-semibold">{r.title}</h1>
       <p className="mt-2 text-muted">{r.intro}</p>
-      {typeof sp.error === "string" && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{errors[sp.error] ?? t.auth.errorGeneric}</p>}
-      {sp.sent === "1" && <p role="status" className="mt-4 rounded-xl bg-brand-soft p-3 text-sm">{r.sent}</p>}
+      {typeof sp.error === "string" && <p id="form-error" role="alert" className="notice notice-error mt-4">{errors[sp.error] ?? t.auth.errorGeneric}</p>}
+      {sp.sent === "1" && <p role="status" className="notice notice-ok mt-4">{r.sent}</p>}
       <form action={requestPasswordReset} className="card mt-4 space-y-4 p-6">
         <input type="hidden" name="lang" value={lang} />
         <input type="hidden" name="role" value={role} />
-        <label className="block text-sm font-medium">{t.auth.email}<input required type="email" name="email" autoComplete="email" className={field} /></label>
-        <button className="w-full rounded-full bg-ink py-3 text-sm font-medium text-white transition hover:bg-brand-hot">{r.send}</button>
+        <label className="block text-sm font-medium">{t.auth.email}<input required type="email" name="email" autoComplete="email" aria-invalid={sp.error ? true : undefined} aria-describedby={sp.error ? "form-error" : undefined} className={field} /></label>
+        <button className="btn btn-primary w-full">{r.send}</button>
       </form>
-      <p className="mt-6 text-center text-sm"><Link href={`/${lang}/entrar?role=${role}`} className="inline-block py-2 font-medium text-brand-hot underline">{r.back}</Link></p>
+      <p className="mt-6 text-center text-sm"><Link href={`/${lang}/entrar?role=${role}`} className="inline-block py-2 font-medium text-brand-hot hover:text-ink">{r.back}</Link></p>
     </div>
   );
 }

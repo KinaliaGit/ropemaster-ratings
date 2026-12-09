@@ -9,6 +9,7 @@ import corral from "@/assets/poster/corral.jpg";
 import espuela from "@/assets/poster/espuela.jpg";
 import lazo from "@/assets/poster/lazo.jpg";
 import { setEventPosterCover } from "@/lib/photo-actions";
+import { DIALOG_SURFACE } from "@/components/dialog-styles";
 
 export type PosterLabels = {
   title: string; hint: string; generate: string; dialogTitle: string; logoQuestion: string; withLogo: string; withoutLogo: string;
@@ -180,14 +181,13 @@ export function EventPoster({ eventSlug, lang, organizerId, l, buttonClassName }
   }
 
   const needsLogo = useLogo && !logo;
-  const pill = "rounded-full px-5 py-2.5 text-sm font-medium transition";
 
   return (
     <>
-      <button type="button" onClick={open} data-testid="poster-open" className={buttonClassName ?? `${pill} bg-ink text-white hover:bg-brand-hot`}>{l.generate}</button>
+      <button type="button" onClick={open} data-testid="poster-open" className={buttonClassName ?? "btn btn-primary"}>{l.generate}</button>
       <dialog ref={dialog} aria-labelledby="poster-title" data-testid="poster-dialog" onClose={() => { reset(); setIsOpen(false); }}
         onClick={(e) => { if (e.target === dialog.current) close(); }}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100vw-2rem))] overflow-y-auto has-[[data-testid=poster-choices]]:md:w-[min(52rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-6 text-ink shadow-[0_12px_32px_-12px_rgba(20,19,17,0.35)] backdrop:bg-black/40">
+        className={`${DIALOG_SURFACE} w-[min(30rem,calc(100vw-2rem))] p-6 has-[[data-testid=poster-choices]]:md:w-[min(52rem,calc(100vw-2rem))]`}>
         <h2 id="poster-title" className="text-lg font-semibold">{l.dialogTitle}</h2>
 
         {result ? (
@@ -195,14 +195,14 @@ export function EventPoster({ eventSlug, lang, organizerId, l, buttonClassName }
             {/* eslint-disable-next-line @next/next/no-img-element -- vista previa de un blob local, no una imagen del sitio */}
             <img src={result.url} alt={l.previewAlt} data-testid="poster-preview" className="mx-auto aspect-[2/3] w-full max-w-sm rounded-xl border border-line object-contain" />
             {cover && (
-              <p role={cover === "set" ? "status" : "alert"} data-testid="poster-cover-note" className={`mt-3 rounded-xl p-3 text-sm ${cover === "set" ? "bg-sand text-ink" : "bg-red-50 text-red-800"}`}>
+              <p role={cover === "set" ? "status" : "alert"} data-testid="poster-cover-note" className={`mt-3 rounded-xl p-3 text-sm ${cover === "set" ? "bg-sand text-ink" : "bg-danger/10 text-danger"}`}>
                 {cover === "set" ? l.coverSet : cover === "limit" ? l.coverLimit : l.coverFailed}
               </p>
             )}
             <div className="mt-4 flex items-center justify-between gap-2">
-              <button type="button" onClick={close} data-testid="poster-close" className={`${pill} text-muted hover:text-ink`}>{l.close}</button>
-              <button type="button" onClick={reset} data-testid="poster-again" className={`${pill} ml-auto border border-line hover:border-ink`}>{l.again}</button>
-              <a href={result.url} download={`poster-${eventSlug}.jpg`} data-testid="poster-download" className={`${pill} bg-ink text-white hover:bg-brand-hot`}>{l.download}</a>
+              <button type="button" onClick={close} data-testid="poster-close" className={"btn btn-secondary"}>{l.close}</button>
+              <button type="button" onClick={reset} data-testid="poster-again" className={"btn btn-outline ml-auto"}>{l.again}</button>
+              <a href={result.url} download={`poster-${eventSlug}.jpg`} data-testid="poster-download" className={"btn btn-primary"}>{l.download}</a>
             </div>
           </div>
         ) : (
@@ -251,12 +251,12 @@ export function EventPoster({ eventSlug, lang, organizerId, l, buttonClassName }
                     {POSTER_FOCUS.map((f) => (
                       <button key={f} type="button" aria-pressed={focus === f} onClick={() => setFocus(f)} className="rounded-full border border-line px-3 py-1.5 aria-pressed:border-ink aria-pressed:bg-sand">{l.focus[f]}</button>
                     ))}
-                    <button type="button" onClick={() => photoInput.current?.click()} className="ml-auto text-muted underline hover:text-ink">{l.again}</button>
+                    <button type="button" onClick={() => photoInput.current?.click()} className="font-medium ml-auto text-muted hover:text-ink">{l.again}</button>
                   </div>
                   <p className="mt-2 text-xs text-muted">{l.ownPhotoHint}</p>
                 </>
               )}
-              {photoError && <p role="alert" className="mt-2 text-sm text-red-800">{photoError}</p>}
+              {photoError && <p role="alert" className="mt-2 text-sm text-danger">{photoError}</p>}
             </fieldset>
             <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-line px-4 py-2.5 text-sm has-[:checked]:border-ink">
               <input type="checkbox" checked={bw} onChange={(e) => setBw(e.target.checked)} data-testid="poster-bw" className="accent-ink" /> {l.blackWhite}
@@ -281,19 +281,19 @@ export function EventPoster({ eventSlug, lang, organizerId, l, buttonClassName }
                 <div className="flex flex-wrap items-center gap-3">
                   {logo && (/* eslint-disable-next-line @next/next/no-img-element -- logo local recordado en este navegador */
                     <img src={logo.url} alt={l.logoAlt} className="size-14 rounded-lg bg-white object-contain p-1" />)}
-                  <button type="button" onClick={() => fileInput.current?.click()} className={`${pill} border border-line bg-white hover:border-ink`}>{logo ? l.logoChange : l.logoPick}</button>
-                  {logo && <button type="button" onClick={removeLogo} className="text-sm text-muted underline hover:text-ink">{l.logoRemove}</button>}
+                  <button type="button" onClick={() => fileInput.current?.click()} className={"btn btn-outline"}>{logo ? l.logoChange : l.logoPick}</button>
+                  {logo && <button type="button" onClick={removeLogo} className="font-medium text-sm text-muted hover:text-ink">{l.logoRemove}</button>}
                 </div>
                 <input ref={fileInput} type="file" accept={PICK_TYPES.join(",")} className="sr-only" tabIndex={-1} aria-label={l.logoPick} data-testid="poster-logo-input" onChange={(e) => pickLogo(e.target.files?.[0])} />
                 <p className="mt-3 text-xs text-muted">{l.logoHint}</p>
-                {logoError && <p role="alert" className="mt-2 text-sm text-red-800">{logoError}</p>}
+                {logoError && <p role="alert" className="mt-2 text-sm text-danger">{logoError}</p>}
               </div>
             )}
-            {error && <p role="alert" data-testid="poster-error" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+            {error && <p role="alert" data-testid="poster-error" className="notice notice-error mt-4">{error}</p>}
             <div className="sticky -bottom-6 -mx-1 mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-white px-1 py-3" data-testid="poster-actions">
               {needsLogo && <p className="mr-auto text-xs text-muted">{l.needLogo}</p>}
-              <button type="button" onClick={close} className={`${pill} border border-line hover:border-ink`}>{l.close}</button>
-              <button type="button" onClick={generate} disabled={busy || needsLogo} data-testid="poster-make" className={`${pill} bg-ink text-white hover:bg-brand-hot disabled:cursor-not-allowed disabled:opacity-40`}>{busy ? l.making : l.make}</button>
+              <button type="button" onClick={close} className={"btn btn-outline"}>{l.close}</button>
+              <button type="button" onClick={generate} disabled={busy || needsLogo} data-testid="poster-make" className={"btn btn-primary"}>{busy ? l.making : l.make}</button>
             </div>
             </div>
           </div>

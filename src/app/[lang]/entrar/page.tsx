@@ -25,7 +25,7 @@ async function Form({ props }: { props: PageProps<"/[lang]/entrar"> }) {
   return (
     <div className="page-narrow">
       <h1 className="text-3xl font-semibold">{a.signInTitle}</h1>
-      {typeof sp.error === "string" && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{errors[sp.error] ?? a.errorGeneric}</p>}
+      {typeof sp.error === "string" && <p id="form-error" role="alert" className="notice notice-error mt-4">{errors[sp.error] ?? a.errorGeneric}</p>}
       {next && !sp.error && <p className="mt-4 rounded-xl bg-brand-soft p-3 text-sm">{a.needAccount}</p>}
 
       <RoleToggle role={role} href={q} labels={{ organizador: a.organizer, participante: a.participant }} />
@@ -34,12 +34,12 @@ async function Form({ props }: { props: PageProps<"/[lang]/entrar"> }) {
         <input type="hidden" name="lang" value={lang} />
         <input type="hidden" name="role" value={role} />
         <input type="hidden" name="next" value={next} />
-        <label className="block text-sm font-medium">{a.email}<input required type="email" name="email" autoComplete="email" className={field} /></label>
-        <label className="block text-sm font-medium">{a.password}<input required type="password" name="password" autoComplete="current-password" className={field} /></label>
-        <button className="w-full rounded-full bg-ink py-3 text-sm font-medium text-white transition hover:bg-brand-hot">{a.signInBtn}</button>
-        <p className="text-center text-sm"><Link href={`/${lang}/recuperar?role=${role}`} className="inline-block py-2 font-medium text-brand-hot underline">{t.recovery.forgot}</Link></p>
+        <label className="block text-sm font-medium">{a.email}<input required type="email" name="email" autoComplete="email" aria-invalid={sp.error ? true : undefined} aria-describedby={sp.error ? "form-error" : undefined} className={field} /></label>
+        <label className="block text-sm font-medium">{a.password}<input required type="password" name="password" autoComplete="current-password" aria-invalid={sp.error ? true : undefined} aria-describedby={sp.error ? "form-error" : undefined} className={field} /></label>
+        <button className="btn btn-primary w-full">{a.signInBtn}</button>
+        <p className="text-center text-sm"><Link href={`/${lang}/recuperar?role=${role}`} className="inline-block py-2 font-medium text-brand-hot hover:text-ink">{t.recovery.forgot}</Link></p>
       </form>
-      <p className="mt-6 text-center text-sm text-muted">{a.firstTime} <Link href={`/${lang}/registro?role=${role}`} className="font-medium text-brand-hot underline">{a.createAccount}</Link></p>
+      <p className="mt-6 text-center text-sm text-muted">{a.firstTime} <Link href={`/${lang}/registro?role=${role}`} className="font-medium text-brand-hot hover:text-ink">{a.createAccount}</Link></p>
     </div>
   );
 }

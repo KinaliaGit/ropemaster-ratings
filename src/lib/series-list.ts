@@ -8,7 +8,7 @@ export type SeriesLike = { id: string; name: string; organizer: string; startDat
 export type SeriesState = "upcoming" | "ongoing" | "finished";
 export type SeriesCard = {
   slug: string; name: string; organizer: string; startDate: string; endDate: string; state: SeriesState;
-  eventsCount: number; openCount: number; next: { id: string; name: string; date: string } | null;
+  eventsCount: number; finishedCount: number; openCount: number; next: { id: string; name: string; date: string } | null;
 };
 
 /** `today`: AAAA-MM-DD. Antes de empezar = próxima; después de terminar = finalizada; en medio = en curso. */
@@ -27,9 +27,10 @@ export function summarizeSeries(entries: { series: SeriesLike; events: SeriesEve
         .filter((e) => e.status !== "finalizado" && e.date !== "" && e.date >= today)
         .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
       const openCount = events.filter(isOpen).length;
+      const finishedCount = events.filter((e) => e.status === "finalizado" || (e.date !== "" && e.date < today)).length;
       return {
         slug: series.id, name: series.name, organizer: series.organizer, startDate: series.startDate, endDate: series.endDate,
-        state: seriesState(series.startDate, series.endDate, today), eventsCount: events.length, openCount,
+        state: seriesState(series.startDate, series.endDate, today), eventsCount: events.length, finishedCount, openCount,
         next: upcoming[0] ? { id: upcoming[0].id, name: upcoming[0].name, date: upcoming[0].date } : null,
       };
     })

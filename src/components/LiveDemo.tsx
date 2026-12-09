@@ -17,7 +17,7 @@ export function LiveDemo({ name, venue, labels }: { name: string; venue: string;
   if (!state.now) return null;
   return (
     <>
-      <p role="note" className="mb-4 rounded-2xl bg-amber-50 p-3 text-sm font-medium text-amber-900">{labels.demo}</p>
+      <p role="note" className="notice notice-warn mb-4">{labels.demo}</p>
       <LiveBoard data={{ ...demoSnapshot(state.done, state.now), name, venue }} labels={labels} />
     </>
   );

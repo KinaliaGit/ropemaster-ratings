@@ -52,7 +52,7 @@ export function EventPhotoDrafts({ photos, setPhotos, labels: l, disabled }: { p
             {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-medium text-white">{l.cover}</span>}
             <div className="absolute inset-x-0 bottom-0 flex justify-between gap-1 bg-black/55 p-2 text-[11px] font-medium text-white">
               {i !== 0 ? <button type="button" disabled={disabled} onClick={() => setPhotos((list) => moveToFront(list, p.id))} className="min-h-8 rounded-full bg-white/20 px-2.5 hover:bg-white/35 disabled:opacity-50">{l.makeCover}</button> : <span />}
-              <button type="button" disabled={disabled} onClick={() => remove(p.id)} className="min-h-8 rounded-full bg-white/20 px-2.5 hover:bg-red-600/80 disabled:opacity-50">{l.remove}</button>
+              <button type="button" disabled={disabled} onClick={() => remove(p.id)} className="min-h-8 rounded-full bg-white/20 px-2.5 hover:bg-danger/80 disabled:opacity-50">{l.remove}</button>
             </div>
           </li>
         ))}
@@ -66,7 +66,7 @@ export function EventPhotoDrafts({ photos, setPhotos, labels: l, disabled }: { p
       </ul>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => onPick(e.target.files)} />
       <p className="mt-2 text-xs text-muted">{l.hint}</p>
-      {notes.map((n) => <p key={n} role="alert" className="mt-1 text-xs text-red-700">{n}</p>)}
+      {notes.map((n) => <p key={n} role="alert" className="mt-1 text-xs text-danger">{n}</p>)}
     </div>
   );
 }

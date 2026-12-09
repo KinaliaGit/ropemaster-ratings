@@ -9,6 +9,7 @@ import { fmtDate, type Lang } from "@/lib/format";
 // Equipos que entraron a la app con correo y contraseña: uno por computadora, hasta 3. Cada uno se puede revocar por separado.
 async function DevicesSection({ organizer, lang }: { organizer: string; lang: Lang }) {
   const d = getDictionary(lang).org.app.devices;
+  const cancel = getDictionary(lang).org.del.cancel;
   const devices = await listDevices(organizer).catch(() => []);
   const day = (iso: string) => fmtDate(iso.slice(0, 10), lang);
   return (
@@ -25,10 +26,10 @@ async function DevicesSection({ organizer, lang }: { organizer: string; lang: La
                 <p className="truncate font-medium">{device.name}</p>
                 <p className="mt-0.5 text-sm text-muted">
                   {d.since} {day(device.createdAt)}. {d.lastUsed}: {device.lastUsedAt ? day(device.lastUsedAt) : d.neverUsed}.{" "}
-                  {device.expired ? <span className="font-medium text-red-700">{d.expired}</span> : `${d.expires} ${day(device.expiresAt)}.`}
+                  {device.expired ? <span className="font-medium text-danger">{d.expired}</span> : `${d.expires} ${day(device.expiresAt)}.`}
                 </p>
               </div>
-              <DeviceRevoke id={device.id} l={{ revoke: d.revoke, revokeConfirm: d.revokeConfirm, revokeError: d.revokeError }} />
+              <DeviceRevoke id={device.id} l={{ revoke: d.revoke, revokeConfirm: d.revokeConfirm, revokeError: d.revokeError, cancel }} />
             </li>
           ))}
         </ul>

@@ -42,7 +42,7 @@ export function LiveView({ eventId, initial, demo, labels }: { eventId: string; 
 
   return (
     <div data-self-updating>
-      {offline && <p role="status" className="mb-4 rounded-2xl bg-amber-50 p-3 text-sm font-medium text-amber-900">{labels.offline}</p>}
+      {offline && <p role="status" className="notice notice-warn mb-4">{labels.offline}</p>}
       {snapshot ? <LiveBoard data={snapshot} labels={labels} /> : demo ? <LiveDemo name={demo.name} venue={demo.venue} labels={labels} /> : <p role="note" className="card p-6 text-center text-muted">{labels.noData}</p>}
     </div>
   );

@@ -7,7 +7,8 @@ import { AccountEventCard } from "@/components/AccountEventCard";
 import { AvatarUploader } from "@/components/AvatarUploader";
 import { fmtRating, initials, publicAvatarUrl } from "@/lib/people";
 import { getEventsRoleRoom, listMyRegistrations, listMyRemovals, listMyWaitlist } from "@/lib/data/registrations";
-import { cancelRegistration, changeRegistrationRole, leaveWaitlist } from "@/lib/registration-actions";
+import { cancelAllRoleRegistrations, cancelRegistration, changeRegistrationRole, leaveWaitlist } from "@/lib/registration-actions";
+import { CancelBothDialog } from "@/components/CancelBothDialog";
 import { DEFAULT_TIMEZONE, hasEventPassed, isRegistrationOpen } from "@/lib/event-time";
 import { listMyInvitedEvents } from "@/lib/data/invitations";
 import { mergeUpcoming } from "@/lib/upcoming";
@@ -38,7 +39,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
   const stripeOn = STRIPE_ENABLED && !!process.env.STRIPE_SECRET_KEY &&!!process.env.STRIPE_TEST_CONNECTED_ACCOUNT; // el pago en línea solo se ofrece si Stripe está configurado
   const sp = await props.searchParams;
   const t = getDictionary(lang);
-  const notice = sp.yaVerificada === "1" ? t.account.alreadyVerified : sp.contrasena === "1" ? t.recovery.changed : sp.pago === "ok" ? t.pay.returned : sp.perfil === "ok" ? t.account.profileCreated : sp.rol === "ok" ? null : sp.rolInscripcion === "ok" ? t.account.roleChanged : sp.inscrito === "1" ? t.account.enrolledOk : sp.cancelado === "1" ? t.account.canceledOk : sp.espera === "1" ? t.account.waitlistJoined : sp.espera === "salio" ? t.account.waitlistLeft : typeof sp.error === "string" ? (t.enroll.errors as Record<string, string>)[sp.error] ?? t.enroll.errors.failed : null;
+  const notice = sp.yaVerificada === "1" ? t.account.alreadyVerified : sp.contrasena === "1" ? t.recovery.changed : sp.pago === "ok" ? t.pay.returned : sp.perfil === "ok" ? t.account.profileCreated : sp.rol === "ok" ? null : sp.rolInscripcion === "ok" ? t.account.roleChanged : sp.inscrito === "1" ? t.account.enrolledOk : sp.cancelado === "1" ? t.account.canceledOk : sp.cancelado === "2" ? t.account.canceledBothOk : sp.espera === "1" ? t.account.waitlistJoined : sp.espera === "salio" ? t.account.waitlistLeft : typeof sp.error === "string" ? (t.enroll.errors as Record<string, string>)[sp.error] ?? t.enroll.errors.failed : null;
   return (
     <Gate lang={lang} role="any" next={`/${lang}/mi-cuenta`}>
       {async (s) => {
@@ -147,6 +148,7 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
                 const paid = m.paymentStatus === "pagado";
                 const pending = m.paymentStatus === "pendiente";
                 const eventUuid = m.event?.uuid;
+                const sisters = mine.filter((o) => o.id !== m.id && !!eventUuid && o.event?.uuid === eventUuid && !!m.categoryId && o.categoryId === m.categoryId);
                 const open = !!m.event && m.event.status === "publicado" && isRegistrationOpen({ closesAt: m.event.closesAt, closed: m.event.registrationClosed });
                 const to = roleSwitchTarget(m, mine.filter((o) => o.event?.uuid === eventUuid), eventUuid ? rooms[eventUuid] : undefined, open);
                 const closes = m.event?.closesAt ? `${Date.parse(m.event.closesAt) > Date.now() ? t.event.closesOn : t.org.ev.closesAtPast} ${fmtDeadline(m.event.closesAt, m.event.timezone, lang)}` : null;
@@ -156,12 +158,20 @@ async function Page({ props }: { props: PageProps<"/[lang]/mi-cuenta"> }) {
                     menu={!paid || closes ? (
                       <>
                         {closes && <p className="text-muted">{closes}</p>}
-                        {!paid && (
+                        {/* KIN-931: «Ambos» son dos inscripciones del mismo evento y categoría. Si las dos siguen sin pagar se cancelan juntas con una sola acción;
+                            si alguna ya está pagada la base no cancelaría ninguna, así que solo queda la cancelación individual de siempre. */}
+                        {!paid && (sisters.length > 0 && sisters.every((o) => o.paymentStatus === "pendiente") ? (
+                          <div className={closes ? "border-t border-line pt-3" : undefined}>
+                            <CancelBothDialog action={cancelAllRoleRegistrations} lang={lang} id={m.id}
+                              className="min-h-11 rounded-full px-1 text-sm font-medium text-danger hover:text-brand-hot"
+                              l={{ button: t.account.cancelBoth, title: t.account.cancelBothTitle, body: t.account.cancelBothBody(m.event?.name ?? ""), confirm: t.account.cancelBothConfirm, cancel: t.account.changeRoleCancel }} />
+                          </div>
+                        ) : (
                           <form action={cancelRegistration} className={closes ? "border-t border-line pt-3" : undefined}>
                             <input type="hidden" name="lang" value={lang} /><input type="hidden" name="id" value={m.id} />
                             <button className="min-h-11 rounded-full px-1 text-sm font-medium text-danger hover:text-brand-hot">{t.account.cancelRegistration}</button>
                           </form>
-                        )}
+                        ))}
                       </>
                     ) : undefined}>
                     {/* «Cómo pagar» y, enseguida, «Cambiar a …» (con ventana de confirmación). */}

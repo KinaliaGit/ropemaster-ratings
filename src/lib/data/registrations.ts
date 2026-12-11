@@ -63,20 +63,20 @@ export async function getEventRegistrantsForViewer(eventUuid: string, discipline
 // ---- Con sesión (las reglas de la base deciden qué ve cada quien) ----
 
 export type MyRegistration = {
-  id: string; paymentStatus: string; paymentMethod: string | null; amountCents: number; category: string; role: string | null;
+  id: string; paymentStatus: string; paymentMethod: string | null; amountCents: number; category: string; categoryId: string | null; role: string | null;
   event: { uuid: string; slug: string | null; name: string; date: string | null; city: string | null; paymentInfo: string | null; closesAt: string | null; timezone: string; registrationClosed: boolean; status: string; visibility: "publico" | "privado" } | null;
 };
 
 export async function listMyRegistrations(roperId: string): Promise<MyRegistration[]> {
   const { data, error } = await ownRows(await createServerSupabase(), "registrations",
-    "id, payment_status, payment_method, amount_cents, role, event_categories(name), events(id, slug, name, event_date, city, registration_closes_at, registration_closed, status, visibility, timezone, event_payment_info(instructions))",
+    "id, payment_status, payment_method, amount_cents, role, category_id, event_categories(name), events(id, slug, name, event_date, city, registration_closes_at, registration_closed, status, visibility, timezone, event_payment_info(instructions))",
     roperId, "created_at");
   if (error) throw new Error(`No se pudieron leer tus inscripciones: ${error.message}`);
   type Info = { instructions: string } | { instructions: string }[] | null;
-  type Row = { id: string; payment_status: string; payment_method: string | null; amount_cents: number; role: string | null; event_categories: { name: string } | null; events: { id: string; slug: string | null; name: string; event_date: string | null; city: string | null; registration_closes_at: string | null; registration_closed: boolean; status: string; visibility: string | null; timezone: string; event_payment_info: Info } | null };
+  type Row = { id: string; payment_status: string; payment_method: string | null; amount_cents: number; role: string | null; category_id: string | null; event_categories: { name: string } | null; events: { id: string; slug: string | null; name: string; event_date: string | null; city: string | null; registration_closes_at: string | null; registration_closed: boolean; status: string; visibility: string | null; timezone: string; event_payment_info: Info } | null };
   const info = (i: Info | undefined) => (Array.isArray(i) ? i[0]?.instructions : i?.instructions) ?? null; // solo lo ven los inscritos (la base lo decide)
   return (data as unknown as Row[]).map((r) => ({
-    id: r.id, paymentStatus: r.payment_status, paymentMethod: r.payment_method, amountCents: r.amount_cents, category: r.event_categories?.name ?? "", role: r.role,
+    id: r.id, paymentStatus: r.payment_status, paymentMethod: r.payment_method, amountCents: r.amount_cents, category: r.event_categories?.name ?? "", categoryId: r.category_id, role: r.role,
     event: r.events ? { uuid: r.events.id, slug: r.events.slug, name: r.events.name, date: r.events.event_date, city: r.events.city, paymentInfo: info(r.events.event_payment_info), closesAt: r.events.registration_closes_at, timezone: r.events.timezone, registrationClosed: r.events.registration_closed, status: r.events.status, visibility: r.events.visibility === "privado" ? "privado" : "publico" } : null,
   }));
 }

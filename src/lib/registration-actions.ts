@@ -137,6 +137,16 @@ export async function cancelRegistration(formData: FormData) {
   redirect(`/${l}/mi-cuenta?${error ? `error=${codeOf(error.message)}` : "cancelado=1"}`);
 }
 
+// KIN-931: cancelar de una vez las inscripciones de un «Ambos» (las dos de este evento y categoría). La base borra todas o ninguna y rechaza si alguna ya se pagó.
+export async function cancelAllRoleRegistrations(formData: FormData) {
+  const l = lang(formData.get("lang"));
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) redirect(`/${l}/mi-cuenta`);
+  const { error } = await (await createServerSupabase()).rpc("cancel_registration_all_roles", { p_registration: id });
+  if (!error) updateTag("registrations");
+  redirect(`/${l}/mi-cuenta?${error ? `error=${codeOf(error.message)}` : "cancelado=2"}`);
+}
+
 // Cambiar el rol de una inscripción propia (solo con perfil "Ambos" y mientras las inscripciones sigan abiertas; la base lo valida).
 export async function changeRegistrationRole(formData: FormData) {
   const l = lang(formData.get("lang"));

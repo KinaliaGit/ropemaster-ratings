@@ -3795,6 +3795,46 @@ console.log("- Plantilla de series ampliada: rondas, visibilidad y avanzado (007
   await check("las plantillas que ya existían quedan públicas, sin rondas y round robin", old.rows[0].n === 0);
 }
 
+console.log("- Cancelar «Ambos» en una sola acción (0080, KIN-931)");
+{
+  const E = "e0000000-0000-0000-0000-00000931a001", K = "ca000000-0000-0000-0000-00000931a001", K2 = "ca000000-0000-0000-0000-00000931a002";
+  const U = ["11111111-dddd-0000-0000-000000000931", "11111111-dddd-0000-0000-000000000932", "11111111-dddd-0000-0000-000000000933"];
+  const R = ["33333333-dddd-0000-0000-000000000931", "33333333-dddd-0000-0000-000000000932", "33333333-dddd-0000-0000-000000000933"];
+  await db.exec(`
+    insert into auth.users (id, email, email_confirmed_at) values ('${U[0]}','b931a@x.com',now()), ('${U[1]}','b931b@x.com',now()), ('${U[2]}','b931c@x.com',now());
+    insert into ropers (id, full_name, user_id, primary_role, favorite_role) values ('${R[0]}','Ambos Uno','${U[0]}','both','header'), ('${R[1]}','Ambos Dos','${U[1]}','both','header'), ('${R[2]}','Otra Persona','${U[2]}','header',null);
+    insert into events (id, name, organizer_id, status, slug, capacity) values ('${E}','Cancelar ambos','${A}','publicado','cancelar-ambos',4);
+    insert into event_categories (id, event_id, name, fee_cents) values ('${K}','${E}','Libre',1000), ('${K2}','${E}','Open',1000);
+  `);
+  const n = async (sql) => Number((await db.query(sql)).rows[0].n);
+  const reg = (role, k = K) => `select public.register_for_event('${E}','${k}','${role}')`;
+  const cancelAll = (u) => `select public.cancel_registration_all_roles((select id from registrations where event_id = '${E}' and roper_id = '${u}' and category_id = '${K}' order by role limit 1))`;
+  const mine = (u, k = K) => n(`select count(*) n from registrations where event_id = '${E}' and roper_id = '${u}' and category_id = '${k}'`);
+
+  await as("authenticated", U[0], reg("header"), "«Ambos»: se inscribe de cabecero", "some");
+  await as("authenticated", U[0], reg("heeler"), "«Ambos»: se inscribe de pialador", "some");
+  await as("authenticated", U[0], reg("header", K2), "y de cabecero en OTRA categoría", "some");
+  await as("authenticated", U[2], reg("header"), "otra persona se inscribe en la misma categoría", "some");
+  check("quedan 4 lugares ocupados", await n(`select count(*) n from registrations where event_id = '${E}'`) === 4);
+  await as("anon", null, cancelAll(R[0]), "anónimo NO cancela", "deny");
+  await as("authenticated", U[1], cancelAll(R[0]), "otro lazador NO cancela las inscripciones ajenas", "deny");
+  check("nada se canceló por esos intentos", await mine(R[0]) === 2);
+  await as("authenticated", U[0], cancelAll(R[0]), "«Ambos» cancela los dos roles con una sola acción", "some");
+  check("las dos inscripciones de esa categoría desaparecieron y se liberaron sus lugares", await mine(R[0]) === 0);
+  check("no toca otra categoría del mismo evento ni a otras personas", await mine(R[0], K2) === 1 && await mine(R[2]) === 1);
+
+  // Un rol pagado: todo o nada (no se cancela ninguno)
+  await as("authenticated", U[1], reg("header"), "otro «Ambos»: cabecero", "some");
+  await as("authenticated", U[1], reg("heeler"), "otro «Ambos»: pialador", "some");
+  await db.exec(`update registrations set payment_status = 'pagado' where event_id = '${E}' and roper_id = '${R[1]}' and role = 'heeler'`);
+  await as("authenticated", U[1], cancelAll(R[1]), "con un rol pagado NO se cancela ninguno", "deny");
+  check("las dos siguen ahí (nunca queda a medias)", await mine(R[1]) === 2);
+
+  // Un solo rol: la cancelación individual funciona como siempre, y la nueva también (una sola inscripción)
+  await as("authenticated", U[2], cancelAll(R[2]), "con un solo rol la acción nueva cancela esa inscripción", "some");
+  check("la inscripción de un solo rol se canceló", await mine(R[2]) === 0);
+}
+
 console.log(failures ? `\n${failures} comprobación(es) FALLARON` : "\nTodas las comprobaciones de permisos pasan");
 process.exit(failures ? 1 : 0);
 

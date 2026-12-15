@@ -1,38 +1,42 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { mxn, type Lang } from "@/lib/format";
+import { mxnCents, type Lang } from "@/lib/format";
+import { EnrollSubmit } from "@/components/EnrollSubmit";
+import { amountCents, shotsFor } from "@/lib/package-purchase";
 import { enrollPackages, packagesPattern, packagesTypeable, type EnrollRole } from "@/lib/enroll-packages";
 import { defaultHalves, halvesLabel } from "@/lib/package-choices";
 
 type Labels = {
   roleTitle: string; roleHint: string; header: string; heeler: string; both: string; marked: string;
-  packages: string; packagesHint: string; packagesHalfHint: string; packagesHeader: string; packagesHeeler: string; sidesHint: string; needOne: string;
+  selectTitle: string; packages: string; hint: string; halfHint: string; none: string;
+  packagesHeader: string; packagesHeeler: string; sidesHint: string; needOne: string; summary: string; summaryEmpty: string;
   total: string; package: string; packagesWord: string; shot: string; shots: string;
 };
 
-// Rol y paquetes al inscribirse a Lazada Sorteada (KIN-793), para CUALQUIER perfil: se elige el rol otra vez y viene marcado el del perfil (el favorito
-// si el perfil es "Ambos"). El rol de la inscripción no cambia el perfil.
-//  * Cabecero o Pialador: un solo número de paquetes (campo `packages`), como siempre.
-//  * Ambos ("los dos"): los paquetes de cada lado POR SEPARADO (`packages_header` y `packages_heeler`, de 0 a 99, al menos 1 en total). Cada lado con
-//    paquetes es una inscripción con su lugar en el cupo.
-// El resumen (paquetes, tiros y total a pagar) sigue a la categoría marcada en el mismo formulario; es solo informativo: el monto lo calcula la base.
-// KIN-890: con una lista de cantidades en venta (`offered`, en medios paquetes: 2 = un paquete) NO hay campo numérico: la persona escoge con botones solo
-// entre esas cantidades (viene marcado un paquete si se vende) y por lado en «Ambos» (con 0 para no correr de ese lado). Sin lista sigue el número entero de siempre.
-export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, offered, halfStep, defaultRole, markedRole, labels }: {
-  lang: Lang; categories: { id: string; fee: number }[]; shotsPerPackage: number | null; offered: number[] | null; /** KIN-932: el evento permite medios paquetes y no tiene lista: el número admite .5. */ halfStep: boolean; defaultRole: "header" | "heeler"; markedRole: "header" | "heeler" | null; labels: Labels;
+// «Selecciona tus paquetes» (KIN-936). Rol arriba (el del perfil viene marcado) y, por cada lado que corre, el paquete entero y —si el evento lo permite— el
+// medio paquete, cada uno con su precio y controles − / +. Con «Ambos» hay un bloque por lado. Debajo, el resumen con la cantidad, los tiros y el total, que se
+// actualiza al instante, y el botón de enviar (se desactiva mientras no haya nada que comprar y mientras se envía, así un doble clic no manda dos veces).
+// El monto lo calcula la base: aquí se repite su fórmula solo para informar.
+// Un evento con LISTA de cantidades (`offered`, en medios paquetes: 2 = un paquete; KIN-890) no admite cualquier combinación: se escoge una de esas cantidades
+// por lado (botones con su precio, y «0» en «Ambos» para el lado que no corre). Sin lista se usan los controles − / +.
+// La página manda siempre los medios paquetes (`halves`, o `halves_header` y `halves_heeler` con «Ambos»); la base valida la lista y las reglas.
+export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, offered, canHalf, defaultRole, markedRole, labels, submit }: {
+  lang: Lang; categories: { id: string; fee: number }[]; shotsPerPackage: number | null; offered: number[] | null;
+  /** El evento permite medios paquetes y no tiene lista: aparece el control del medio paquete. */ canHalf: boolean;
+  defaultRole: "header" | "heeler"; markedRole: "header" | "heeler" | null; labels: Labels; submit: { label: string; pending: string };
 }) {
   const [role, setRole] = useState<EnrollRole>(defaultRole);
   const [single, setSingle] = useState("1");
   const [header, setHeader] = useState("1");
   const [heeler, setHeeler] = useState("1");
-  const startHalves = offered ? String(defaultHalves(offered)) : "2";
-  const [singleH, setSingleH] = useState(startHalves);
-  const [headerH, setHeaderH] = useState(startHalves);
-  const [heelerH, setHeelerH] = useState(startHalves);
+  const startList = offered ? defaultHalves(offered) : 2;
+  const [singleL, setSingleL] = useState(startList);
+  const [headerL, setHeaderL] = useState(startList);
+  const [heelerL, setHeelerL] = useState(startList);
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
   const root = useRef<HTMLDivElement>(null);
 
-  // La categoría se elige en el mismo formulario (radios): se sigue su cambio para actualizar el total.
+  // La categoría se elige en el mismo formulario (radios): se sigue su cambio para actualizar precios y total.
   useEffect(() => {
     const form = root.current?.closest("form");
     if (!form) return;
@@ -42,74 +46,127 @@ export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, offer
     return () => form.removeEventListener("change", read);
   }, []);
 
-  const p = enrollPackages(role, { single, header, heeler }, halfStep);
-  const fee = categories.find((c) => c.id === categoryId)?.fee ?? categories[0]?.fee ?? 0;
-  // Total en medios paquetes: con lista sale de los botones; sin lista, del número entero (el doble).
-  const totalHalves = offered ? (role === "both" ? Number(headerH) + Number(heelerH) : Number(singleH)) : p.total * 2;
-  const valid = offered ? totalHalves >= 1 : p.valid;
-  const shots = shotsPerPackage === null ? null : (totalHalves * shotsPerPackage) / 2;
-  const hint = (text: string) => text.replace("{shots}", shotsPerPackage === null ? "—" : String(shotsPerPackage));
-  // KIN-932: solo se puede teclear lo que vale (la coma se toma como punto) y el navegador exige el formato al enviar. Reglas en enroll-packages.ts.
-  const field = (name: string, label: string, value: string, set: (v: string) => void, min: number) => (
-    <label className="block text-sm font-medium">{label}
-      <input name={name} type="text" required pattern={packagesPattern(min, halfStep)} title={halfStep ? labels.packagesHalfHint : undefined} autoComplete="off" value={value} inputMode={halfStep ? "decimal" : "numeric"}
-        onChange={(e) => { const next = e.target.value.replace(",", "."); if (packagesTypeable(next, halfStep)) set(next); }} className="mt-1 w-28 rounded-xl border border-line bg-white px-3 py-2 tabular-nums outline-none focus:border-ink" />
-    </label>
-  );
-  // Botones (radios con forma de botón) con las cantidades en venta; `zero` agrega «0» para el lado que no corre.
-  const choice = (name: string, label: string, value: string, set: (v: string) => void, zero: boolean) => (
-    <fieldset className="min-w-0" data-testid={`choices-${name}`}>
-      <legend className="text-sm font-medium">{label}</legend>
-      <div className="mt-1 flex flex-wrap gap-2">
+  const feeCents = Math.round((categories.find((c) => c.id === categoryId)?.fee ?? categories[0]?.fee ?? 0) * 100);
+  // Con lista, las cantidades ya vienen en medios paquetes; sin lista se teclea el número de paquetes (con .5 si el evento lo permite) y aquí se duplica.
+  const typed = enrollPackages(role, { single, header, heeler }, canHalf);
+  const sides = offered
+    ? (role === "both" ? { header: headerL, heeler: heelerL } : { header: role === "header" ? singleL : 0, heeler: role === "heeler" ? singleL : 0 })
+    : { header: Math.round(typed.header * 2), heeler: Math.round(typed.heeler * 2) };
+  const valid = offered ? sides.header + sides.heeler >= 1 : typed.valid;
+  const lines = ([["header", sides.header], ["heeler", sides.heeler]] as const).filter(([, h]) => h > 0);
+  const total = amountCents(feeCents, sides.header) + amountCents(feeCents, sides.heeler);
+  const text = (template: string) => template.replace("{shots}", shotsPerPackage === null ? "—" : String(shotsPerPackage));
+  const sideName = (r: "header" | "heeler") => (r === "header" ? labels.header : labels.heeler);
+
+  // Campo donde se teclea cuántos paquetes (KIN-936): solo entra lo que vale (enteros de 0 a 99 y, con medios, «.5»); la coma cuenta como punto.
+  const field = (title: string | null, value: string, set: (v: string) => void, min: number, testid: string) => {
+    const bad = value !== "" && !enrollPackages("header", { single: value, header: "", heeler: "" }, canHalf).valid && !(min === 0 && value === "0");
+    return (
+      <label className="block rounded-2xl border border-line bg-white p-4 text-sm font-medium" data-testid={testid}>
+        {title ?? labels.packages}
+        <span className="mt-2 flex items-center gap-3">
+          <input type="text" inputMode={canHalf ? "decimal" : "numeric"} autoComplete="off" required pattern={packagesPattern(min, canHalf)} value={value} aria-invalid={bad}
+            onChange={(e) => { const next = e.target.value.replace(",", "."); if (packagesTypeable(next, canHalf)) set(next); }}
+            className="h-14 w-28 rounded-2xl border-[1.5px] border-line bg-cream text-center text-3xl font-medium tabular-nums outline-none focus:border-brand focus:ring-4 focus:ring-brand/15 aria-invalid:border-danger" />
+          <span className="text-sm font-normal text-muted"><b className="block text-[15px] font-medium text-ink">{labels.packagesWord}</b>{shotsPerPackage === null ? "" : `${shotsPerPackage} ${labels.shots}`}</span>
+        </span>
+      </label>
+    );
+  };
+
+  // Lista de cantidades: botones con su precio; `zero` agrega «0» para el lado que no corre.
+  const choice = (title: string | null, value: number, set: (h: number) => void, zero: boolean, testid: string) => (
+    <fieldset className="min-w-0" data-testid={testid}>
+      {title && <legend className="text-sm font-medium">{title}</legend>}
+      <div className="mt-1 grid gap-2 sm:grid-cols-2">
         {[...(zero ? [0] : []), ...(offered ?? [])].map((h) => (
-          <label key={h} className="cursor-pointer rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium tabular-nums has-checked:border-ink has-checked:bg-sand">
-            <input type="radio" name={name} value={h} required checked={value === String(h)} onChange={() => set(String(h))} className="sr-only" />
-            {halvesLabel(h)}
+          <label key={h} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-2 text-sm has-checked:border-ink has-checked:bg-sand">
+            <span className="flex items-center gap-2 font-medium">
+              <input type="radio" name={`${testid}-pick`} value={h} checked={value === h} onChange={() => set(h)} className="accent-brand" />
+              {h === 0 ? labels.none : `${halvesLabel(h)} ${h <= 2 ? labels.package : labels.packagesWord}`}
+            </span>
+            <span className="tabular-nums text-muted">{mxnCents(amountCents(feeCents, h), lang)}</span>
           </label>
         ))}
       </div>
     </fieldset>
   );
+
   const roleName = (r: EnrollRole) => (r === "both" ? labels.both : r === "header" ? labels.header : labels.heeler);
   return (
     <div ref={root} className="space-y-5" data-testid="role-and-packages">
       <fieldset>
         <legend className="text-sm font-medium">{labels.roleTitle}</legend>
-        {(["header", "heeler", "both"] as const).map((r) => (
-          <label key={r} className="mt-2 flex cursor-pointer items-center rounded-xl border border-line p-3 has-checked:border-ink has-checked:bg-sand">
-            <input type="radio" name="role" value={r} required checked={role === r} onChange={() => setRole(r)} className="mr-2 accent-brand" />
-            {roleName(r)}
-            {r === markedRole && <span className="ml-2 text-xs text-muted">({labels.marked})</span>}
-          </label>
-        ))}
+        <div className="mt-2 grid grid-cols-3 gap-1 rounded-2xl bg-sand p-1">
+          {(["header", "heeler", "both"] as const).map((r) => (
+            <label key={r} className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-1 text-center text-sm font-medium text-muted has-checked:bg-white has-checked:text-ink has-checked:ring-1 has-checked:ring-line has-focus-visible:ring-2 has-focus-visible:ring-brand">
+              <input type="radio" name="role" value={r} required checked={role === r} onChange={() => setRole(r)} className="peer sr-only" />
+              <span>{roleName(r)}{r === markedRole && <span className="block text-[11px] font-normal">({labels.marked})</span>}</span>
+            </label>
+          ))}
+        </div>
         <p className="mt-2 text-xs text-muted">{labels.roleHint}</p>
       </fieldset>
-      {role === "both" ? (
-        <div className="space-y-3" data-testid="packages-by-side">
-          {offered ? (
-            <div className="flex flex-wrap gap-5">
-              {choice("halves_header", labels.packagesHeader, headerH, setHeaderH, true)}
-              {choice("halves_heeler", labels.packagesHeeler, heelerH, setHeelerH, true)}
+
+      <section className="space-y-3" aria-labelledby="select-packages" data-testid="select-packages">
+        <h2 id="select-packages" className="text-lg font-semibold">{labels.selectTitle}</h2>
+        {role === "both" ? (
+          <div className="space-y-3" data-testid="packages-by-side">
+            {offered ? (
+              <>
+                {choice(labels.packagesHeader, headerL, setHeaderL, true, "choices-header")}
+                {choice(labels.packagesHeeler, heelerL, setHeelerL, true, "choices-heeler")}
+              </>
+            ) : (
+              <>
+                {field(labels.packagesHeader, header, setHeader, 0, "field-header")}
+                {field(labels.packagesHeeler, heeler, setHeeler, 0, "field-heeler")}
+              </>
+            )}
+            <p className="text-xs text-muted">{text(labels.sidesHint)}</p>
+          </div>
+        ) : (
+          <div data-testid="packages-single">
+            {offered ? choice(null, singleL, setSingleL, false, "choices-single") : field(null, single, setSingle, canHalf ? 0.5 : 1, "field-single")}
+          </div>
+        )}
+        {!offered && <p className="text-xs text-muted">{canHalf ? labels.halfHint : labels.hint.replace("{shots}", shotsPerPackage === null ? "—" : String(shotsPerPackage))}</p>}
+        {role === "both" ? (
+          <>
+            <input type="hidden" name="halves_header" value={sides.header} />
+            <input type="hidden" name="halves_heeler" value={sides.heeler} />
+          </>
+        ) : (
+          <input type="hidden" name="halves" value={role === "header" ? sides.header : sides.heeler} />
+        )}
+      </section>
+
+      {/* El resumen es un «boleto»: cada lado con su cantidad, sus tiros (pastilla) y su precio; debajo de la línea punteada, el total. */}
+      <section aria-live="polite" className="rounded-2xl border border-line bg-white" data-testid="packages-total">
+        <div className="p-4 pb-3 text-sm">
+          <p className="mb-3 text-xs font-medium text-muted">{labels.summary}</p>
+          {lines.length === 0 ? (
+            <p className="text-muted">{labels.summaryEmpty}</p>
+          ) : lines.map(([r, h]) => (
+            <div key={r} data-testid={`summary-${r}`}>
+              <p className="mb-3 flex items-center justify-between gap-3">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{role === "both" ? `${sideName(r)} · ` : ""}{halvesLabel(h)} {h <= 2 ? labels.package : labels.packagesWord}</span>
+                  {shotsFor(h, shotsPerPackage) !== null && <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand-hot">{shotsFor(h, shotsPerPackage)} {shotsFor(h, shotsPerPackage) === 1 ? labels.shot : labels.shots}</span>}
+                </span>
+                <span className="shrink-0 tabular-nums">{mxnCents(amountCents(feeCents, h), lang)}</span>
+              </p>
             </div>
-          ) : (
-            <div className="flex flex-wrap gap-4">
-              {field("packages_header", labels.packagesHeader, header, setHeader, 0)}
-              {field("packages_heeler", labels.packagesHeeler, heeler, setHeeler, 0)}
-            </div>
-          )}
-          <p className="text-xs text-muted">{hint(labels.sidesHint)}{halfStep && ` ${labels.packagesHalfHint}`}</p>
-          {!valid && <p role="alert" className="text-xs font-medium text-danger">{labels.needOne}</p>}
+          ))}
         </div>
-      ) : (
-        <div className="space-y-1" data-testid="packages-single">
-          {offered ? choice("halves", labels.packages, singleH, setSingleH, false) : field("packages", labels.packages, single, setSingle, 1)}
-          <p className="text-xs text-muted">{hint(labels.packagesHint)}{halfStep && offered === null && ` ${labels.packagesHalfHint}`}</p>
-        </div>
-      )}
-      <p aria-live="polite" className="rounded-xl bg-sand p-3 text-sm" data-testid="packages-total">
-        <span className="font-medium">{labels.total}: </span>
-        <span className="tabular-nums">{halvesLabel(totalHalves)} {totalHalves === 2 ? labels.package : labels.packagesWord}{shots === null ? "" : ` · ${shots} ${shots === 1 ? labels.shot : labels.shots}`} · {mxn((fee * totalHalves) / 2, lang)}</span>
-      </p>
+        <div className="mx-4 border-t-2 border-dashed border-line" />
+        <p className="flex items-baseline justify-between gap-3 p-4">
+          <span className="text-sm text-muted">{labels.total}</span><span className="text-3xl font-medium tabular-nums" data-testid="total-amount">{mxnCents(total, lang)}</span>
+        </p>
+      </section>
+      {!valid && <p role="alert" className="-mt-2 text-xs font-medium text-danger">{labels.needOne}</p>}
+
+      <EnrollSubmit label={submit.label} pending={submit.pending} disabled={!valid} />
     </div>
   );
 }

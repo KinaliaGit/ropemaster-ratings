@@ -67,6 +67,7 @@ Qué responde cada endpoint con un token de evento:
 | `POST /api/app/resultados` | Requiere `results:write`. Si **algún** resultado del lote es de otro evento (o no trae `event_id`) se rechaza todo el lote con `404 event_not_found`. |
 | `POST /api/app/pagos` | Requiere `payments:write`; mismo criterio del lote. |
 | `POST /api/app/eventos/<id>/cierre` y `/reabrir` | Requieren `results:write` y que `<id>` sea su evento. |
+| `POST /api/app/eventos/<id>/espera/<entrada>/promover` | Requiere `results:write` y que `<id>` sea su evento. |
 | `POST /api/app/eventos` (crear eventos y series), `POST /api/app/login` | Solo con correo y contraseña: `403 scope_denied`. |
 
 Códigos nuevos: `403 scope_denied` (el token no tiene el permiso o la ruta no admite enlaces) y `404 event_not_found` (otro evento, uno inexistente o
@@ -179,15 +180,16 @@ inscripción nueva y otro `registrations[].id`. `GET /api/app/participantes` tam
 **Lista de espera y cupo (KIN-726, 2026-11-24).** `capacity` es el cupo del evento y cuenta **inscripciones** (con "los dos" roles son dos). Cuando se llena, quien quiere
 entrar queda en `waitlist` en vez de rechazarse: no ocupa lugar, no tiene monto ni pago y no sale en `registrations` ni en las listas públicas de inscritos. Reglas:
 
-- **Pasar a alguien de la espera a inscrito lo hace el organizador, a mano**, y solo si hay lugar (`inscripciones < capacity`). Nace una inscripción `pendiente` con el monto
+- **Pasar a alguien de la espera a inscrito lo hace el organizador, a mano** (en la web o desde la app: `POST /api/app/eventos/<event_id>/espera/<entry_id>/promover`, KIN-920,
+  abajo), y solo si hay lugar (`inscripciones < capacity`, y el cupo del lado si lo hay). Nace una inscripción `pendiente` con el monto
   de la categoría * paquetes, la entrada de espera desaparece y la persona recibe un aviso dentro de la web y por correo. No hay promoción automática.
 - Si alguien cancela o el organizador lo saca, el lugar queda libre pero **nadie entra solo**: la web no mueve a nadie sin que el organizador lo haga.
 - Cualquier cambio de la lista (alguien entra, sale, lo quitan o lo pasan a inscrito) mueve `updated_at` del evento: baja completo en la siguiente sincronización incremental, con
   `registrations` y `waitlist` vigentes. La app trata las dos listas como la lista completa (reemplaza, no suma): una entrada que ya no viene es una baja.
 - Una persona en espera **no cuenta** en el cupo ni en los pagos. Una inscripción nueva de la misma persona (mismo evento, categoría y rol) borra su entrada de espera.
 - El rating máximo individual (`max_roper_rating`) también aplica a la espera: quien lo rebasa no entra a la lista.
-- La web hoy no deja que la app cambie `capacity` ni la lista de espera: **la web es la fuente de verdad** de los eventos que ya están vinculados. Mover a alguien desde la app
-  hacia la web (el "al revés" de KIN-726) queda para una entrega aparte y necesita un endpoint nuevo; mientras tanto la app muestra la lista de espera de la web de solo lectura.
+- La web no deja que la app cambie `capacity` ni la lista de espera: **la web es la fuente de verdad** de los eventos que ya están vinculados. Lo único que la app puede hacer con la espera
+  es **pasar a alguien a inscrito** (KIN-920, abajo); agregar o quitar gente de la espera sigue siendo solo de la web.
 - Campo nuevo y opcional: no sube `contract_version`.
 
 Errores (todos con `{ "code": "…", "error": "texto para personas" }`; la app decide con `code` y el HTTP, no con el texto):
@@ -526,6 +528,27 @@ Cuerpo: `{ "contract_version": 1, "reason": "texto" }`. El motivo es **obligator
 - **Reabrir NO cambia el estado del evento**: solo quita el candado de los resultados. El evento sigue `finalizado`, porque en la web
   `publicado` es lo que permite inscribirse, y reabrir no debe volver a abrir las inscripciones de un evento pasado.
 - Reabrir uno ya abierto responde `200` con `already_open: true`. Sin motivo suficiente, `400` con `code: "reason_required"`.
+
+### Pasar de la espera a inscrito: `POST /api/app/eventos/<event_id>/espera/<entry_id>/promover` (KIN-920)
+Es el botón «Pasar a inscrito» de la pantalla del organizador de la web, pero desde la app. Cuerpo: `{ "contract_version": 1 }` (ejemplos: `docs/sync-examples/promover-espera.request.json` y `.response.json`).
+`<entry_id>` es el `id` de la entrada en `waitlist[]` de `GET /api/app/eventos`. Aditivo del contrato 1: **no sube `contract_version`**. Requiere `results:write` y que `<event_id>` sea su evento.
+
+- Las reglas son las de la web (la misma lógica de base, `public.app_promote_waitlist_entry`, migración 0082): evento publicado, cupo total y por lado, categoría vigente y no estar
+  ya inscrito. Nace una inscripción `pendiente` de pago con rol y paquetes (también medios paquetes) de la entrada y el monto que calcula la base; la entrada de espera desaparece.
+- La persona recibe el mismo aviso dentro de la web y el mismo correo que si se hiciera desde la web. **Lo manda la web: la app no notifica a nadie.**
+- `200` `{ contract_version, event_id, entry_id, registration_id, status: "promoted" }`. Los errores traen `{ code, error }` y no cambian nada:
+
+| HTTP | `code` | Cuándo | ¿Reintentar? |
+|---|---|---|---|
+| `404` | `waitlist_entry_not_found` | La entrada no existe en ese evento: ya se pasó a inscrita (**es lo que ve un reintento**), se quitó, o el evento no es suyo. No se distinguen | no: refrescar el evento |
+| `409` | `capacity_full` | No hay cupo (total o del lado de esa persona) | no, hasta liberar un lugar |
+| `409` | `already_registered` | Ya tiene inscripción en esa categoría y rol | no |
+| `409` | `event_closed` | El evento ya no está publicado | no |
+| `409` | `invalid_category` | La categoría de la entrada ya no existe en el evento | no |
+
+- **Idempotente en el efecto:** como al inscribirse se borra la entrada de espera, repetir la petición nunca duplica la inscripción; da `404` y la app refresca el evento (la inscripción llega
+  por la descarga normal: promover mueve `updated_at` del evento).
+- Con un token de evento, otro evento es `404 event_not_found`; sin el permiso, `403 scope_denied`. Una web anterior responde `404`/`405` en la ruta: la app lo explica sin tocar nada.
 
 ### Pruebas
 Los archivos de `docs/sync-examples/` forman los casos base. Web y app deben poder reproducirlos tal cual:

@@ -61,13 +61,16 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/eventos/[id]/insc
                 </label>
               ))}
             </fieldset>
+            {pickRoleAndPackages && e.maxRoperRating !== null && <p className="text-xs text-muted">{t.event.maxRating}: <span className="tabular-nums">{e.maxRoperRating.toFixed(1)}</span></p>}
             {pickRoleAndPackages && (
-              <EnrollRoleAndPackages lang={lang} categories={e.categories.map((c) => ({ id: c.id, fee: c.fee }))} shotsPerPackage={e.lazadaShotsPerPackage} offered={offeredHalves(e.lazadaAllowedHalves, e.lazadaShotsPerPackage)} halfStep={sellsHalvesByNumber(e.lazadaAllowedHalves, e.lazadaHalvesEnabled, e.lazadaShotsPerPackage)} defaultRole={markedRole ?? "header"} markedRole={markedRole}
+              <EnrollRoleAndPackages lang={lang} categories={e.categories.map((c) => ({ id: c.id, fee: c.fee }))} shotsPerPackage={e.lazadaShotsPerPackage} offered={offeredHalves(e.lazadaAllowedHalves, e.lazadaShotsPerPackage)} canHalf={sellsHalvesByNumber(e.lazadaAllowedHalves, e.lazadaHalvesEnabled, e.lazadaShotsPerPackage)} defaultRole={markedRole ?? "header"} markedRole={markedRole}
                 labels={{
                   roleTitle: t.enroll.roleTitleAny, roleHint: t.enroll.roleHintAny, header: t.roles.header, heeler: t.roles.heeler, both: t.enroll.both, marked: profileRole === "both" ? t.roles.favorite : t.enroll.yourRole,
-                  packages: t.enroll.packages, packagesHint: t.enroll.packagesHint, packagesHalfHint: t.enroll.packagesHalfHint, packagesHeader: t.enroll.packagesHeader, packagesHeeler: t.enroll.packagesHeeler, sidesHint: t.enroll.packagesSidesHint, needOne: t.enroll.errors.packages_side,
+                  selectTitle: t.enroll.selectTitle, packages: t.enroll.packages, hint: t.enroll.packagesHint, halfHint: t.enroll.packagesHalfHint, none: t.enroll.none,
+                  packagesHeader: t.enroll.packagesHeader, packagesHeeler: t.enroll.packagesHeeler, sidesHint: t.enroll.packagesSidesHint, needOne: t.enroll.errors.packages_side, summary: t.enroll.summary, summaryEmpty: t.enroll.summaryEmpty,
                   total: t.enroll.packagesTotal, package: t.people.packageOne, packagesWord: t.people.packageMany, shot: t.people.shotOne, shots: t.people.shotMany,
-                }} />
+                }}
+                submit={{ label: full ? t.enroll.joinWaitlist : t.enroll.continueRegistration, pending: t.enroll.sending }} />
             )}
             {!pickRoleAndPackages && (
               // KIN-887: en TODOS los eventos se elige el rol (cabecero, pialador o los dos). El perfil solo preselecciona la opción (el favorito si es "Ambos");
@@ -90,8 +93,8 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/eventos/[id]/insc
                 <span className="mt-1 block text-xs font-normal text-muted">{t.enroll.packagesHint.replace("{shots}", e.lazadaShotsPerPackage === null ? "—" : String(e.lazadaShotsPerPackage))}</span>
               </label>
             )}
-            {e.maxRoperRating !== null && <p className="text-xs text-muted">{t.event.maxRating}: <span className="tabular-nums">{e.maxRoperRating.toFixed(1)}</span></p>}
-            <EnrollSubmit label={full ? t.enroll.joinWaitlist : t.enroll.submit} pending={t.enroll.sending} />
+            {!pickRoleAndPackages && e.maxRoperRating !== null && <p className="text-xs text-muted">{t.event.maxRating}: <span className="tabular-nums">{e.maxRoperRating.toFixed(1)}</span></p>}
+            {!pickRoleAndPackages && <EnrollSubmit label={full ? t.enroll.joinWaitlist : t.enroll.submit} pending={t.enroll.sending} />}
             {!full && <p className="text-center text-xs text-muted">{STRIPE_ENABLED ? t.enroll.pendingNote : t.enroll.pendingNoteOffline}</p>}
           </form>}
         </div>

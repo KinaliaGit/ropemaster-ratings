@@ -19,6 +19,7 @@
       "draw_type": "lazada_sorteada",
       "lazada_shots_per_package": 3,
       "lazada_allowed_halves": [2, 4, 6],
+      "lazada_halves_enabled": false,
       "max_team_rating": 12.5,
       "rounds": 4,
       "short_go": true,

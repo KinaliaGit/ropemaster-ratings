@@ -59,10 +59,10 @@ export async function GET(request: Request) {
     if (page.length > 0) {
       const { data: extras, error: extrasError } = await db
         .from("events")
-        .select("id, visibility, max_roper_rating, draw_type, lazada_shots_per_package, lazada_allowed_halves, max_team_rating, rounds, short_go, event_time, capacity_headers, capacity_heelers, series:event_series(id, slug, name, start_date, end_date), arena:arenas(id, name, city)")
+        .select("id, visibility, max_roper_rating, draw_type, lazada_shots_per_package, lazada_allowed_halves, lazada_halves_enabled, max_team_rating, rounds, short_go, event_time, capacity_headers, capacity_heelers, series:event_series(id, slug, name, start_date, end_date), arena:arenas(id, name, city)")
         .in("id", page.map((row) => row.id));
       if (extrasError) return unavailable();
-      const byId = new Map((extras ?? []).map((row) => [row.id as string, row as unknown as Pick<EventRow, "visibility" | "max_roper_rating" | "draw_type" | "lazada_shots_per_package" | "lazada_allowed_halves" | "max_team_rating" | "rounds" | "short_go" | "event_time" | "capacity_headers" | "capacity_heelers"> & { series: EventSeriesRef | null; arena: EventArenaRef | null }]));
+      const byId = new Map((extras ?? []).map((row) => [row.id as string, row as unknown as Pick<EventRow, "visibility" | "max_roper_rating" | "draw_type" | "lazada_shots_per_package" | "lazada_allowed_halves" | "lazada_halves_enabled" | "max_team_rating" | "rounds" | "short_go" | "event_time" | "capacity_headers" | "capacity_heelers"> & { series: EventSeriesRef | null; arena: EventArenaRef | null }]));
       for (const row of page) {
         const extra = byId.get(row.id);
         row.visibility = extra?.visibility === "privado" ? "privado" : "publico";
@@ -70,6 +70,7 @@ export async function GET(request: Request) {
         row.draw_type = extra?.draw_type ?? "round_robin";
         row.lazada_shots_per_package = extra?.lazada_shots_per_package ?? null;
         row.lazada_allowed_halves = extra?.lazada_allowed_halves ?? null;
+        row.lazada_halves_enabled = extra?.lazada_halves_enabled ?? false;
         row.max_team_rating = extra?.max_team_rating ?? null;
         row.rounds = extra?.rounds ?? null;
         row.short_go = extra?.short_go ?? true;

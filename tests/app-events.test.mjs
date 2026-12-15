@@ -175,6 +175,14 @@ test("el tope de rating por equipo solo viaja en Lazada Sorteada; en Round Robin
   assert.equal(lazada.max_team_rating, 12.5);
 });
 
+test("lazada_halves_enabled (KIN-932): viaja explícito; solo en Lazada Sorteada y apagado por defecto", () => {
+  const send = (extra) => buildEventsPage([{ ...dbRow(), ...extra }], example.organizer, example.generated_at).events[0].lazada_halves_enabled;
+  assert.equal(send({ draw_type: "lazada_sorteada", lazada_halves_enabled: true }), true);
+  assert.equal(send({ draw_type: "lazada_sorteada", lazada_halves_enabled: false }), false);
+  assert.equal(send({ draw_type: "lazada_sorteada" }), false, "una web anterior no lo manda: apagado");
+  assert.equal(send({ draw_type: "round_robin", lazada_halves_enabled: true }), false, "fuera de Lazada Sorteada siempre false");
+});
+
 test("visibility (KIN-753): un evento privado viaja como 'privado' y lo demás, o lo que falte, como 'publico'", () => {
   const visibilityOf = (row) => buildEventsPage([row], "org", "2026-11-06T09:00:00.000Z").events[0].visibility;
   assert.equal(visibilityOf({ ...dbRow(), visibility: "privado" }), "privado");

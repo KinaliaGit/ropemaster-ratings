@@ -1,8 +1,7 @@
-// Cantidades de paquetes que se venden en Lazada Sorteada (KIN-890). Todo se cuenta en MEDIOS paquetes: 2 = un paquete, 1 = medio, 3 = uno y medio.
-// El organizador marca una lista cerrada de cantidades (sin ninguna marcada se permite cualquier cantidad, como hasta ahora); con tiros por paquete
-// IMPARES no se pueden vender medios paquetes (no se pueden partir los tiros). La base vuelve a validar todo.
-export const PACKAGE_CHOICE_HALVES = [1, 2, 3, 4, 5, 6, 8] as const;
-export const MAX_PACKAGE_HALVES = 198;
+// Cantidades de paquetes que se venden en Lazada Sorteada (KIN-890, KIN-932). Todo se cuenta en MEDIOS paquetes: 2 = un paquete, 1 = medio, 3 = uno y medio.
+// Los paquetes enteros siempre se venden. Los medios paquetes dependen del interruptor «Permitir medios paquetes» (apagado en eventos nuevos). Los eventos
+// anteriores conservan su configuración: una lista de cantidades (`lazada_allowed_halves`) sigue valiendo y, si trae medios, el interruptor aparece encendido.
+// Con tiros por paquete IMPARES no se pueden vender medios paquetes (no se pueden partir los tiros). La base vuelve a validar todo.
 
 /** 1 -> "½", 2 -> "1", 3 -> "1½", 4 -> "2". */
 export function halvesLabel(halves: number): string {
@@ -16,17 +15,32 @@ export function halfPackagesAllowed(shotsPerPackage: number | null): boolean {
   return shotsPerPackage === null || shotsPerPackage % 2 === 0;
 }
 
-/** Las cantidades marcadas en el formulario: ordenadas y sin repetir; `null` si no marcó ninguna; "invalid" si algo no cumple. */
-export function parseAllowedHalves(raw: string[], shotsPerPackage: number | null): number[] | null | "invalid" {
-  if (raw.length === 0) return null;
-  const list: number[] = [];
-  for (const item of raw) {
-    const n = Number(item);
-    if (!Number.isInteger(n) || n < 1 || n > MAX_PACKAGE_HALVES) return "invalid";
-    if (n % 2 === 1 && !halfPackagesAllowed(shotsPerPackage)) return "invalid";
-    list.push(n);
-  }
-  return [...new Set(list)].sort((a, b) => a - b);
+/** ¿El evento permite medios paquetes? Con el interruptor encendido, o con una lista de cantidades de antes que ya traía medios. */
+export function halvesEnabledOf(allowed: number[] | null | undefined, enabled: boolean | null | undefined): boolean {
+  return !!enabled || !!allowed?.some((n) => n % 2 === 1);
+}
+
+/** ¿La inscripción ofrece medios paquetes en un campo numérico (sin lista de cantidades)? Solo con el interruptor encendido y tiros pares. */
+export function sellsHalvesByNumber(allowed: number[] | null | undefined, enabled: boolean | null | undefined, shotsPerPackage: number | null): boolean {
+  return (!allowed || allowed.length === 0) && !!enabled && halfPackagesAllowed(shotsPerPackage);
+}
+
+export type HalvesSetting = { enabled: boolean; allowed: number[] | null };
+
+/**
+ * Lo que se guarda al enviar el formulario. `wantOn` es el interruptor; `wasOn` es cómo estaba al abrir el formulario (`null` al crear).
+ *  - "keep": al editar, el interruptor no cambió: no se reescribe nada (una lista de cantidades personalizada se conserva).
+ *  - Al crear, o al encenderlo: medios paquetes con cualquier cantidad (`enabled`, sin lista).
+ *  - Al apagarlo: se quita el interruptor y, si había lista, se conservan solo las cantidades enteras (si no queda ninguna, sin lista).
+ *  - "invalid": encendido con tiros por paquete impares.
+ */
+export function resolveHalves(input: { wantOn: boolean; wasOn: boolean | null; shotsPerPackage: number | null; current: number[] | null }): HalvesSetting | "keep" | "invalid" {
+  const { wantOn, wasOn, shotsPerPackage, current } = input;
+  if (wantOn && !halfPackagesAllowed(shotsPerPackage)) return "invalid";
+  if (wasOn !== null && wasOn === wantOn) return "keep";
+  if (wantOn) return { enabled: true, allowed: null };
+  const wholes = (current ?? []).filter((n) => n % 2 === 0);
+  return { enabled: false, allowed: wholes.length > 0 ? wholes : null };
 }
 
 /** Las cantidades que ofrece la inscripción, en medios paquetes: la lista del organizador sin los medios si los tiros son impares. `null` = cualquier cantidad (sin lista). */

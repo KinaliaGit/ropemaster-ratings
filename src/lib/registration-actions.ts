@@ -43,7 +43,8 @@ async function enrollmentInput(formData: FormData) {
     const raw = formData.get(name);
     if (typeof raw === "string" && raw !== "") { const n = Number(raw); return Number.isInteger(n) && n >= 0 && n <= 198 ? n : -1; }
     const whole = Number(formData.get(wholeName) ?? "");
-    return Number.isInteger(whole) && whole >= 0 && whole <= 99 ? whole * 2 : -1;
+    // KIN-932: con medios paquetes el número puede traer .5 (1.5 paquetes = 3 medios). La base rechaza los medios si el evento no los permite.
+    return Number.isInteger(whole * 2) && whole >= 0 && whole <= 99 ? whole * 2 : -1;
   };
   let header = 0, heeler = 0;
   if (lazada && role === "both") {

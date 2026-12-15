@@ -14,7 +14,7 @@ import { EnrollRoleAndPackages } from "@/components/EnrollRoleAndPackages";
 import { enroll, joinWaitlist } from "@/lib/registration-actions";
 import { STRIPE_ENABLED } from "@/lib/flags";
 import { isFull } from "@/lib/event-capacity";
-import { offeredHalves } from "@/lib/package-choices";
+import { offeredHalves, sellsHalvesByNumber } from "@/lib/package-choices";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 
 async function Resolver({ props }: { props: PageProps<"/[lang]/eventos/[id]/inscribirse"> }) {
@@ -62,10 +62,10 @@ async function Resolver({ props }: { props: PageProps<"/[lang]/eventos/[id]/insc
               ))}
             </fieldset>
             {pickRoleAndPackages && (
-              <EnrollRoleAndPackages lang={lang} categories={e.categories.map((c) => ({ id: c.id, fee: c.fee }))} shotsPerPackage={e.lazadaShotsPerPackage} offered={offeredHalves(e.lazadaAllowedHalves, e.lazadaShotsPerPackage)} defaultRole={markedRole ?? "header"} markedRole={markedRole}
+              <EnrollRoleAndPackages lang={lang} categories={e.categories.map((c) => ({ id: c.id, fee: c.fee }))} shotsPerPackage={e.lazadaShotsPerPackage} offered={offeredHalves(e.lazadaAllowedHalves, e.lazadaShotsPerPackage)} halfStep={sellsHalvesByNumber(e.lazadaAllowedHalves, e.lazadaHalvesEnabled, e.lazadaShotsPerPackage)} defaultRole={markedRole ?? "header"} markedRole={markedRole}
                 labels={{
                   roleTitle: t.enroll.roleTitleAny, roleHint: t.enroll.roleHintAny, header: t.roles.header, heeler: t.roles.heeler, both: t.enroll.both, marked: profileRole === "both" ? t.roles.favorite : t.enroll.yourRole,
-                  packages: t.enroll.packages, packagesHint: t.enroll.packagesHint, packagesHeader: t.enroll.packagesHeader, packagesHeeler: t.enroll.packagesHeeler, sidesHint: t.enroll.packagesSidesHint, needOne: t.enroll.errors.packages_side,
+                  packages: t.enroll.packages, packagesHint: t.enroll.packagesHint, packagesHalfHint: t.enroll.packagesHalfHint, packagesHeader: t.enroll.packagesHeader, packagesHeeler: t.enroll.packagesHeeler, sidesHint: t.enroll.packagesSidesHint, needOne: t.enroll.errors.packages_side,
                   total: t.enroll.packagesTotal, package: t.people.packageOne, packagesWord: t.people.packageMany, shot: t.people.shotOne, shots: t.people.shotMany,
                 }} />
             )}

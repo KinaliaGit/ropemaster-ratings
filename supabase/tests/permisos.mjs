@@ -1778,17 +1778,19 @@ console.log("- Resultados de un evento (0030)");
   const num = async (sql) => Number((await db.query(sql)).rows[0].n);
   const verify = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
   const ev890 = (n) => `e8900000-0000-0000-0000-00000000000${n}`, kat890 = (n) => `ca890000-0000-0000-0000-00000000000${n}`;
-  // 1 tiros 4 y lista [1, 1.5, 2]  2 tiros impares (3) sin lista  3 round robin  4 tiros 4 sin lista  5 cupo 1 con lista [1, 2]
+  // 1 tiros 4 y lista [1, 1.5, 2]  2 tiros impares (3) sin lista  3 round robin  4 tiros 4 sin lista y con medios encendidos (KIN-932)  5 cupo 1 con lista [1, 2]
+  // 6 tiros 4 sin lista y con medios APAGADOS (KIN-932: el valor de los eventos nuevos)
   await db.exec(`
-    insert into events (id, name, organizer_id, status, slug, event_date, capacity, draw_type, lazada_shots_per_package, lazada_allowed_halves) values
-      ('${ev890(1)}','Cantidades 1','${A}','publicado','cantidades-890-1','2099-11-01',10,'lazada_sorteada',4,array[2,3,4]),
-      ('${ev890(2)}','Cantidades impares','${A}','publicado','cantidades-890-2','2099-11-02',10,'lazada_sorteada',3,null),
-      ('${ev890(3)}','Cantidades round robin','${A}','publicado','cantidades-890-3','2099-11-03',10,'round_robin',null,null),
-      ('${ev890(4)}','Cantidades sin lista','${A}','publicado','cantidades-890-4','2099-11-04',10,'lazada_sorteada',4,null),
-      ('${ev890(5)}','Cantidades cupo 1','${A}','publicado','cantidades-890-5','2099-11-05',1,'lazada_sorteada',4,array[2,4]);
+    insert into events (id, name, organizer_id, status, slug, event_date, capacity, draw_type, lazada_shots_per_package, lazada_allowed_halves, lazada_halves_enabled) values
+      ('${ev890(1)}','Cantidades 1','${A}','publicado','cantidades-890-1','2099-11-01',10,'lazada_sorteada',4,array[2,3,4],false),
+      ('${ev890(2)}','Cantidades impares','${A}','publicado','cantidades-890-2','2099-11-02',10,'lazada_sorteada',3,null,false),
+      ('${ev890(3)}','Cantidades round robin','${A}','publicado','cantidades-890-3','2099-11-03',10,'round_robin',null,null,false),
+      ('${ev890(4)}','Cantidades sin lista','${A}','publicado','cantidades-890-4','2099-11-04',10,'lazada_sorteada',4,null,true),
+      ('${ev890(5)}','Cantidades cupo 1','${A}','publicado','cantidades-890-5','2099-11-05',1,'lazada_sorteada',4,array[2,4],false),
+      ('${ev890(6)}','Cantidades medios apagados','${A}','publicado','cantidades-890-6','2099-11-06',10,'lazada_sorteada',4,null,false);
     insert into event_categories (id, event_id, name, fee_cents) values
       ('${kat890(1)}','${ev890(1)}','Libre',10000), ('${kat890(2)}','${ev890(2)}','Libre',10000), ('${kat890(3)}','${ev890(3)}','Libre',10000),
-      ('${kat890(4)}','${ev890(4)}','Libre',10000), ('${kat890(5)}','${ev890(5)}','Libre',10000);
+      ('${kat890(4)}','${ev890(4)}','Libre',10000), ('${kat890(5)}','${ev890(5)}','Libre',10000), ('${kat890(6)}','${ev890(6)}','Libre',10000);
     update ropers set primary_role = 'both', favorite_role = 'header' where user_id = '${C}';
     update ropers set primary_role = 'header', favorite_role = null where user_id = '${P2}';
   `);
@@ -1832,6 +1834,20 @@ console.log("- Resultados de un evento (0030)");
   const entry = (await db.query(`select id from event_waitlist where event_id = '${ev890(5)}'`)).rows[0].id;
   await as("authenticated", A, `select public.promote_waitlist_entry('${entry}')`, "el organizador pasa a la espera a inscrito", "some");
   verify("y conserva los medios paquetes y el monto (2 * el costo)", JSON.stringify((await db.query(rowsOf(5, P2))).rows) === JSON.stringify([{ role: "header", packages: 2, package_halves: 4, amount_cents: 20000 }]));
+
+  // Interruptor «Permitir medios paquetes» (KIN-932): apagado, ni la base acepta medios; encendido, sí
+  await as("authenticated", C, halves(6, 1, 0), "medios apagados: medio paquete se rechaza", "deny");
+  await as("authenticated", C, halves(6, 3, 0), "medios apagados: 1½ paquetes se rechaza", "deny");
+  await as("authenticated", C, wait(6, 1, 0), "medios apagados: ni en la lista de espera", "deny");
+  verify("lo rechazado no dejó inscripciones", await num(`select count(*) n from registrations where event_id = '${ev890(6)}'`) === 0);
+  await as("authenticated", C, halves(6, 2, 0), "medios apagados: 1 paquete SÍ", "some");
+  await as("authenticated", P2, whole(6, 2, 0), "medios apagados: la firma en paquetes enteros SÍ", "some");
+  await as("authenticated", B, `update events set lazada_halves_enabled = true where id = '${ev890(6)}'`, "otro organizador NO enciende los medios de un evento ajeno", "deny");
+  await as("authenticated", A, `update events set lazada_halves_enabled = true where id = '${ev890(3)}'`, "en un evento que no es Lazada Sorteada no hay interruptor", "deny");
+  await as("authenticated", A, `update events set lazada_halves_enabled = true where id = '${ev890(6)}'`, "el organizador SÍ enciende los medios de su evento", "some");
+  await as("authenticated", C, halves(6, 0, 1), "medios encendidos: medio paquete (del otro lado) SÍ", "some");
+  verify("medio paquete encendido: 1 medio y la mitad del costo", JSON.stringify((await db.query(rowsOf(6, C))).rows.filter((r) => r.package_halves === 1)) === JSON.stringify([{ role: "heeler", packages: 1, package_halves: 1, amount_cents: 5000 }]));
+  verify("un evento nuevo nace con los medios apagados", await num(`select count(*) n from events where id = '${ev890(3)}' and not lazada_halves_enabled`) === 1);
 
   // El organizador define la lista en su evento
   await as("authenticated", A, `update events set lazada_allowed_halves = array[2,3] where id = '${ev890(4)}'`, "el organizador SÍ define la lista de cantidades", "some");

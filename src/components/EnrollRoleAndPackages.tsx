@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { mxn, type Lang } from "@/lib/format";
-import { enrollPackages, type EnrollRole } from "@/lib/enroll-packages";
+import { enrollPackages, packagesPattern, packagesTypeable, type EnrollRole } from "@/lib/enroll-packages";
 import { defaultHalves, halvesLabel } from "@/lib/package-choices";
 
 type Labels = {
   roleTitle: string; roleHint: string; header: string; heeler: string; both: string; marked: string;
-  packages: string; packagesHint: string; packagesHeader: string; packagesHeeler: string; sidesHint: string; needOne: string;
+  packages: string; packagesHint: string; packagesHalfHint: string; packagesHeader: string; packagesHeeler: string; sidesHint: string; needOne: string;
   total: string; package: string; packagesWord: string; shot: string; shots: string;
 };
 
@@ -49,9 +49,11 @@ export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, offer
   const valid = offered ? totalHalves >= 1 : p.valid;
   const shots = shotsPerPackage === null ? null : (totalHalves * shotsPerPackage) / 2;
   const hint = (text: string) => text.replace("{shots}", shotsPerPackage === null ? "—" : String(shotsPerPackage));
+  // KIN-932: solo se puede teclear lo que vale (la coma se toma como punto) y el navegador exige el formato al enviar. Reglas en enroll-packages.ts.
   const field = (name: string, label: string, value: string, set: (v: string) => void, min: number) => (
     <label className="block text-sm font-medium">{label}
-      <input name={name} type="number" required min={halfStep && min === 1 ? 0.5 : min} max={99} step={halfStep ? 0.5 : 1} value={value} onChange={(e) => set(e.target.value)} inputMode="numeric" className="mt-1 w-28 rounded-xl border border-line bg-white px-3 py-2 tabular-nums outline-none focus:border-ink" />
+      <input name={name} type="text" required pattern={packagesPattern(min, halfStep)} title={halfStep ? labels.packagesHalfHint : undefined} autoComplete="off" value={value} inputMode={halfStep ? "decimal" : "numeric"}
+        onChange={(e) => { const next = e.target.value.replace(",", "."); if (packagesTypeable(next, halfStep)) set(next); }} className="mt-1 w-28 rounded-xl border border-line bg-white px-3 py-2 tabular-nums outline-none focus:border-ink" />
     </label>
   );
   // Botones (radios con forma de botón) con las cantidades en venta; `zero` agrega «0» para el lado que no corre.
@@ -95,13 +97,13 @@ export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, offer
               {field("packages_heeler", labels.packagesHeeler, heeler, setHeeler, 0)}
             </div>
           )}
-          <p className="text-xs text-muted">{hint(labels.sidesHint)}</p>
+          <p className="text-xs text-muted">{hint(labels.sidesHint)}{halfStep && ` ${labels.packagesHalfHint}`}</p>
           {!valid && <p role="alert" className="text-xs font-medium text-danger">{labels.needOne}</p>}
         </div>
       ) : (
         <div className="space-y-1" data-testid="packages-single">
           {offered ? choice("halves", labels.packages, singleH, setSingleH, false) : field("packages", labels.packages, single, setSingle, 1)}
-          <p className="text-xs text-muted">{hint(labels.packagesHint)}</p>
+          <p className="text-xs text-muted">{hint(labels.packagesHint)}{halfStep && offered === null && ` ${labels.packagesHalfHint}`}</p>
         </div>
       )}
       <p aria-live="polite" className="rounded-xl bg-sand p-3 text-sm" data-testid="packages-total">

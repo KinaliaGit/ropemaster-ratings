@@ -18,3 +18,14 @@ export function enrollPackages(role: EnrollRole, fields: PackageFields, half = f
   const n = count(fields.single, half ? 0.5 : 1, half);
   return { header: role === "header" ? (n ?? 0) : 0, heeler: role === "heeler" ? (n ?? 0) : 0, total: n ?? 0, valid: n !== null };
 }
+
+// Lo que se puede TECLEAR en el campo de paquetes (KIN-932): enteros de uno o dos dígitos y, con medios paquetes, también «.5». Lo demás (letras, signo,
+// «1.3», tres dígitos, más de 99) no entra al campo; «1.» se admite solo mientras se escribe el «.5». La coma se toma como punto.
+export function packagesTypeable(text: string, half: boolean): boolean {
+  return (half ? /^\d{0,2}(\.5?)?$/ : /^\d{0,2}$/).test(text) && Number(text || 0) <= 99;
+}
+
+/** Lo que el navegador acepta al ENVIAR (atributo `pattern`): sin ceros a la izquierda ni «1.» a medias. El mínimo es 1 (½ con medios); 0 solo si `min` es 0 (un lado que no corre). */
+export function packagesPattern(min: number, half: boolean): string {
+  return `${min === 0 ? "0|" : ""}[1-9]\\d?${half ? "(\\.5)?|0?\\.5" : ""}`;
+}

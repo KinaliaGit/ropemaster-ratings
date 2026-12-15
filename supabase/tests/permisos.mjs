@@ -3207,6 +3207,68 @@ console.log("— Resultados en vivo (0063, KIN-787)");
   })());
 }
 
+console.log("- Pasar de la espera a inscrito desde la app (0082, KIN-920)");
+{
+  const E1 = "e0000000-0000-0000-0000-00000920a001", E2 = "e0000000-0000-0000-0000-00000920a002", E3 = "e0000000-0000-0000-0000-00000920a003";
+  const K1 = "ca000000-0000-0000-0000-00000920a001", K2 = "ca000000-0000-0000-0000-00000920a002", K3 = "ca000000-0000-0000-0000-00000920a003";
+  const U = [0, 1, 2, 3, 4].map((i) => `11111111-9200-0000-0000-00000000000${i}`);
+  const R = [0, 1, 2, 3, 4].map((i) => `33333333-9200-0000-0000-00000000000${i}`);
+  const svc = async (sql, params = []) => { await db.exec("reset role; set role service_role"); try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role"); } };
+  const promote = async (org, ev, entry) => (await svc("select * from public.app_promote_waitlist_entry($1, $2, $3)", [org, ev, entry]))[0];
+  const n = async (sql) => Number((await db.query(sql)).rows[0].n);
+  // R0 y R1 cabeceros, R2 y R3 pialadores, R4 pialador que ocupa el segundo lugar. Evento 1: 2 en total y 1 cabecero como máximo.
+  await db.exec(`
+    insert into auth.users (id, email, email_confirmed_at) values ('${U[0]}','p0@x.com',now()), ('${U[1]}','p1@x.com',now()), ('${U[2]}','p2@x.com',now()), ('${U[3]}','p3@x.com',now()), ('${U[4]}','p4@x.com',now());
+    insert into ropers (id, full_name, user_id, primary_role) values ('${R[0]}','P Cero','${U[0]}','header'), ('${R[1]}','P Uno','${U[1]}','header'), ('${R[2]}','P Dos','${U[2]}','heeler'), ('${R[3]}','P Tres','${U[3]}','heeler'), ('${R[4]}','P Cuatro','${U[4]}','heeler');
+    insert into events (id, name, organizer_id, status, slug, capacity, capacity_headers) values
+      ('${E1}','Espera desde la app','${A}','publicado','espera-desde-la-app',2,1),
+      ('${E2}','Espera de otro','${B}','publicado','espera-de-otro',5,null);
+    insert into events (id, name, organizer_id, status, slug, capacity) values ('${E3}','Espera en borrador','${A}','borrador','espera-en-borrador',5);
+    insert into event_categories (id, event_id, name, fee_cents) values ('${K1}','${E1}','Libre',1000), ('${K2}','${E2}','Libre',1000), ('${K3}','${E3}','Libre',1000);
+    insert into registrations (event_id, roper_id, category_id, amount_cents, role, packages) values ('${E1}','${R[0]}','${K1}',1000,'header',1), ('${E1}','${R[4]}','${K1}',1000,'heeler',1);
+    insert into event_waitlist (event_id, roper_id, category_id, role, packages) values
+      ('${E1}','${R[1]}','${K1}','header',1), ('${E1}','${R[2]}','${K1}','heeler',2), ('${E1}','${R[3]}','${K1}','heeler',1), ('${E1}','${R[0]}','${K1}','header',1),
+      ('${E2}','${R[1]}','${K2}','header',1), ('${E3}','${R[1]}','${K3}','header',1);
+  `);
+  const entry = async (ev, roper) => (await db.query(`select id from event_waitlist where event_id = '${ev}' and roper_id = '${roper}' limit 1`)).rows[0]?.id;
+  const w1 = await entry(E1, R[1]), w2 = await entry(E1, R[2]), w3 = await entry(E1, R[3]), w0 = await entry(E1, R[0]), wOther = await entry(E2, R[1]), wDraft = await entry(E3, R[1]);
+  const ghost = "e0000000-0000-0000-0000-00000920ffff";
+
+  // Permisos: solo el servidor ejecuta la función.
+  await as("anon", null, `select * from public.app_promote_waitlist_entry('${A}', '${E1}', '${w2}')`, "anónimo NO ejecuta app_promote_waitlist_entry", "deny");
+  await as("authenticated", A, `select * from public.app_promote_waitlist_entry('${A}', '${E1}', '${w2}')`, "un organizador NO ejecuta app_promote_waitlist_entry directo", "deny");
+  await as("authenticated", U[1], `select * from public.app_promote_waitlist_entry('${A}', '${E1}', '${w2}')`, "un participante NO ejecuta app_promote_waitlist_entry", "deny");
+
+  // Sin cupo no pasa nada: ni inscripción, ni aviso, ni se quita de la espera.
+  const notices = await n("select count(*) n from notifications where kind = 'promoted'");
+  await check("con el evento lleno contesta full", (await promote(A, E1, w2)).outcome === "full");
+  await check("sin cupo no cambia nada (misma lista, mismas inscripciones, sin aviso)",
+    await n(`select count(*) n from event_waitlist where event_id = '${E1}'`) === 4 && await n(`select count(*) n from registrations where event_id = '${E1}'`) === 2
+    && await n("select count(*) n from notifications where kind = 'promoted'") === notices);
+
+  // Se libera un lugar de pialador: el lado de cabeceros sigue lleno, así que un cabecero no pasa y un pialador sí.
+  await db.exec(`delete from registrations where event_id = '${E1}' and roper_id = '${R[4]}'`);
+  await check("el total tiene lugar pero el lado de cabeceros está lleno: contesta full", (await promote(A, E1, w1)).outcome === "full");
+  const got = await promote(A, E1, w2);
+  await check("con lugar en su lado el pialador pasa a inscrito (promoted) y devuelve su inscripción", got.outcome === "promoted" && got.registration_id && got.roper_id === R[2]);
+  await check("queda con su rol, sus paquetes y el monto que calcula la base (2 paquetes de 1000)",
+    await n(`select count(*) n from registrations where event_id = '${E1}' and roper_id = '${R[2]}' and role = 'heeler' and packages = 2 and amount_cents = 2000 and payment_status = 'pendiente'`) === 1);
+  await check("sale de la lista de espera y recibe el aviso dentro de la web",
+    await n(`select count(*) n from event_waitlist where id = '${w2}'`) === 0 && await n("select count(*) n from notifications where kind = 'promoted'") === notices + 1);
+  await check("reintentar la misma petición no duplica nada (not_found)", (await promote(A, E1, w2)).outcome === "not_found" && await n(`select count(*) n from registrations where event_id = '${E1}' and roper_id = '${R[2]}'`) === 1);
+  await check("con el evento lleno otra vez el siguiente no pasa", (await promote(A, E1, w3)).outcome === "full");
+
+  // Ajeno, inexistente, borrador y ya inscrito.
+  await check("otro organizador no pasa a nadie de un evento ajeno (not_found)", (await promote(B, E1, w3)).outcome === "not_found");
+  await check("una entrada de otro evento no se promueve por la ruta de este (not_found)", (await promote(A, E1, wOther)).outcome === "not_found");
+  await check("una entrada inexistente contesta not_found", (await promote(A, E1, ghost)).outcome === "not_found");
+  await check("un evento inexistente contesta not_found", (await promote(A, ghost, w3)).outcome === "not_found");
+  await check("un evento que ya no está publicado contesta closed", (await promote(A, E3, wDraft)).outcome === "closed");
+  // Se quita el tope por lado de este evento (también deja la base como la esperan las pruebas de «Cupo por lado» que siguen) y se libera el lugar.
+  await db.exec(`update events set capacity_headers = null where id = '${E1}'; delete from registrations where event_id = '${E1}' and roper_id = '${R[2]}'`);
+  await check("quien ya está inscrito en esa categoría y rol contesta already y no duplica", (await promote(A, E1, w0)).outcome === "already" && await n(`select count(*) n from registrations where event_id = '${E1}' and roper_id = '${R[0]}'`) === 1);
+}
+
 console.log("- Hora del evento (0060, KIN-778)");
 {
   const EVT = "e0000000-0000-0000-0000-000000000002";

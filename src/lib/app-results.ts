@@ -99,6 +99,35 @@ export function reopenResponse(outcome: string, eventId: string): { status: numb
   return { status: 404, body: { error: "Evento no encontrado" } };
 }
 
+// ---- Pasar de la espera a inscrito (KIN-920): contrato en docs/SYNC_API.md ----
+
+/** El cuerpo solo lleva la versión del contrato: el evento y la persona van en la ruta. */
+export function parsePromoteBody(text: string): { ok: true } | Failure {
+  const read = readBody(text);
+  return read.ok ? { ok: true } : read;
+}
+
+/** Lo que devuelve `app_promote_waitlist_entry` (migración 0082). */
+export type PromoteOutcome = "promoted" | "not_found" | "closed" | "full" | "invalid_category" | "already";
+
+const MESSAGES: Record<Exclude<PromoteOutcome, "promoted">, { status: 404 | 409; code: string; error: string }> = {
+  not_found: { status: 404, code: "waitlist_entry_not_found", error: "Esa persona ya no está en la lista de espera de este evento (se pasó a inscrita o se quitó en la web)." },
+  full: { status: 409, code: "capacity_full", error: "El evento no tiene cupo para esa persona: libera un lugar e inténtalo de nuevo." },
+  already: { status: 409, code: "already_registered", error: "Esa persona ya está inscrita en esta categoría y rol." },
+  closed: { status: 409, code: "event_closed", error: "El evento ya no está publicado: no se puede inscribir a nadie." },
+  invalid_category: { status: 409, code: "invalid_category", error: "La categoría de esa persona ya no existe en el evento." },
+};
+
+/** 200 con la inscripción nueva, o un 404/409 con un código estable que la app traduce. Un resultado desconocido no se disfraza de éxito (503). */
+export function promoteResponse(outcome: string, eventId: string, entryId: string, registrationId: string | null): { status: number; body: Record<string, unknown> } {
+  if (outcome === "promoted" && registrationId) {
+    return { status: 200, body: { contract_version: CONTRACT_VERSION, event_id: eventId, entry_id: entryId, registration_id: registrationId, status: "promoted" } };
+  }
+  const known = MESSAGES[outcome as keyof typeof MESSAGES];
+  if (!known) return { status: 503, body: { error: "Servicio no disponible" } };
+  return { status: known.status, body: { code: known.code, error: known.error } };
+}
+
 // ---- Pagos (KIN-706) ----
 
 export type PaymentsBody = { ok: true; payments: unknown[]; clientBatchId: string | null };

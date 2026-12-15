@@ -18,8 +18,8 @@ type Labels = {
 // El resumen (paquetes, tiros y total a pagar) sigue a la categoría marcada en el mismo formulario; es solo informativo: el monto lo calcula la base.
 // KIN-890: con una lista de cantidades en venta (`offered`, en medios paquetes: 2 = un paquete) NO hay campo numérico: la persona escoge con botones solo
 // entre esas cantidades (viene marcado un paquete si se vende) y por lado en «Ambos» (con 0 para no correr de ese lado). Sin lista sigue el número entero de siempre.
-export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, offered, defaultRole, markedRole, labels }: {
-  lang: Lang; categories: { id: string; fee: number }[]; shotsPerPackage: number | null; offered: number[] | null; defaultRole: "header" | "heeler"; markedRole: "header" | "heeler" | null; labels: Labels;
+export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, offered, halfStep, defaultRole, markedRole, labels }: {
+  lang: Lang; categories: { id: string; fee: number }[]; shotsPerPackage: number | null; offered: number[] | null; /** KIN-932: el evento permite medios paquetes y no tiene lista: el número admite .5. */ halfStep: boolean; defaultRole: "header" | "heeler"; markedRole: "header" | "heeler" | null; labels: Labels;
 }) {
   const [role, setRole] = useState<EnrollRole>(defaultRole);
   const [single, setSingle] = useState("1");
@@ -42,7 +42,7 @@ export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, offer
     return () => form.removeEventListener("change", read);
   }, []);
 
-  const p = enrollPackages(role, { single, header, heeler });
+  const p = enrollPackages(role, { single, header, heeler }, halfStep);
   const fee = categories.find((c) => c.id === categoryId)?.fee ?? categories[0]?.fee ?? 0;
   // Total en medios paquetes: con lista sale de los botones; sin lista, del número entero (el doble).
   const totalHalves = offered ? (role === "both" ? Number(headerH) + Number(heelerH) : Number(singleH)) : p.total * 2;
@@ -51,7 +51,7 @@ export function EnrollRoleAndPackages({ lang, categories, shotsPerPackage, offer
   const hint = (text: string) => text.replace("{shots}", shotsPerPackage === null ? "—" : String(shotsPerPackage));
   const field = (name: string, label: string, value: string, set: (v: string) => void, min: number) => (
     <label className="block text-sm font-medium">{label}
-      <input name={name} type="number" required min={min} max={99} step={1} value={value} onChange={(e) => set(e.target.value)} inputMode="numeric" className="mt-1 w-28 rounded-xl border border-line bg-white px-3 py-2 tabular-nums outline-none focus:border-ink" />
+      <input name={name} type="number" required min={halfStep && min === 1 ? 0.5 : min} max={99} step={halfStep ? 0.5 : 1} value={value} onChange={(e) => set(e.target.value)} inputMode="numeric" className="mt-1 w-28 rounded-xl border border-line bg-white px-3 py-2 tabular-nums outline-none focus:border-ink" />
     </label>
   );
   // Botones (radios con forma de botón) con las cantidades en venta; `zero` agrega «0» para el lado que no corre.

@@ -13,7 +13,7 @@ import { PublishDialog, type VisibilityLabels } from "@/components/PublishDialog
 import { BASE, Segmented, Switch } from "@/components/form-controls";
 import { CapacityFields, useCapacity } from "@/components/capacity-fields";
 import { teamLimitApplies } from "@/lib/rating-limits";
-import { halfPackagesAllowed, halvesLabel, PACKAGE_CHOICE_HALVES } from "@/lib/package-choices";
+import { halfPackagesAllowed } from "@/lib/package-choices";
 import { formatRounds, maxRegularRounds, totalRoundsFor } from "@/lib/event-rounds";
 
 type Labels = {
@@ -21,12 +21,12 @@ type Labels = {
   name: string; date: string; capacity: string; disciplines: string; costLabel: string; costPackageLabel: string; costFree: string; maxRoperRating: string; maxRoperRatingHint: string;
   error: string; description: string; saveDraft: string; publish: string; errorsHeading: string; photosTitle: string; photosCreated: string; save: string; errors: Record<string, string>; paymentInfo: string; paymentInfoHint: string; paymentInfoPlaceholder: string;
   opens: string; opensHint: string; closes: string; closesHint: string; opensPublish: string; opensDay: string; closeNone: string; closeEvent: string; closeDay: string; eventTime: string;
-  drawType: string; drawTypeHint: string; drawLocked: string; roundRobin: string; lazadaSorteada: string; shotsPerPackage: string; shotsPerPackageHint: string; quantities: string; quantitiesHint: string; quantitiesOddShots: string; maxTeamRating: string; maxTeamRatingHint: string; rounds: string; roundsHint: string; shortGo: string; roundsWord: string; shortGoWord: string;
+  drawType: string; drawTypeHint: string; drawLocked: string; roundRobin: string; lazadaSorteada: string; shotsPerPackage: string; shotsPerPackageHint: string; packagesConfig: string; packagesWhole: string; halvesSwitch: string; halvesHint: string; halvesOddShots: string; maxTeamRating: string; maxTeamRatingHint: string; rounds: string; roundsHint: string; shortGo: string; roundsWord: string; shortGoWord: string;
   advanced: string; required: string; optional: string; capGroup: string; capLimit: string; capLimitHint: string; ratingGroup: string; ratingLimit: string; teamLimit: string; regGroup: string;
   chipCapNone: string; chipRatingNone: string; chipTeamNone: string; chipOpensNone: string; chipClosesNone: string; chipCloseAt: string; closesAtStart: string; chipCap: string; chipCapEach: string; chipCapSides: string;
   capTotal: string; capEach: string; capHeaders: string; capHeelers: string; capModeTotal: string; capModeEach: string; capModePer: string; capSummary: string; /* textos con marcadores {n} {h} {p} {t}: un componente de servidor no puede pasar funciones a uno de cliente */ chipRating: string; chipTeam: string; chipOpens: string; chipCloses: string; chipCloseEvent: string;
 };
-export type EventInitial = { arenaId?: string | null; slug: string; name: string; date: string; capacity: number; capacityHeaders: number | null; capacityHeelers: number | null; venue: string; city: string; description: string; paymentInfo: string; eventTime: string; opensMode: "publish" | "day"; opensOn: string; closeMode: CloseMode; closesOn: string; disciplines: string[]; maxRoperRating: number | null; drawType: "round_robin" | "lazada_sorteada"; shotsPerPackage: number | null; allowedHalves?: number[] | null; maxTeamRating: number | null; rounds: number | null; shortGo: boolean; drawLocked: boolean; roundsOptional?: boolean; cats: { id: string; name: string; fee: number }[] };
+export type EventInitial = { arenaId?: string | null; slug: string; name: string; date: string; capacity: number; capacityHeaders: number | null; capacityHeelers: number | null; venue: string; city: string; description: string; paymentInfo: string; eventTime: string; opensMode: "publish" | "day"; opensOn: string; closeMode: CloseMode; closesOn: string; disciplines: string[]; maxRoperRating: number | null; drawType: "round_robin" | "lazada_sorteada"; shotsPerPackage: number | null; halvesOn?: boolean; maxTeamRating: number | null; rounds: number | null; shortGo: boolean; drawLocked: boolean; roundsOptional?: boolean; cats: { id: string; name: string; fee: number }[] };
 
 type Cat = { id: string; name: string; fee: number };
 type DrawType = "round_robin" | "lazada_sorteada";
@@ -129,6 +129,10 @@ function EventFields({ l, disciplines, initial, series, arenas, arenaLabels, val
   const [drawType, setDrawType] = useState<DrawType>(() => (v("drawType", initial?.drawType ?? "round_robin") === "lazada_sorteada" ? "lazada_sorteada" : "round_robin"));
   const [shotsVal, setShotsVal] = useState(() => String(v("shotsPerPackage", initial?.shotsPerPackage) ?? ""));
   const shotsNum = Number.isInteger(Number(shotsVal)) && Number(shotsVal) >= 1 ? Number(shotsVal) : null;
+  // KIN-932: «Permitir medios paquetes». Apagado en un evento nuevo; con tiros por paquete impares no se puede encender (no se pueden partir los tiros).
+  const [halvesOn, setHalvesOn] = useState(() => v("halvesOn", String(initial?.halvesOn ?? false)) === "true");
+  const halvesAvailable = halfPackagesAllowed(shotsNum);
+  const halvesEffective = halvesOn && halvesAvailable;
   const [eventTime, setEventTime] = useState(() => v("eventTime", initial?.eventTime));
   const [roundsVal, setRoundsVal] = useState(() => v("rounds", initial?.rounds));
   const [shortGo, setShortGo] = useState(() => v("shortGo", String(initial?.shortGo ?? true)) !== "false");
@@ -227,21 +231,16 @@ function EventFields({ l, disciplines, initial, series, arenas, arenaLabels, val
           </label>
         )}
         {drawType === "lazada_sorteada" && (
-          <fieldset className="mt-3" data-testid="allowed-quantities">
-            <legend className="text-sm font-medium">{l.quantities}</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {PACKAGE_CHOICE_HALVES.map((h) => {
-                const off = h % 2 === 1 && !halfPackagesAllowed(shotsNum);
-                return (
-                  <label key={h} className={`cursor-pointer rounded-xl border border-line px-3 py-2 text-sm tabular-nums has-checked:border-ink has-checked:bg-sand ${off ? "cursor-not-allowed opacity-40" : ""}`}>
-                    <input type="checkbox" name="allowedHalves" value={h} disabled={off} defaultChecked={values ? (values.allowedHalves ?? []).includes(String(h)) : (initial?.allowedHalves ?? []).includes(h)} className="mr-1.5 accent-brand" />
-                    {halvesLabel(h)}
-                  </label>
-                );
-              })}
+          <fieldset className="mt-3" data-testid="package-config">
+            <legend className="text-sm font-medium">{l.packagesConfig}</legend>
+            <p className="mt-1 text-xs text-muted">{l.packagesWhole}</p>
+            <div data-focus="halvesOn" tabIndex={-1} className="mt-2 flex items-center justify-between gap-3 rounded-xl text-sm">
+              <span className={halvesAvailable ? "" : "text-muted"}>{l.halvesSwitch}</span>
+              <Switch on={halvesEffective} onChange={(on) => { if (halvesAvailable) setHalvesOn(on); }} label={l.halvesSwitch} disabled={!halvesAvailable} />
             </div>
-            <p className="mt-1 text-xs text-muted">{l.quantitiesHint}{!halfPackagesAllowed(shotsNum) && ` ${l.quantitiesOddShots}`}</p>
-            {msg("allowedHalves")}
+            <input type="hidden" name="halvesOn" value={String(halvesEffective)} />
+            <p className="mt-1 text-xs text-muted">{halvesAvailable ? l.halvesHint : l.halvesOddShots}</p>
+            {msg("halvesOn")}
           </fieldset>
         )}
       </fieldset>

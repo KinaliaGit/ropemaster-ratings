@@ -28,3 +28,15 @@ test("KIN-793: el campo de un rol no afecta al de 'los dos' ni al revés", () =>
   assert.equal(enrollPackages("both", f("", "1", "1")).valid, true);
   assert.equal(enrollPackages("header", f("2", "", "")).valid, true);
 });
+
+test("con medios paquetes (KIN-932) el número admite múltiplos de 0.5; sin ellos, solo enteros", () => {
+  const f = (single, header, heeler) => ({ single, header, heeler });
+  assert.equal(enrollPackages("header", f("1.5", "1", "1"), true).valid, true);
+  assert.equal(enrollPackages("header", f("1.5", "1", "1"), true).total, 1.5);
+  assert.equal(enrollPackages("header", f("0.5", "1", "1"), true).valid, true);
+  assert.equal(enrollPackages("header", f("0", "1", "1"), true).valid, false);
+  assert.equal(enrollPackages("header", f("1.3", "1", "1"), true).valid, false);
+  assert.equal(enrollPackages("header", f("1.5", "1", "1")).valid, false, "apagado: 1.5 no vale");
+  assert.deepEqual(enrollPackages("both", f("9", "0.5", "0"), true), { header: 0.5, heeler: 0, total: 0.5, valid: true });
+  assert.equal(enrollPackages("both", f("9", "0", "0"), true).valid, false);
+});

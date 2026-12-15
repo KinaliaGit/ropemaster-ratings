@@ -116,6 +116,8 @@ export type EventRow = {
   lazada_shots_per_package?: number | null;
   /** Cantidades de paquetes en venta en Lazada Sorteada (KIN-890), en MEDIOS paquetes (2 = un paquete); `null` = cualquier cantidad. La ruta lo agrega. */
   lazada_allowed_halves?: number[] | null;
+  /** Interruptor «Permitir medios paquetes» (KIN-932); con `lazada_allowed_halves` null decide si se venden medios. Ausente = apagado. La ruta lo agrega. */
+  lazada_halves_enabled?: boolean;
   /** Rondas del evento (KIN-655), 1 a 10; `null` = el organizador aún no las define. La ruta lo agrega. */
   rounds?: number | null;
   /** Quién puede ver el evento (KIN-753): `privado` = solo lo ven su organizador y quienes tienen invitación. La función SQL no lo trae: la ruta lo agrega. Ausente (web anterior) o desconocido = `publico`. */
@@ -183,6 +185,8 @@ export function buildEventsPage(rows: EventRow[], organizer: string, snapshot: s
       lazada_shots_per_package: row.lazada_shots_per_package === undefined || row.lazada_shots_per_package === null ? null : Number(row.lazada_shots_per_package),
       // KIN-890: cantidades en venta, en medios paquetes (2 = un paquete). `null` = cualquier cantidad (también una web anterior). Una app anterior lo ignora.
       lazada_allowed_halves: Array.isArray(row.lazada_allowed_halves) && row.lazada_allowed_halves.length > 0 ? row.lazada_allowed_halves.map(Number) : null,
+      // KIN-932: interruptor «Permitir medios paquetes». Solo cuenta con `lazada_allowed_halves` null; una app anterior lo ignora.
+      lazada_halves_enabled: row.draw_type === "lazada_sorteada" && row.lazada_halves_enabled === true,
       // KIN-776: el tope por equipo solo aplica a Lazada Sorteada; en Round Robin viaja `null` aunque la base tenga un valor de antes.
       max_team_rating: row.draw_type === "lazada_sorteada" && row.max_team_rating !== undefined && row.max_team_rating !== null ? Number(row.max_team_rating) : null,
       rounds: row.rounds === undefined || row.rounds === null ? null : Number(row.rounds),

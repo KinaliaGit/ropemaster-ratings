@@ -68,7 +68,8 @@ const TARGETS: Record<string, ErrorTarget> = {
   drawType: { field: "drawType", advanced: false },
   drawLocked: { field: "drawType", advanced: false },
   invalidShots: { field: "shotsPerPackage", advanced: false },
-  invalidQuantities: { field: "allowedHalves", advanced: false },
+  invalidQuantities: { field: "halvesOn", advanced: false },
+  halvesInUse: { field: "halvesOn", advanced: false },
   ratingLimit: { field: "maxRoperRating", advanced: true },
   invalidTeamLimit: { field: "maxTeamRating", advanced: true },
   invalidRounds: { field: "rounds", advanced: false },
@@ -89,6 +90,7 @@ export function fieldForError(error: string | undefined): ErrorTarget | undefine
 
 /** Selector CSS del control que recibe el foco para ese campo. */
 export function focusSelector(field: string): string {
+  if (field === "halvesOn") return '[data-focus="halvesOn"]'; // el interruptor no tiene `name`: su fila recibe el foco
   if (field === "arena") return '[data-focus="arena"], [name="arenaId"], [name="venue"], [name="city"]';
   // El cupo vive en un solo bloque con campos distintos según la forma elegida: se enfoca el que esté.
   if (field === "capacity") return '[name="capacity"], [name="capacityEach"], [name="capacityHeaders"]';

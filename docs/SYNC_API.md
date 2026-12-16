@@ -728,6 +728,8 @@ pialador). La app sigue mandando **un solo resumen por persona y evento**, con s
   entra como `revision` 0: el primer envío de la app lo reemplaza. Para no pisar un cambio nuevo hecho a mano en la web, la app baja
   siempre primero el estado de la web (`GET /api/app/eventos`) y solo sube lo que cambió después.
 - Un pago manual se puede **deshacer** subiendo `pendiente` con `revision` mayor (queda sin fecha de pago).
+- El panel del organizador muestra el abono (`paid_cents` de un `pendiente`) y el saldo (KIN-943). Deshacer en la web un cobro marcado en la web
+  conserva el abono que la app había subido (migración `0084_deshacer_pago_con_abono.sql`).
 
 **Cola y reintentos (lado de la app).** Cada resumen de pago es una fila de la cola (`outbox`, una por persona y evento, con `id` estable);
 `revision` sube cuando el pago cambia. Sin internet todo funciona y se manda solo al volver. Espera creciente con variación aleatoria: 30 s, 1 min,

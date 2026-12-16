@@ -2800,6 +2800,38 @@ console.log("- Pagos que sube la app (0053)");
   const withRefund = await pay(A, [multi(3, M3, { status: "pagado", method: "transferencia", paid_cents: 20000 })]);
   await check("una reembolsada y otra no: la reembolsada no se toca y la otra se paga", withRefund[0].r_status === "accepted" && shape(await both(M3)) === JSON.stringify([["reembolsado", null, null, 0], ["pagado", "transferencia", 20000, 1]]));
 
+  // KIN-943: el panel lee el abono con la sesión del organizador, y «Deshacer» en la web (0084) no deja como abonado un pago que se deshace.
+  const webPay = async (roper, method, roleFilter = "") => {
+    const ids = (await db.query(`select id from registrations where event_id = '${EVP}' and roper_id = '${roper}' ${roleFilter} order by created_at`)).rows.map((r) => `'${r.id}'`);
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${A}', false); set role authenticated`);
+    try { await db.query(`select public.set_person_payment(array[${ids}]::uuid[], ${method ? `'${method}'` : "null"})`); } finally { await db.exec("reset role"); }
+  };
+  const paidCol = async (roper) => (await both(roper)).map((r) => `${r.s}:${r.c}`).join();
+  const [W1, W2, W3] = ["53000000-0000-4000-8000-000000000011", "53000000-0000-4000-8000-000000000012", "53000000-0000-4000-8000-000000000013"];
+  await db.exec(`
+    reset role;
+    insert into ropers (id, full_name) values ('${W1}','Deshacer Abono'), ('${W2}','Deshacer Completo'), ('${W3}','Deshacer Doble');
+    insert into registrations (event_id, roper_id, category_id, role, amount_cents) values ('${EVP}','${W1}','${K}','header',20000), ('${EVP}','${W2}','${K}','header',20000);
+    insert into registrations (event_id, roper_id, category_id, role, amount_cents, created_at) values ('${EVP}','${W3}','${K}','header',20000,'2026-01-01'), ('${EVP}','${W3}','${K}','heeler',20000,'2026-01-02');
+  `);
+  await pay(A, [multi(4, W1, { status: "pendiente", method: null, paid_cents: 5000 })]);
+  await as("authenticated", A, `select amount_paid_cents from registrations where roper_id = '${W1}'`, "el organizador lee el abono de su inscrito", "some");
+  await webPay(W1, "efectivo");
+  await webPay(W1, null);
+  await check("marcar pagado en la web y deshacer conserva el abono que subió la app", (await paidCol(W1)) === "pendiente:5000");
+  await pay(A, [multi(5, W2, { status: "pagado", method: "efectivo", paid_cents: 20000 })]);
+  await webPay(W2, null);
+  await check("deshacer en la web un pago completo de la app no lo deja como abonado", (await paidCol(W2)) === "pendiente:null");
+  const doubleFull = multi(6, W3, { status: "pagado", method: "efectivo", paid_cents: 40000 });
+  await pay(A, [doubleFull]);
+  await webPay(W3, null, "and role = 'header'");
+  await webPay(W3, null, "and role = 'heeler'");
+  await check("dos inscripciones pagadas completas y deshechas una por una: sin abono en ninguna", (await paidCol(W3)) === "pendiente:null,pendiente:null");
+  await pay(A, [{ ...doubleFull, revision: 2, status: "pendiente", method: null, paid_cents: 25000 }]);
+  await webPay(W3, "transferencia");
+  await webPay(W3, null);
+  await check("dos inscripciones con abono repartido, marcadas y deshechas: el abono queda igual", (await paidCol(W3)) === "pendiente:20000,pendiente:5000");
+
   // 4) Permisos: solo el servidor escribe; la bitácora es del organizador.
   for (const [role, uid, label] of [["anon", null, "anónimo"], ["authenticated", A, "un organizador"], ["authenticated", C, "un participante"]]) {
     await as(role, uid, `select * from public.app_upload_payments('${A}', '[]'::jsonb, null)`, `${label} NO sube pagos por la API pública`, "deny");

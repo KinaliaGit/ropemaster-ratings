@@ -2800,7 +2800,7 @@ console.log("- Pagos que sube la app (0053)");
   const withRefund = await pay(A, [multi(3, M3, { status: "pagado", method: "transferencia", paid_cents: 20000 })]);
   await check("una reembolsada y otra no: la reembolsada no se toca y la otra se paga", withRefund[0].r_status === "accepted" && shape(await both(M3)) === JSON.stringify([["reembolsado", null, null, 0], ["pagado", "transferencia", 20000, 1]]));
 
-  // KIN-943: el panel lee el abono con la sesión del organizador, y «Deshacer» en la web (0083) no deja como abonado un pago que se deshace.
+  // KIN-943: el panel lee el abono con la sesión del organizador, y «Deshacer» en la web (0084) no deja como abonado un pago que se deshace.
   const webPay = async (roper, method, roleFilter = "") => {
     const ids = (await db.query(`select id from registrations where event_id = '${EVP}' and roper_id = '${roper}' ${roleFilter} order by created_at`)).rows.map((r) => `'${r.id}'`);
     await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${A}', false); set role authenticated`);

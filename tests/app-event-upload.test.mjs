@@ -105,7 +105,7 @@ test("el enlace no lleva acentos ni símbolos y siempre tiene forma válida para
 
 test("la respuesta sale con el contrato y el evento siempre como borrador", () => {
   const created = buildUploadEventResponse({ r_event_id: "e1", r_event_slug: "s", r_event_created: true, r_series_id: "s1", r_series_slug: "ss", r_series_created: false });
-  assert.deepEqual(created, { contract_version: CONTRACT_VERSION, created: true, event: { id: "e1", slug: "s", status: "borrador" }, series: { id: "s1", slug: "ss", created: false } });
+  assert.deepEqual(created, { contract_version: CONTRACT_VERSION, created: true, full_event: true, event: { id: "e1", slug: "s", status: "borrador" }, series: { id: "s1", slug: "ss", created: false } });
   assert.equal(buildUploadEventResponse({ r_event_id: "e1", r_event_slug: "s", r_event_created: false, r_series_id: null, r_series_slug: null, r_series_created: false }).series, null);
 });
 
@@ -182,6 +182,8 @@ test("actualizar: cada resultado de la base tiene su respuesta y su código HTTP
   const locked = buildUpdateEventResponse({ outcome: "fields_locked", fields: [{ field: "shots", reason: "has_registrations" }] });
   assert.equal(locked.status, 422); assert.equal(locked.body.code, "fields_locked");
   assert.equal(buildUpdateEventResponse({ outcome: "not_found" }).status, 404);
+  const sides = buildUpdateEventResponse({ outcome: "capacity_sides" });
+  assert.equal(sides.status, 422); assert.equal(sides.body.code, "capacity_sides");
   assert.equal(dbFailure("rounds_locked").code, "fields_locked");
 });
 
@@ -194,4 +196,29 @@ test("el ejemplo versionado de actualizar cumple el contrato (KIN-923)", async (
   assert.deepEqual(Object.keys(parsed.changes), ["name", "date", "rounds"]);
   const conflict = JSON.parse(read("evento-actualizar-conflicto.response.json"));
   assert.deepEqual(buildUpdateEventResponse({ outcome: "changed_on_web", conflicts: conflict.conflicts }).body, { code: conflict.code, error: conflict.error, conflicts: conflict.conflicts });
+});
+
+// KIN-944: lo demás que la app sabe del evento.
+test("ciudad, cupos, Short Go y paquetes permitidos se leen; sin ellos el evento nace como antes", () => {
+  const plain = parse(base()).event;
+  assert.deepEqual([plain.city, plain.capacity, plain.capacity_headers, plain.capacity_heelers, plain.short_go, plain.lazada_allowed_halves, plain.lazada_halves_enabled], ["", null, null, null, true, null, false]);
+  const full = parse(withEvent({ city: " Saltillo ", capacity: 40, capacity_headers: 20, capacity_heelers: 0, short_go: false, lazada_allowed_halves: [3, 2, 2], lazada_halves_enabled: true })).event;
+  assert.deepEqual([full.city, full.capacity, full.capacity_headers, full.capacity_heelers, full.short_go, full.lazada_allowed_halves, full.lazada_halves_enabled], ["Saltillo", 40, 20, 0, false, [2, 3], true]);
+});
+
+test("cupos y paquetes que no cuadran se rechazan", () => {
+  fails(withEvent({ capacity: 0 }), 400, "invalid_field");
+  fails(withEvent({ capacity: 10, capacity_headers: 11 }), 400, "invalid_field");
+  fails(withEvent({ short_go: "no" }), 400, "invalid_field");
+  fails(withEvent({ lazada_allowed_halves: [0] }), 400, "invalid_field");
+  fails(withEvent({ draw_type: "round_robin", lazada_shots_per_package: null, lazada_allowed_halves: [2] }), 400, "invalid_field");
+});
+
+test("los campos nuevos se pueden actualizar con from y to", () => {
+  const changes = { city: { from: "", to: "Saltillo" }, capacity: { from: null, to: 40 }, short_go: { from: true, to: false }, allowed_halves: { from: null, to: [4, 2] } };
+  const r = parseUpdateEventBody(JSON.stringify({ contract_version: 1, changes }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.changes.allowed_halves.to, [2, 4]);
+  assert.equal(r.changes.short_go.to, false);
+  assert.equal(parseUpdateEventBody(JSON.stringify({ contract_version: 1, changes: { short_go: { from: true, to: null } } })).ok, false);
 });

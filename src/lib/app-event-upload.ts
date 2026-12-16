@@ -19,6 +19,9 @@ export type SeriesInput = { id: string | null; app_id: string; slug: string; nam
 export type EventInput = {
   app_id: string; slug: string; name: string; date: string; venue: string; disciplines: string[]; draw_type: DrawType;
   shots: number | null; rounds: number | null; max_roper_rating: number | null; max_team_rating: number | null; entry_fee_cents: number;
+  // KIN-944: lo demás que la app ya sabe del evento. Todo opcional: una app anterior no lo manda y el evento nace como antes.
+  city: string; capacity: number | null; capacity_headers: number | null; capacity_heelers: number | null; short_go: boolean;
+  lazada_allowed_halves: number[] | null; lazada_halves_enabled: boolean;
 };
 export type UploadEventBody = { ok: true; event: EventInput; series: SeriesInput | null };
 
@@ -41,6 +44,20 @@ function ratingOrNull(value: unknown, max: number): number | null | undefined {
   if (value === undefined || value === null) return null;
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > max) return undefined;
   return Math.round(value * 10) / 10;
+}
+
+const MAX_CAPACITY = 100_000;
+/** Cupo: entero desde `min`, o null. `undefined` si no cumple. */
+function capacityOrNull(value: unknown, min: number): number | null | undefined {
+  if (value === undefined || value === null) return null;
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= MAX_CAPACITY ? value : undefined;
+}
+
+/** Cantidades de paquetes permitidas, en medios (1 = medio paquete): ordenadas y sin repetir. Vacía o ausente = null. `undefined` si no cumple. */
+function halvesOrNull(value: unknown): number[] | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (!Array.isArray(value) || value.length > 40 || value.some((h) => typeof h !== "number" || !Number.isInteger(h) || h < 1 || h > 198)) return undefined;
+  return value.length === 0 ? null : [...new Set(value as number[])].sort((a, b) => a - b);
 }
 
 export function parseUploadEventBody(text: string, suffix: () => string = randomSuffix): UploadEventBody | Failure {
@@ -90,6 +107,24 @@ export function parseUploadEventBody(text: string, suffix: () => string = random
   const fee = e.entry_fee_cents === undefined || e.entry_fee_cents === null ? 0 : e.entry_fee_cents;
   if (typeof fee !== "number" || !Number.isInteger(fee) || fee < 0 || fee > 100_000_000) return fail(400, "invalid_field", "event.entry_fee_cents debe ser un entero en centavos.");
 
+  const city = e.city === undefined || e.city === null ? "" : textOf(e.city, 120);
+  if (city === null) return fail(400, "invalid_field", "event.city debe ser texto.");
+  const capacity = capacityOrNull(e.capacity, 1);
+  if (capacity === undefined) return fail(400, "invalid_field", "event.capacity debe ser un entero mayor que 0.");
+  const headers = capacityOrNull(e.capacity_headers, 0);
+  const heelers = capacityOrNull(e.capacity_heelers, 0);
+  if (headers === undefined || heelers === undefined) return fail(400, "invalid_field", "event.capacity_headers y capacity_heelers deben ser enteros de 0 en adelante.");
+  if (capacity !== null && ((headers ?? 0) > capacity || (heelers ?? 0) > capacity)) return fail(400, "invalid_field", "El cupo por lado no puede pasar del cupo total.");
+  if (e.short_go !== undefined && e.short_go !== null && typeof e.short_go !== "boolean") return fail(400, "invalid_field", "event.short_go debe ser verdadero o falso.");
+  if (e.lazada_halves_enabled !== undefined && e.lazada_halves_enabled !== null && typeof e.lazada_halves_enabled !== "boolean") {
+    return fail(400, "invalid_field", "event.lazada_halves_enabled debe ser verdadero o falso.");
+  }
+  const allowed = halvesOrNull(e.lazada_allowed_halves);
+  if (allowed === undefined) return fail(400, "invalid_field", "event.lazada_allowed_halves debe ser una lista de hasta 40 cantidades en medios paquetes (1 a 198).");
+  if (drawType !== "lazada_sorteada" && (allowed !== null || e.lazada_halves_enabled === true)) {
+    return fail(400, "invalid_field", "Los paquetes permitidos solo existen en lazada_sorteada.");
+  }
+
   // `series` ausente o null: evento individual (KIN-922). Con ella, el evento y su serie se suben juntos y se vinculan por `series.app_id`.
   let series: SeriesInput | null = null;
   if (body.series !== undefined && body.series !== null) {
@@ -111,6 +146,8 @@ export function parseUploadEventBody(text: string, suffix: () => string = random
     event: {
       app_id: e.app_id.toLowerCase(), slug: slugFrom(name, suffix(), "evento"), name, date: e.date, venue, disciplines: ["lazo"], draw_type: drawType,
       shots, rounds, max_roper_rating: roper, max_team_rating: team, entry_fee_cents: fee,
+      city, capacity, capacity_headers: headers, capacity_heelers: heelers, short_go: e.short_go !== false,
+      lazada_allowed_halves: allowed, lazada_halves_enabled: e.lazada_halves_enabled === true,
     },
   };
 }
@@ -124,6 +161,7 @@ export function buildUploadEventResponse(row: UploadEventRow) {
   return {
     contract_version: CONTRACT_VERSION,
     created: row.r_event_created,
+    full_event: true, // KIN-944: esta web guarda también ciudad, cupos, Short Go y paquetes permitidos
     event: { id: row.r_event_id, slug: row.r_event_slug, status: "borrador" as const },
     series: row.r_series_id ? { id: row.r_series_id, slug: row.r_series_slug as string, created: row.r_series_created } : null,
   };
@@ -146,17 +184,27 @@ export function dbFailure(message: string): { status: 409 | 422; code: string; e
 // compara por campo: si el valor actual ya no es el `from`, alguien lo cambió en la web y responde `changed_on_web` sin tocar nada, salvo
 // que venga `force: true` (el organizador eligió sobrescribir). Contrato en docs/SYNC_API.md.
 
-export const UPDATABLE_FIELDS = ["name", "date", "venue", "rounds", "max_roper_rating", "max_team_rating", "draw_type", "shots", "entry_fee_cents"] as const;
+export const UPDATABLE_FIELDS = [
+  "name", "date", "venue", "rounds", "max_roper_rating", "max_team_rating", "draw_type", "shots", "entry_fee_cents",
+  "city", "capacity", "capacity_headers", "capacity_heelers", "short_go", "allowed_halves",
+] as const;
 export type UpdatableField = (typeof UPDATABLE_FIELDS)[number];
-export type FieldChange = { from: string | number | null; to: string | number | null };
+export type FieldValue = string | number | boolean | number[] | null;
+export type FieldChange = { from: FieldValue; to: FieldValue };
 export type UpdateEventBody = { ok: true; changes: Partial<Record<UpdatableField, FieldChange>>; force: boolean };
 
 /** Valida y normaliza el valor nuevo (`to`) de un campo con las mismas reglas que la subida. `undefined` = no cumple. */
-function updatedValue(field: UpdatableField, value: unknown): string | number | null | undefined {
+function updatedValue(field: UpdatableField, value: unknown): FieldValue | undefined {
   switch (field) {
     case "name": { const t = textOf(value, 120); return t ? t : undefined; }
     case "date": return isRealDate(value) ? value : undefined;
-    case "venue": return value === null || value === undefined ? "" : (textOf(value, 120) ?? undefined);
+    case "venue":
+    case "city": return value === null || value === undefined ? "" : (textOf(value, 120) ?? undefined);
+    case "capacity": return capacityOrNull(value, 1);
+    case "capacity_headers":
+    case "capacity_heelers": return capacityOrNull(value, 0);
+    case "short_go": return typeof value === "boolean" ? value : undefined;
+    case "allowed_halves": return halvesOrNull(value);
     case "rounds": return value === null ? null : typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 10 ? value : undefined;
     case "max_roper_rating": return ratingOrNull(value, 10);
     case "max_team_rating": return ratingOrNull(value, 20);
@@ -188,19 +236,22 @@ export function parseUpdateEventBody(text: string): UpdateEventBody | Failure {
       return fail(400, "invalid_field", `changes.${key} debe traer from y to.`);
     }
     const { from, to } = entry as { from: unknown; to: unknown };
-    if (from !== null && typeof from !== "string" && typeof from !== "number") return fail(400, "invalid_field", `changes.${key}.from debe ser texto, número o null.`);
+    const simple = from === null || ["string", "number", "boolean"].includes(typeof from);
+    if (!simple && !(field === "allowed_halves" && Array.isArray(from) && from.every((h) => typeof h === "number"))) {
+      return fail(400, "invalid_field", `changes.${key}.from no es válido.`);
+    }
     const value = updatedValue(field, to);
     if (value === undefined) return fail(400, "invalid_field", `changes.${key}.to no es válido.`);
     changes[field] = { from: from as FieldChange["from"], to: value };
   }
-  if (changes.draw_type?.to === "round_robin" && changes.shots && changes.shots.to !== null) {
-    return fail(400, "invalid_field", "Los tiros por paquete solo existen en lazada_sorteada.");
+  if (changes.draw_type?.to === "round_robin" && ((changes.shots && changes.shots.to !== null) || (changes.allowed_halves && changes.allowed_halves.to !== null))) {
+    return fail(400, "invalid_field", "Los tiros y los paquetes permitidos solo existen en lazada_sorteada.");
   }
   return { ok: true, changes, force: body.force === true };
 }
 
 export type UpdateRow = {
-  outcome: "updated" | "unchanged" | "not_found" | "event_finished" | "fields_locked" | "changed_on_web";
+  outcome: "updated" | "unchanged" | "not_found" | "event_finished" | "fields_locked" | "changed_on_web" | "capacity_sides";
   fields?: unknown; conflicts?: unknown;
 };
 
@@ -210,6 +261,7 @@ export function buildUpdateEventResponse(row: UpdateRow): { status: 200 | 404 | 
     case "unchanged": return { status: 200, body: { contract_version: CONTRACT_VERSION, updated: false, fields: [] } };
     case "event_finished": return { status: 409, body: { code: "event_finished", error: "El evento ya terminó o tiene los resultados cerrados: no se actualiza." } };
     case "fields_locked": return { status: 422, body: { code: "fields_locked", error: "Con inscritos o resultados hay campos que ya no se pueden cambiar.", fields: row.fields ?? [] } };
+    case "capacity_sides": return { status: 422, body: { code: "capacity_sides", error: "El cupo total no puede quedar por debajo del cupo de cabeceros o de pialadores." } };
     case "changed_on_web": return { status: 409, body: { code: "changed_on_web", error: "Alguien cambió el evento en la web después de la última vez que la app lo supo.", conflicts: row.conflicts ?? [] } };
     default: return { status: 404, body: { code: "event_not_found", error: "El evento no existe o no es tuyo." } };
   }

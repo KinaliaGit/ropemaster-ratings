@@ -251,7 +251,7 @@ export function parseUpdateEventBody(text: string): UpdateEventBody | Failure {
 }
 
 export type UpdateRow = {
-  outcome: "updated" | "unchanged" | "not_found" | "event_finished" | "fields_locked" | "changed_on_web";
+  outcome: "updated" | "unchanged" | "not_found" | "event_finished" | "fields_locked" | "changed_on_web" | "capacity_sides";
   fields?: unknown; conflicts?: unknown;
 };
 
@@ -261,6 +261,7 @@ export function buildUpdateEventResponse(row: UpdateRow): { status: 200 | 404 | 
     case "unchanged": return { status: 200, body: { contract_version: CONTRACT_VERSION, updated: false, fields: [] } };
     case "event_finished": return { status: 409, body: { code: "event_finished", error: "El evento ya terminó o tiene los resultados cerrados: no se actualiza." } };
     case "fields_locked": return { status: 422, body: { code: "fields_locked", error: "Con inscritos o resultados hay campos que ya no se pueden cambiar.", fields: row.fields ?? [] } };
+    case "capacity_sides": return { status: 422, body: { code: "capacity_sides", error: "El cupo total no puede quedar por debajo del cupo de cabeceros o de pialadores." } };
     case "changed_on_web": return { status: 409, body: { code: "changed_on_web", error: "Alguien cambió el evento en la web después de la última vez que la app lo supo.", conflicts: row.conflicts ?? [] } };
     default: return { status: 404, body: { code: "event_not_found", error: "El evento no existe o no es tuyo." } };
   }

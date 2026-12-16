@@ -182,6 +182,8 @@ test("actualizar: cada resultado de la base tiene su respuesta y su código HTTP
   const locked = buildUpdateEventResponse({ outcome: "fields_locked", fields: [{ field: "shots", reason: "has_registrations" }] });
   assert.equal(locked.status, 422); assert.equal(locked.body.code, "fields_locked");
   assert.equal(buildUpdateEventResponse({ outcome: "not_found" }).status, 404);
+  const sides = buildUpdateEventResponse({ outcome: "capacity_sides" });
+  assert.equal(sides.status, 422); assert.equal(sides.body.code, "capacity_sides");
   assert.equal(dbFailure("rounds_locked").code, "fields_locked");
 });
 

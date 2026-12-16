@@ -129,6 +129,13 @@ begin
   end loop;
   if cardinality(v_changed) = 0 then return jsonb_build_object('outcome', 'unchanged'); end if;
 
+  -- La tabla no deja un cupo por lado mayor que el total (0062). Se avisa antes de que la restricción tumbe la petición sin explicación.
+  if (case when p_changes ? 'capacity' then nullif(p_changes -> 'capacity' ->> 'to', '')::integer else ev.capacity end) < greatest(
+       case when p_changes ? 'capacity_headers' then nullif(p_changes -> 'capacity_headers' ->> 'to', '')::integer else ev.capacity_headers end,
+       case when p_changes ? 'capacity_heelers' then nullif(p_changes -> 'capacity_heelers' ->> 'to', '')::integer else ev.capacity_heelers end) then
+    return jsonb_build_object('outcome', 'capacity_sides');
+  end if;
+
   v_draw := case when p_changes ? 'draw_type' then p_changes -> 'draw_type' ->> 'to' else ev.draw_type end;
   v_halves := ev.lazada_allowed_halves;
   if p_changes ? 'allowed_halves' then

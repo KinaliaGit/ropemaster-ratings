@@ -290,6 +290,7 @@ Respuesta `200`: `{ contract_version, updated, fields }` (`fields` son los campo
 | `409` | `event_finished` | Finalizado o con resultados cerrados | no |
 | `413` | `payload_too_large` | Más de 8 KB | no |
 | `422` | `fields_locked` | Hay campos bloqueados por inscritos o resultados | no |
+| `422` | `capacity_sides` | El cupo total quedaría por debajo del cupo de cabeceros o de pialadores; no se cambia nada | no, la app avisa |
 | `422` | `outside_series` | La fecha nueva cae fuera de las fechas de su serie | no, la app avisa |
 | `426` | `version_unsupported` | La web ya no habla esa versión | no, pide actualizar |
 | `429` / `503` | `rate_limited` / `service_unavailable` | Igual que el resto de la API | sí, con espera |

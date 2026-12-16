@@ -3980,6 +3980,12 @@ console.log("- Cancelar «Ambos» en una sola acción (0080, KIN-931)");
   const toRobin = await patch(free.r_event_id, { draw_type: { from: "lazada_sorteada", to: "round_robin" } });
   verify("pasar a round_robin vacía tiros, lista e interruptor", toRobin.outcome === "updated" && await num(`select count(*) n from events where id = '${free.r_event_id}' and lazada_shots_per_package is null and lazada_allowed_halves is null and not lazada_halves_enabled`) === 1);
 
+  const sides = await upload("a9440000-0000-0000-0000-0000000000e5", { capacity: 40, capacity_headers: 30 });
+  const below = await patch(sides.r_event_id, { capacity: { from: 40, to: 20 }, rounds: { from: 3, to: 5 } });
+  verify("bajar el cupo total por debajo del cupo por lado responde capacity_sides y NO cambia nada", below.outcome === "capacity_sides" && await num(`select count(*) n from events where id = '${sides.r_event_id}' and capacity = 40 and rounds = 3`) === 1);
+  const both = await patch(sides.r_event_id, { capacity: { from: 40, to: 20 }, capacity_headers: { from: 30, to: 10 } });
+  verify("bajando a la vez el cupo por lado sí se aplica", both.outcome === "updated" && await num(`select count(*) n from events where id = '${sides.r_event_id}' and capacity = 20 and capacity_headers = 10`) === 1);
+
   await db.exec(`delete from events where app_event_id::text like 'a9440000-%'`);
 }
 

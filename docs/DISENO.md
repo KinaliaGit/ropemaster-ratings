@@ -113,6 +113,8 @@ type EventPaymentSummary = {
 
 - **Qué cuenta.** Solo inscripciones `pendiente` y `pagado`; una `reembolsado` no es dinero esperado (misma regla que la pantalla `organizador/pagos`).
   La lista de espera (`event_waitlist`) es una tabla aparte: no suma al dinero ni al cupo, solo se cuenta en `waitlistCount`.
+- **Abonos (KIN-943).** En una inscripción `pendiente`, lo abonado (`amount_paid_cents`, lo sube la app) cuenta en `paidCents`, sin pasar de su costo, y
+  `pendingCents` es el saldo. Sigue contando como `pendingCount` hasta quedar `pagado`.
 - **Misma suma que la pantalla de Pagos.** Los totales salen de `listPaymentTotals`, la consulta de la pantalla; no hay una segunda lógica financiera.
 - **Una fila por evento del organizador con slug**, también los que no tienen inscripciones (todo en cero). Orden: fecha más reciente primero, sin fecha
   al final, luego nombre. Los montos van en **centavos** (enteros).

@@ -1,0 +1,7 @@
+{
+  "contract_version": 1,
+  "ropers": [
+    { "app_id": "5f0c2a10-7b4e-4c55-9d2e-0a1b2c3d4e01", "name": "Juan Pérez", "email": "juan.perez@example.com", "global_id": null, "role": "both", "header_halves": 4, "heeler_halves": 3 },
+    { "app_id": "5f0c2a10-7b4e-4c55-9d2e-0a1b2c3d4e02", "name": "Luis Gómez", "email": null, "global_id": null, "role": "heeler", "header_halves": 0, "heeler_halves": 2 }
+  ]
+}

@@ -3913,6 +3913,76 @@ console.log("- Cancelar «Ambos» en una sola acción (0080, KIN-931)");
   check("la inscripción de un solo rol se canceló", await mine(R[2]) === 0);
 }
 
+// ---- La app sube el evento completo y su roster (0083, KIN-944)
+{
+  console.log("\n— Evento completo y roster desde la app (0083, KIN-944)");
+  const num = async (sql) => Number((await db.query(sql)).rows[0].n);
+  const verify = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "✔" : "✘ FALLO"}  ${label}`); };
+  const svc = async (sql, params = []) => { await db.exec("reset role; set role service_role"); try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role"); } };
+  const upload = async (app, extra = {}) => (await svc("select * from public.app_upload_event($1::uuid, null, $2::jsonb)", [A, JSON.stringify({ app_id: app, slug: `k944-${app.slice(-2)}`, name: "KIN-944", date: "2099-10-10", venue: "Lienzo", disciplines: ["lazo"], draw_type: "round_robin", shots: null, rounds: 3, max_roper_rating: null, max_team_rating: null, entry_fee_cents: 50000, ...extra })]))[0];
+  const roster = async (ev, ropers, org = A) => (await svc("select public.app_register_roster($1::uuid, $2::uuid, $3::jsonb) as r", [org, ev, JSON.stringify(ropers)]))[0].r;
+  const one = (n, patch = {}) => ({ app_id: `a9440000-0000-0000-0000-00000000000${n}`, name: `Lazador ${n} Nuevo`, email: `k944-${n}@example.com`, global_id: null, role: "header", header_halves: 0, heeler_halves: 0, ...patch });
+  const regs = (ev) => num(`select count(*) n from registrations where event_id = '${ev}'`);
+
+  const full = await upload("a9440000-0000-0000-0000-0000000000e1", { city: "Saltillo", capacity: 4, capacity_headers: 2, capacity_heelers: 2, short_go: false });
+  verify("la subida guarda ciudad, cupos y Short Go", await num(`select count(*) n from events where id = '${full.r_event_id}' and city = 'Saltillo' and capacity = 4 and capacity_headers = 2 and capacity_heelers = 2 and short_go = false`) === 1);
+  const E = full.r_event_id;
+
+  const first = await roster(E, [one(1, { role: "both" }), one(2), one(3, { email: null }), one(4)]);
+  const by = Object.fromEntries(first.results.map((r) => [r.app_id.slice(-1), r]));
+  verify("«Ambos» queda con sus dos inscripciones y el resto con la suya", by["1"].status === "registered" && by["2"].status === "registered" && await regs(E) === 3);
+  verify("sin correo no se inscribe y se dice por qué (email_required)", by["3"].status === "rejected" && by["3"].code === "email_required");
+  verify("con el lado de cabeceros lleno contesta full y no deja un perfil suelto", by["4"].code === "full" && await num(`select count(*) n from roper_contacts where email = 'k944-4@example.com'`) === 0);
+  verify("el monto lo calcula la base con la cuota del evento", await num(`select count(*) n from registrations where event_id = '${E}' and amount_cents = 50000 and packages = 1 and payment_status = 'pendiente'`) === 3);
+
+  const again = await roster(E, [one(1, { role: "both" }), one(2)]);
+  verify("reenviar el mismo roster no duplica nada (already)", again.results.every((r) => r.status === "already") && await regs(E) === 3 && await num(`select count(*) n from roper_contacts where email like 'k944-%'`) === 2);
+  verify("el mismo correo con otro nombre no se inscribe a ciegas (name_mismatch con el nombre de la web)", await (async () => {
+    const r = (await roster(E, [one(2, { name: "Pedro Gómez", role: "heeler" })])).results[0];
+    return r.code === "name_mismatch" && r.web_name === "Lazador 2 Nuevo";
+  })());
+
+  const second = await upload("a9440000-0000-0000-0000-0000000000e2");
+  const known = (await roster(second.r_event_id, [one(1, { name: "LAZADOR 1 nuevo" })])).results[0];
+  verify("un correo ya registrado reutiliza su perfil (sin mayúsculas ni acentos)", known.status === "registered" && known.global_id === by["1"].global_id);
+  const byId = (await roster(second.r_event_id, [one(5, { global_id: by["2"].global_id, email: null })])).results[0];
+  verify("con el global_id que la app ya conocía no hace falta el correo", byId.status === "registered" && byId.global_id === by["2"].global_id);
+  await db.exec(`insert into registration_removals (event_id, roper_id, reason, payment_status, amount_cents, refund_pending, can_reenroll) values ('${second.r_event_id}', '${by["2"].global_id}', 'Canceló en la web', 'pendiente', 0, false, true)`);
+  await db.exec(`delete from registrations where event_id = '${second.r_event_id}' and roper_id = '${by["2"].global_id}'`);
+  verify("a quien se sacó o canceló en la web el roster no lo devuelve (removed)", (await roster(second.r_event_id, [one(2)])).results[0].code === "removed");
+
+  await db.exec(`delete from registrations where event_id = '${second.r_event_id}' and roper_id = '${by["1"].global_id}'`);
+  verify("quien canceló por su cuenta (sin registro de baja) tampoco vuelve", (await roster(second.r_event_id, [one(1)])).results[0].code === "removed");
+
+  const lazada = await upload("a9440000-0000-0000-0000-0000000000e3", { draw_type: "lazada_sorteada", shots: 4, lazada_allowed_halves: [2, 3], lazada_halves_enabled: true });
+  const L = lazada.r_event_id;
+  verify("la subida de Lazada guarda las cantidades permitidas y los medios paquetes", await num(`select count(*) n from events where id = '${L}' and lazada_allowed_halves = array[2,3] and lazada_halves_enabled`) === 1);
+  const packs = (await roster(L, [one(6, { role: "both", header_halves: 3, heeler_halves: 2 }), one(7, { header_halves: 5 }), one(8)])).results;
+  verify("los medios paquetes llegan por rol con su monto", packs[0].status === "registered" && await num(`select count(*) n from registrations where event_id = '${L}' and role = 'header' and package_halves = 3 and packages = 2 and amount_cents = 75000`) === 1 && await num(`select count(*) n from registrations where event_id = '${L}' and role = 'heeler' and package_halves = 2 and amount_cents = 50000`) === 1);
+  verify("una cantidad no permitida se rechaza (invalid_packages) y sin paquetes no se inventa uno (no_packages)", packs[1].code === "invalid_packages" && packs[2].code === "no_packages" && await regs(L) === 2);
+
+  verify("otro organizador no inscribe en un evento ajeno (not_found)", (await roster(E, [one(9, { role: "heeler" })], B)).outcome === "not_found");
+  await db.exec(`update events set status = 'finalizado' where id = '${L}'`);
+  verify("un evento finalizado no recibe inscritos (event_finished)", (await roster(L, [one(9)])).outcome === "event_finished");
+  await as("authenticated", A, `select public.app_register_roster('${A}', '${E}', '[]'::jsonb)`, "un organizador NO llama app_register_roster desde el navegador", "deny");
+  await as("anon", null, `select public.app_register_roster('${A}', '${E}', '[]'::jsonb)`, "anónimo NO llama app_register_roster", "deny");
+
+  // Los campos nuevos también se actualizan (KIN-923), con conflicto y bloqueo como los demás.
+  const patch = async (ev, changes) => (await svc("select public.app_update_event($1::uuid, $2::uuid, $3::jsonb, false) as r", [A, ev, JSON.stringify(changes)]))[0].r;
+  const updated = await patch(E, { city: { from: "Saltillo", to: "Ramos" }, capacity: { from: 4, to: 10 }, capacity_headers: { from: 2, to: null }, short_go: { from: false, to: true } });
+  verify("actualizar cambia ciudad, cupos y Short Go", updated.outcome === "updated" && await num(`select count(*) n from events where id = '${E}' and city = 'Ramos' and capacity = 10 and capacity_headers is null and short_go`) === 1);
+  const conflict = await patch(E, { capacity: { from: 4, to: 12 } });
+  verify("si la web ya tiene otro cupo que el que la app sabía, es conflicto", conflict.outcome === "changed_on_web" && conflict.conflicts[0].current === 10);
+  const free = await upload("a9440000-0000-0000-0000-0000000000e4", { draw_type: "lazada_sorteada", shots: 4, lazada_allowed_halves: [2, 3], lazada_halves_enabled: true });
+  const toList = await patch(free.r_event_id, { allowed_halves: { from: [2, 3], to: [2, 4] } });
+  verify("sin inscritos se cambian los paquetes permitidos y sin medios se apaga el interruptor", toList.outcome === "updated" && await num(`select count(*) n from events where id = '${free.r_event_id}' and lazada_allowed_halves = array[2,4] and not lazada_halves_enabled`) === 1);
+  await patch(free.r_event_id, { allowed_halves: { from: [2, 4], to: [1, 2] } });
+  const toRobin = await patch(free.r_event_id, { draw_type: { from: "lazada_sorteada", to: "round_robin" } });
+  verify("pasar a round_robin vacía tiros, lista e interruptor", toRobin.outcome === "updated" && await num(`select count(*) n from events where id = '${free.r_event_id}' and lazada_shots_per_package is null and lazada_allowed_halves is null and not lazada_halves_enabled`) === 1);
+
+  await db.exec(`delete from events where app_event_id::text like 'a9440000-%'`);
+}
+
 console.log(failures ? `\n${failures} comprobación(es) FALLARON` : "\nTodas las comprobaciones de permisos pasan");
 process.exit(failures ? 1 : 0);
 

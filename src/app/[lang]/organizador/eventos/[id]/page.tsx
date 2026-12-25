@@ -25,7 +25,7 @@ import { fmtDeadline, isNotOpenYet, isRegistrationOpen } from "@/lib/event-time"
 import { Gate } from "@/components/Gate";
 import { TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { listEventRegistrations, listEventRemovals, listEventWaitlist } from "@/lib/data/registrations";
-import { groupRegistrations, paymentParts, type RegistrationGroup } from "@/lib/registration-group";
+import { depositCents, groupRegistrations, paidCentsOf, paymentParts, type RegistrationGroup } from "@/lib/registration-group";
 import { setPersonPayment, setRegistrationPayment } from "@/lib/payment-actions";
 import { getOrganizerEvent } from "@/lib/data/events";
 import { getResultsSyncInfo } from "@/lib/data/event-results";
@@ -65,7 +65,20 @@ function PaymentCell({ r, lang, slug, t }: { r: Reg; lang: Lang; slug: string; t
       </PaidStatus>
     );
   }
-  return <PayButtons lang={lang} slug={slug} ids={[r.id]} t={t} />;
+  const deposit = depositCents(r);
+  const buttons = <PayButtons lang={lang} slug={slug} ids={[r.id]} t={t} />;
+  if (deposit === 0) return buttons;
+  return (
+    <div>
+      <p className="mb-1 text-xs font-medium tabular-nums" data-testid="row-deposit">{depositText(r, lang, t)}</p>
+      {buttons}
+    </div>
+  );
+}
+
+// KIN-943: una inscripción pendiente con abono (lo sube la app) dice cuánto lleva y cuánto falta.
+function depositText(r: Reg, lang: Lang, t: Dict) {
+  return t.org.ev.deposit(mxn(depositCents(r) / 100, lang), mxn((r.amountCents - paidCentsOf(r)) / 100, lang));
 }
 
 // KIN-888: quien tiene dos inscripciones se cobra con UN solo par de botones (todo lo pendiente). Lo ya pagado se ve junto, con un «Deshacer» por cada cobro.
@@ -153,7 +166,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
     return block === "total" ? wl.full : block === "side" ? wl.sideFull[role as "header" | "heeler"] : null;
   };
   const sacadoMsg = sacado ? (rm.msg as Record<string, string>)[sacado] ?? rm.msg.failed : null;
-  const payLabel = (r: Reg) => (r.paymentStatus === "pagado" ? `${t.org.ev.paidAmount} ${mxn(r.amountCents / 100, lang)} · ${t.pay.method[(r.paymentMethod ?? "efectivo") as "efectivo" | "transferencia" | "stripe"]}` : t.org.ev.pending);
+  const payLabel = (r: Reg) => (r.paymentStatus === "pagado" ? `${t.org.ev.paidAmount} ${mxn(r.amountCents / 100, lang)} · ${t.pay.method[(r.paymentMethod ?? "efectivo") as "efectivo" | "transferencia" | "stripe"]}` : depositCents(r) > 0 ? depositText(r, lang, t) : t.org.ev.pending);
   // KIN-749: en Lazada Sorteada cada inscripción es un rol con sus propios paquetes.
   const packagesText = (n: number) => {
     if (e.drawType !== "lazada_sorteada") return "";
@@ -177,7 +190,7 @@ async function Manage({ s, id, lang, t, justCreated, justCreatedPrivate, justEdi
   const groupRoleText = (g: RegistrationGroup<Reg>) => (g.role === "both" ? t.roles.both : g.role ? t.roles[g.role] : "");
   const groupPayText = (g: RegistrationGroup<Reg>) => (g.paidCents > 0 ? t.org.ev.groupPaid(mxn(g.paidCents / 100, lang), mxn(g.totalCents / 100, lang)) : t.org.ev.groupPending(mxn(g.totalCents / 100, lang)));
   const regDetail = (r: Reg) => [manyCategories ? r.category : "", roleText(r)].filter(Boolean).join(" · ");
-  const regState = (r: Reg) => (r.paymentStatus === "pagado" ? t.org.ev.paidAmount : t.org.ev.pending);
+  const regState = (r: Reg) => (r.paymentStatus === "pagado" ? t.org.ev.paidAmount : depositCents(r) > 0 ? t.org.ev.paidPart : t.org.ev.pending);
   const sync = e.uuid ? await getResultsSyncInfo(e.uuid) : { count: 0, lastSyncAt: null, closedAt: null };
   // KIN-878/KIN-889: lo mismo que ve el público. La foto se lee con la sesión del organizador (puede ser un evento privado) y, como en la ficha,
   // un evento con la fecha pasada cuenta como finalizado (KIN-656).

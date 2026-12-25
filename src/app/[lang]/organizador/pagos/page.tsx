@@ -10,6 +10,7 @@ import { listPaymentRows, listPaymentTotals, PAYMENT_ROWS_LIMIT, type PaymentRow
 import { parsePaymentFilters, paymentFiltersQuery, type PaymentFilters } from "@/lib/payment-filters";
 import { setRegistrationPayment } from "@/lib/payment-actions";
 import { fmtDate, mxn, type Lang } from "@/lib/format";
+import { depositCents, paidCentsOf } from "@/lib/registration-group";
 import { getDictionary, resolveLang } from "@/lib/i18n";
 import { ORG_PAGE_SIZE, parseShown } from "@/lib/org-panel";
 import { arenaKey, collectArenas, parseArenaParam } from "@/lib/arena";
@@ -191,6 +192,9 @@ async function Content({ organizerId, lang, t, f, pagoError, done, shown, arena 
           <ul className="card mt-3 divide-y divide-line overflow-hidden" data-testid="pays-rows">
             {list.rows.map((r) => {
               const paid = r.status === "pagado";
+              // KIN-943: de una pendiente se muestra lo que falta; el abono va debajo del nombre.
+              const amounts = { paymentStatus: r.status, amountCents: r.amountCents, amountPaidCents: r.amountPaidCents };
+              const deposit = depositCents(amounts);
               const role = r.role === "header" ? t.roles.header : r.role === "heeler" ? t.roles.heeler : r.role;
               return (
                 <li key={r.id} className="p-3 sm:flex sm:items-center sm:gap-4 sm:px-4">
@@ -200,8 +204,9 @@ async function Content({ organizerId, lang, t, f, pagoError, done, shown, arena 
                       <p className="break-words font-medium leading-tight">{r.name}</p>
                       <p className="break-words text-[13px] text-muted">{[r.eventName, r.category, role].filter(Boolean).join(" · ")}</p>
                       <p className="text-xs text-muted">{paid && r.paidAt ? `${p.paidOn} ${fmtDate(r.paidAt.slice(0, 10), lang)}` : `${p.since} ${fmtDate(r.createdAt.slice(0, 10), lang)}`}{paid && r.method ? ` · ${t.pay.method[r.method as "efectivo" | "transferencia" | "stripe"] ?? r.method}` : ""}</p>
+                      {deposit > 0 && <p className="text-xs font-medium tabular-nums" data-testid="pays-deposit">{p.deposit(money(deposit), money(r.amountCents))}</p>}
                     </div>
-                    <p className="shrink-0 text-right"><span className={`block font-semibold tabular-nums ${paid ? "text-ok" : "text-brand-hot"}`}>{money(r.amountCents)}</span><span className="text-xs text-muted">{paid ? p.paidState : p.pendingState}</span></p>
+                    <p className="shrink-0 text-right"><span className={`block font-semibold tabular-nums ${paid ? "text-ok" : "text-brand-hot"}`}>{money(paid ? r.amountCents : r.amountCents - paidCentsOf(amounts))}</span><span className="text-xs text-muted">{paid ? p.paidState : p.pendingState}</span></p>
                   </div>
                   {paid
                     ? r.method !== "stripe" && <div className="mt-2 flex sm:mt-0 sm:w-32"><PayForm lang={lang} row={r} query={query} method="pendiente" label={t.pay.undo} tone="ghost" /></div>

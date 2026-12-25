@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { groupRegistrations, paymentParts } from "../src/lib/registration-group.ts";
 import { matchesRegistration } from "../src/lib/registration-filter.ts";
 
-const reg = (id, roperId, role, over = {}) => ({ id, roperId, role, amountCents: 40000, paymentStatus: "pendiente", packages: 1, ...over });
+const reg = (id, roperId, role, over = {}) => ({ id, roperId, role, amountCents: 40000, amountPaidCents: null, paymentStatus: "pendiente", packages: 1, ...over });
 
 test("KIN-842: quien tiene cabecero y pialador sale una sola vez como «both», con sus dos inscripciones intactas", () => {
   const rows = [reg("a", "ana", "heeler"), reg("b", "beto", "header"), reg("c", "ana", "header")];

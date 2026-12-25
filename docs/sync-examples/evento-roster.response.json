@@ -1,0 +1,8 @@
+{
+  "contract_version": 1,
+  "event_id": "0f9a8b7c-1111-4222-8333-444455556666",
+  "results": [
+    { "app_id": "5f0c2a10-7b4e-4c55-9d2e-0a1b2c3d4e01", "status": "registered", "global_id": "c1d2e3f4-aaaa-4bbb-8ccc-ddddeeeeffff" },
+    { "app_id": "5f0c2a10-7b4e-4c55-9d2e-0a1b2c3d4e02", "status": "rejected", "code": "email_required" }
+  ]
+}

@@ -233,18 +233,24 @@ Cuerpo:
 | `event.app_id` | UUID | `event.uuid` de la app. |
 | `event.name` | texto | 1 a 120 caracteres. |
 | `event.date` | `AAAA-MM-DD` | Fecha real. |
-| `event.venue` | texto o `null` | El «lugar» de la app (hasta 120). La app no separa ciudad: `city` queda vacío en la web. |
+| `event.venue` | texto o `null` | El «lugar» de la app (hasta 120). |
+| `event.city` | texto o `null`, opcional | KIN-944: ciudad del evento (hasta 120). Sin ella `city` queda vacío. |
+| `event.capacity` | entero > 0 o `null`, opcional | KIN-944: cupo total. `null` = sin límite. |
+| `event.capacity_headers` / `event.capacity_heelers` | entero >= 0 o `null`, opcional | KIN-944: cupo por lado; no pasa del total. |
+| `event.short_go` | booleano, opcional | KIN-944: la última ronda es el short-go. Sin mandarlo, `true`. |
+| `event.lazada_allowed_halves` | lista de enteros 1 a 198 o `null`, opcional | KIN-944: cantidades de paquetes permitidas, en medios (3 = 1.5). Solo `lazada_sorteada`. |
+| `event.lazada_halves_enabled` | booleano, opcional | KIN-944: se venden medios paquetes. Solo `lazada_sorteada`; sin mandarlo, `false`. |
 | (arenas) | — | KIN-751: en la web cada organizador tiene un catálogo de arenas y el evento queda enlazado a una (`events.arena_id`). `GET /api/app/eventos` ya manda esa arena en `arena` (ver «Arena del evento»); `venue` y `city` siguen siendo el nombre y la ciudad de esa arena. Un lugar que llega escrito desde la app se enlaza solo con la arena del organizador que tenga la misma llave (sin mayúsculas, acentos ni signos) o crea una nueva; el texto que mandó la app no se toca. |
 | `event.disciplines` | `["lazo"]` | Solo modalidades activas. |
 | `event.draw_type` | `round_robin` \| `lazada_sorteada` | Ver `GET /api/app/eventos`. |
 | `event.rounds` | entero 1 a 10 o `null` | Rondas del evento en la app (su base solo admite de 1 a 10). Opcional. |
 | `event.lazada_shots_per_package` | entero 1 a 999 o `null` | Solo con `lazada_sorteada`; es un error mandarlo con `round_robin`. |
 | `event.max_roper_rating` / `event.max_team_rating` | número (0 a 10 / 0 a 20) o `null` | Topes individual y por equipo. |
-| `event.entry_fee_cents` | entero >= 0 | Cuota de la app, en centavos. Se crea una categoría **General** con ese costo; el cupo queda sin límite (`capacity` `null`). |
+| `event.entry_fee_cents` | entero >= 0 | Cuota de la app, en centavos. Se crea una categoría **General** con ese costo. |
 | `series.app_id` / `name` / `start_date` / `end_date` | UUID / texto (2 a 120) / fechas | `end_date` no antes que `start_date`. |
 | `series.id` | UUID, opcional | Id de la serie en la web, si la app ya lo conoce. |
 
-Respuesta `201` (se creó) o `200` (ya existía): `{ contract_version, created, event: { id, slug, status: "borrador" }, series: { id, slug, created } }`.
+Respuesta `201` (se creó) o `200` (ya existía): `{ contract_version, created, full_event: true, event: { id, slug, status: "borrador" }, series: { id, slug, created } }`.
 
 | HTTP | `code` | Cuándo | ¿Reintentar? |
 |---|---|---|---|
@@ -264,10 +270,10 @@ Respuesta `201` (se creó) o `200` (ya existía): `{ contract_version, created, 
 
 La app edita un evento que ya está en la web (lo subió ella o lo importó) y manda solo lo que cambió. Cambio **aditivo** del contrato 1: una app anterior no lo usa y sigue funcionando; una web anterior responde `404` o `405` y la app lo explica. Ejemplos: [`evento-actualizar.request.json`](sync-examples/evento-actualizar.request.json) y [`evento-actualizar-conflicto.response.json`](sync-examples/evento-actualizar-conflicto.response.json).
 
-- **La app nunca publica ni cambia estado, visibilidad, inscripciones ni pagos.** Solo estos campos: `name`, `date`, `venue`, `rounds`, `max_roper_rating`, `max_team_rating`, `draw_type`, `shots` (tiros por paquete) y `entry_fee_cents`.
+- **La app nunca publica ni cambia estado, visibilidad, inscripciones ni pagos.** Solo estos campos: `name`, `date`, `venue`, `rounds`, `max_roper_rating`, `max_team_rating`, `draw_type`, `shots` (tiros por paquete), `entry_fee_cents` y, desde KIN-944, `city`, `capacity`, `capacity_headers`, `capacity_heelers`, `short_go` y `allowed_halves` (lista de medios paquetes o `null`). Una web anterior a KIN-944 responde `400 invalid_field` a estos últimos.
 - **Cuerpo:** `{ contract_version, force?, changes: { <campo>: { from, to } } }`. `to` es el valor nuevo y se valida igual que en la subida. `from` es lo que la app creía que había en la web (texto, número o `null`).
 - **Conflicto por campo (no por `updated_at`, que también se mueve con cada inscripción o pago).** Si el valor actual de la web ya no es el `from` de la app (y tampoco es ya el `to`), alguien lo cambió en la web después de la última vez que la app lo supo: `409 changed_on_web` con `conflicts: [{ field, current }]` y **no se cambia nada**. Con `force: true` (el organizador eligió sobrescribir) se aplica igual.
-- **Con inscritos** (cualquier inscripción) se bloquean `draw_type`, `shots` y `entry_fee_cents`; **con resultados** se bloquean `rounds`. Con varias categorías se bloquea `entry_fee_cents` (solo se cambia la categoría única, la «General» que crea la subida). Responde `422 fields_locked` con `fields: [{ field, reason }]` (`has_registrations`, `has_results`, `several_categories`) y **no se cambia nada**, ni siquiera los campos permitidos de la misma petición.
+- **Con inscritos** (cualquier inscripción) se bloquean `draw_type`, `shots`, `allowed_halves` y `entry_fee_cents`; **con resultados** se bloquean `rounds` y `short_go`. Con varias categorías se bloquea `entry_fee_cents` (solo se cambia la categoría única, la «General» que crea la subida). Responde `422 fields_locked` con `fields: [{ field, reason }]` (`has_registrations`, `has_results`, `several_categories`) y **no se cambia nada**, ni siquiera los campos permitidos de la misma petición.
 - **Evento finalizado o con los resultados cerrados:** `409 event_finished`, no se toca.
 - Al pasar `draw_type` a `round_robin` los tiros por paquete se vacían. `venue` mantiene en la web la arena enlazada (ver «Arena del evento»).
 - Atómico: todo se aplica o nada. Cada actualización aplicada queda en `event_app_updates_log` (campos y si fue forzada). Reenviar lo mismo es inofensivo: `200` con `updated: false`.
@@ -284,6 +290,7 @@ Respuesta `200`: `{ contract_version, updated, fields }` (`fields` son los campo
 | `409` | `event_finished` | Finalizado o con resultados cerrados | no |
 | `413` | `payload_too_large` | Más de 8 KB | no |
 | `422` | `fields_locked` | Hay campos bloqueados por inscritos o resultados | no |
+| `422` | `capacity_sides` | El cupo total quedaría por debajo del cupo de cabeceros o de pialadores; no se cambia nada | no, la app avisa |
 | `422` | `outside_series` | La fecha nueva cae fuera de las fechas de su serie | no, la app avisa |
 | `426` | `version_unsupported` | La web ya no habla esa versión | no, pide actualizar |
 | `429` / `503` | `rate_limited` / `service_unavailable` | Igual que el resto de la API | sí, con espera |
@@ -312,6 +319,33 @@ Respuesta `200` del `PATCH`: `{ contract_version, updated, fields }`.
 | `422` | `events_outside_range` | Las fechas nuevas dejarían fuera a eventos de la serie | no, la app avisa |
 | `426` | `version_unsupported` | La web ya no habla esa versión | no, pide actualizar |
 | `429` / `503` | `rate_limited` / `service_unavailable` | Igual que el resto de la API | sí, con espera |
+
+## Subir el roster de un evento: `POST /api/app/eventos/<event_id>/inscritos` (KIN-944)
+
+Después de subir un evento (o sobre uno ya vinculado), la app manda la gente que el organizador capturó en su roster y la web la inscribe. Cambio **aditivo** del contrato 1: una web anterior responde `404` o `405` y la app lo explica. Ejemplos: [`evento-roster.request.json`](sync-examples/evento-roster.request.json) y [`evento-roster.response.json`](sync-examples/evento-roster.response.json).
+
+- **Solo con la cuenta del organizador** (igual que la subida del evento; un enlace privado de evento no sirve) y solo en un evento suyo en `borrador` o `publicado`, con una sola categoría.
+- **Identidad:** `global_id` si la app ya lo conocía; si no, el **correo**. Sin ninguno de los dos no se inscribe (`email_required`). Con un correo nuevo se crea el perfil, como cuando el organizador registra un participante.
+- **Correo de otra persona:** si el correo ya es de un perfil con otro nombre no se inscribe (`name_mismatch`, con `web_name`): una familia puede compartir correo y decide el organizador. Se consideran el mismo nombre sin acentos ni mayúsculas, o cuando el corto (dos palabras o más) va completo en el largo.
+- **Nunca modifica ni borra inscripciones.** Quien ya está inscrito (en cualquier rol) responde `already` y no se toca, así que reenviar no duplica. A quien dejó de estar inscrito en la web (lo sacó el organizador o canceló él) no se le vuelve a inscribir (`removed`).
+- Respeta las reglas de la base: cupo total y por lado (`full`), tope de rating (`rating_limit`), cantidades de paquetes (`invalid_packages`). Las inscripciones nacen **pendientes de pago**, con el monto que calcula la base; los pagos llegan después por `POST /api/app/pagos`. No manda correos ni avisos.
+
+Cuerpo (hasta 200 personas y 64 KB): `{ contract_version, ropers: [ ... ] }`.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `app_id` | UUID | Identifica a la persona dentro de la petición para leer su respuesta; la web no lo guarda. No se repite en el lote. |
+| `name` | texto | Nombre completo (hasta 120). |
+| `email` | texto o `null` | |
+| `global_id` | UUID o `null` | El de la web, si la app ya lo conoce. |
+| `role` | `header` \| `heeler` \| `both` | `both` crea dos inscripciones. |
+| `header_halves` / `heeler_halves` | entero 0 a 198 | Solo Lazada Sorteada: medios paquetes por lado. Un lado en 0 no se inscribe; los dos en 0 responden `no_packages`. |
+
+Respuesta `200`: `{ contract_version, event_id, results: [{ app_id, status: "registered" | "already" | "rejected", global_id?, code?, web_name? }] }`, en el mismo orden. Cada persona se resuelve por separado: un rechazo no detiene a las demás ni deja perfiles sueltos.
+
+`code` de un rechazo: `email_required`, `invalid_name`, `name_mismatch`, `removed`, `full`, `rating_limit`, `invalid_packages`, `no_packages`, `temporary_error` (se puede reintentar).
+
+Errores de toda la petición: `400` (`invalid_json`, `invalid_body`, `invalid_field`), `401`, `403 organizer_not_active`, `404 event_not_found`, `409 event_finished`, `413`, `422 several_categories`, `426`, `429`, `503`.
 
 ## `GET /api/app/participantes?event_id=<uuid>&since=<ISO-8601>&cursor=<texto>`
 

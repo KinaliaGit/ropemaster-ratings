@@ -3,12 +3,11 @@
 | | Local | Pruebas / CI | Producción |
 |---|---|---|---|
 | Base | La que diga `.env.local` | PGlite en memoria; build con valores falsos | Proyecto Supabase de producción |
-| Claves | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Falsas, sin secretos | Variables en Vercel (ver [LANZAMIENTO](LANZAMIENTO.md)) |
+| Claves | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Falsas, sin secretos | Variables en Vercel |
 | URL | `http://localhost:3000` | No aplica | `NEXT_PUBLIC_SITE_URL` |
 | Despliegue | `npm run dev` | GitHub Actions | Vercel |
 
-> **Aviso:** `npm run dev` usa el Supabase que esté en `.env.local`. Si ese archivo apunta a producción, desarrollo escribe en datos
-> reales y puede enviar correos reales. Todavía no hay un proyecto separado de pruebas.
+`npm run dev` usa el Supabase que esté en `.env.local`. Para pruebas no uses datos reales.
 
 ## Plan acordado (pendiente de definir)
 

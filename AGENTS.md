@@ -16,7 +16,7 @@ Instrucciones para agentes de IA (Claude Code, Codex y similares) en este reposi
 > Obligación de ese bloque: antes de escribir código de Next.js, lee la guía relevante en `node_modules/next/dist/docs/` (esta versión de Next trae cambios incompatibles).
 
 **Archivos relacionados**: `README.md`, `docs/CI.md` (CI y protección de `main`), `docs/DISENO.md`, `docs/SYNC_API.md` (contrato con la app de escritorio),
-`docs/LANZAMIENTO.md`, `.github/pull_request_template.md`. `CLAUDE.md` solo remite a este archivo.
+`.github/pull_request_template.md`. `CLAUDE.md` solo remite a este archivo.
 
 ---
 
@@ -82,7 +82,7 @@ La web necesita llaves de Supabase (proyecto de prueba, nunca producción). Pide
 
 - Base de datos: Supabase (Postgres). Migraciones versionadas en `supabase/migrations`.
 - Secretos: `.env.local` y `SUPABASE_SERVICE_ROLE_KEY` (solo servidor, obligatoria en producción) son **secretos**. **No leas, imprimas, commitees ni pegues** su contenido en Linear, PR o logs.
-- Integraciones: Supabase Auth, Stripe y la app de escritorio (`/api/app/*`). Producción, despliegue y lanzamiento: ver `docs/LANZAMIENTO.md`; **solo con autorización**.
+- Integraciones: Supabase Auth, Stripe y la app de escritorio (`/api/app/*`). Producción, despliegue y lanzamiento: ver `KinaliaGit/kinalia-ops` (privado), carpeta `projects/ropemaster-ratings/`; **solo con autorización**.
 - Hardware: no aplica.
 
 ### Restricciones técnicas específicas

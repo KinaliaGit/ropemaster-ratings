@@ -6,7 +6,7 @@
 
 ## Current stage
 
-Previa al lanzamiento (inferido de [LANZAMIENTO](LANZAMIENTO.md), fechado 2026-11-05). La etapa actual está por definir por el equipo.
+Previa al lanzamiento (inferido). La etapa actual está por definir por el equipo.
 
 ## Done
 
@@ -27,8 +27,7 @@ PENDING.
 
 ## Next steps
 
-Pendientes que lista [LANZAMIENTO](LANZAMIENTO.md) al 2026-11-05 (confirmar cuáles siguen): llave de servicio en Vercel, Stripe real,
-ensayo de punta a punta, aprobación legal, fórmula de rating (KIN-571/583), dominio y SSL, respaldos, CI y protección de `main`.
+La lista de pendientes de lanzamiento está en `KinaliaGit/kinalia-ops` (privado), carpeta `projects/ropemaster-ratings/`.
 
 También: definir entorno de pruebas y base separada ([ENVIRONMENTS](ENVIRONMENTS.md)) y unificar colores (KIN-956).
 

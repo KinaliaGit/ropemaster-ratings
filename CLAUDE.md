@@ -39,5 +39,5 @@ Lee [`AGENTS.md`](AGENTS.md): protocolo de Linear, ficha del proyecto y comandos
 | [ENVIRONMENTS](docs/ENVIRONMENTS.md) | Antes de ejecutar o desplegar |
 | [TESTING](docs/TESTING.md), [CI](docs/CI.md) | Antes de probar |
 | [SYNC_API](docs/SYNC_API.md) | Contrato con la app |
-| [STATUS](docs/STATUS.md), [ISSUES](docs/ISSUES.md) | Estado, riesgos y deuda |
+| [STATUS](docs/STATUS.md) | Estado. Riesgos, deuda y lanzamiento: `KinaliaGit/kinalia-ops` (privado), carpeta `projects/ropemaster-ratings/` |
 | [FLUJOS](docs/FLUJOS.md), [EVENTOS_ESTADOS](docs/EVENTOS_ESTADOS.md), [NOTIFICACIONES](docs/NOTIFICACIONES.md), [DISENO](docs/DISENO.md) | Reglas de negocio |

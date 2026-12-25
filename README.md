@@ -1,11 +1,11 @@
 # Ropemaster Ratings
 
 Web con el registro global de lazadores: perfil, rating e historial de eventos.
-Next.js + Supabase. Diseño en [docs/DISENO.md](docs/DISENO.md).
+Next.js + Supabase. Diseño en [docs/DISENO.md](docs/DISENO.md). Índice de documentación: [CLAUDE.md](CLAUDE.md).
 
 ## Desarrollo
 ```bash
-cp .env.example .env.local   # llena las llaves de Supabase
+# crea .env.local con las variables listadas en docs/SECURITY.md
 npm install
 npm run dev
 ```
@@ -18,6 +18,7 @@ npm ci
 npm run lint
 npm run typecheck   # next typegen + tsc --noEmit
 npm run build       # necesita NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY (sirven valores falsos)
+npm run test:unit
 npm run test:db     # aplica supabase/migrations/ en PGlite y comprueba permisos; no necesita Supabase real
 ```
 Más detalle (protección de `main`, Dependabot, secret scanning): [docs/CI.md](docs/CI.md).

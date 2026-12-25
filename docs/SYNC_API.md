@@ -627,8 +627,8 @@ y opcional: no sube `contract_version`.
 
 **Foto final (KIN-815).** Al terminar el evento la app manda **una última foto aunque «En vivo web» esté apagado**, y la web la conserva (apagar «En vivo web» en un evento
 terminado ya no pide `/en-vivo/retirar`). Con ella la ficha del evento terminado se ve **por equipos** (con quién fue la pareja); un evento terminado sin foto se ve por lazador,
-que no sabe quién fue la pareja. La foto no agrega nada que los resultados finales no hagan público ya (nombres y tiempos). Las corridas extra y las ayudas **no** viajan en la foto:
-no cuentan para el promedio ni para las posiciones (igual que en `POST /api/app/resultados`) y, pendientes, aparecerían como turnos.
+que no sabe quién fue la pareja. La foto no agrega nada que los resultados finales no hagan público ya (nombres y tiempos). Las corridas extra y las ayudas **sí** viajan en la foto desde KIN-908 (son turnos reales de la ronda, sin etiqueta),
+aunque no cuentan para el promedio ni para las posiciones (igual que en `POST /api/app/resultados`).
 
 Un equipo es `{ "n": 3, "header": "…", "heeler": "…", "total_ms": 8200 | null }`: `n` es el turno (≥ 1), `total_ms` el tiempo acumulado en milisegundos
 (`null` si aún no tiene). Los nombres se limpian (espacios y caracteres de control) y se recortan a 80 caracteres. **No viaja nada privado**: ni correos, ni

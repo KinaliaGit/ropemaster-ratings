@@ -6,7 +6,7 @@
 
 ## Current stage
 
-Previa al lanzamiento (inferido de [LANZAMIENTO](LANZAMIENTO.md), fechado 2026-11-05). Estado real de producción: PENDING.
+Previa al lanzamiento (inferido de [LANZAMIENTO](LANZAMIENTO.md), fechado 2026-11-05). La etapa actual está por definir por el equipo.
 
 ## Done
 
@@ -29,6 +29,8 @@ PENDING.
 
 Pendientes que lista [LANZAMIENTO](LANZAMIENTO.md) al 2026-11-05 (confirmar cuáles siguen): llave de servicio en Vercel, Stripe real,
 ensayo de punta a punta, aprobación legal, fórmula de rating (KIN-571/583), dominio y SSL, respaldos, CI y protección de `main`.
+
+También: definir entorno de pruebas y base separada ([ENVIRONMENTS](ENVIRONMENTS.md)) y unificar colores (KIN-956).
 
 ## Expected
 

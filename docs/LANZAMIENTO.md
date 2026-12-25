@@ -6,7 +6,7 @@ Estado al 2026-11-05, rama `feat/organizadores-reales` (PR #1). ✅ hecho y prob
 - ✅ Organizadores y participantes reales (correo y contraseña, selector de rol; un organizador también puede ser lazador).
 - ✅ Participante de demostración y `src/lib/mock.ts` eliminados de esta rama.
 - ✅ **Códigos de conexión de la app** en la base (KIN-584): migración `0011_codigos_de_conexion` aplicada en `rope-master-ratings` y unida a esta rama. Sin la service role key usan memoria solo en desarrollo y se niegan a funcionar en producción: **hace falta `SUPABASE_SERVICE_ROLE_KEY` en Vercel (Production)** para que la pestaña «App local» funcione.
-- ✅ Evento de prueba «E1 Prueba» e inscripción borrados (la base quedó sin eventos). Queda la cuenta vacía de `emilianoneaves@gmail.com` (sin perfil).
+- ✅ Evento de prueba «E1 Prueba» e inscripción borrados (la base quedó sin eventos). Queda la cuenta vacía de (correo personal omitido) (sin perfil).
 - ⬜ Dar de alta a los primeros organizadores reales (licencia vigente o aprobación de un admin).
 
 ## Acceso y licencia de organizadores

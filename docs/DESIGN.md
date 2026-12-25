@@ -28,3 +28,7 @@ Tailwind 4. Los tokens viven en `src/app/globals.css` (`:root` y `@theme inline`
 ## Inconsistencias
 
 - El naranja de la web (`#c2410c`, texto blanco) difiere del de la app de escritorio (`#F4781A`, texto oscuro). Cuál manda: PENDING.
+
+## Paleta oficial
+
+La que se ve hoy en la web. Unificarla en tokens, junto con la app, es KIN-956.

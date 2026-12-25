@@ -8,7 +8,12 @@
 | Despliegue | `npm run dev` | GitHub Actions | Vercel |
 
 > **Aviso:** `npm run dev` usa el Supabase que esté en `.env.local`. Si ese archivo apunta a producción, desarrollo escribe en datos
-> reales y puede enviar correos reales. Si existe un proyecto separado de pruebas: PENDING.
+> reales y puede enviar correos reales. Todavía no hay un proyecto separado de pruebas.
+
+## Plan acordado (pendiente de definir)
+
+- Igual que en la app: primero un entorno de pruebas (staging) y después producción, sobre todo cuando haya usuarios reales.
+- Separar la base de datos de cada entorno: cómo hacerlo está por definir.
 
 - `npm run test:unit` y `npm run test:db` no tocan servicios reales.
 - El README pedía `cp .env.example .env.local`, pero ese archivo no existe: crea `.env.local` a mano con los nombres de [SECURITY](SECURITY.md).
